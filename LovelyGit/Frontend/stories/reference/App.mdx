@@ -1,0 +1,15 @@
+import { Meta, Source } from "@storybook/addon-docs/blocks";
+import { SourceReference } from "../ComponentReference";
+import code from "@/App.tsx?raw";
+
+<Meta title="Source/App" />
+
+# App
+
+<SourceReference source="src/App.tsx" />
+
+**Composes**  `CommitGraphView`, `Toaster`
+
+## Implementation
+
+<Source code={code} language="tsx" />

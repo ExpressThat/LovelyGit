@@ -1,0 +1,13 @@
+body {
+	overflow: auto;
+}
+
+#storybook-root {
+	color: var(--foreground);
+	background: var(--background);
+}
+
+.sbdocs-preview .docs-story {
+	color: var(--foreground);
+	background: var(--background);
+}
