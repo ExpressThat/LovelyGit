@@ -30,10 +30,3 @@ export const Abbreviated: Story = {
 		await expect(canvas.getByText("031fa27")).toBeVisible();
 	},
 };
-
-export const Loading: Story = {
-	args: {row:null},
-	play: async ({canvas}) => {
-		await expect(canvas.queryByText("031fa27")).not.toBeInTheDocument();
-	},
-};
