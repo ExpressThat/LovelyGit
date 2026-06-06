@@ -13,16 +13,19 @@ internal class GetCommitDetailsCommandResolver : CommandResponder<GetCommitDetai
 {
     private readonly KnownGitRepositorysRepository _knownGitRepositorysRepository;
     private readonly CommitDetailsService _commitDetailsService;
+    private readonly CommitFileDiffService _commitFileDiffService;
 
     protected override JsonTypeInfo<GetCommitDetailsCommandArguments> ArgumentsJsonTypeInfo =>
         CommitGraphJsonSerializerContext.Default.GetCommitDetailsCommandArguments;
 
     public GetCommitDetailsCommandResolver(
         KnownGitRepositorysRepository knownGitRepositorysRepository,
-        CommitDetailsService commitDetailsService)
+        CommitDetailsService commitDetailsService,
+        CommitFileDiffService commitFileDiffService)
     {
         _knownGitRepositorysRepository = knownGitRepositorysRepository;
         _commitDetailsService = commitDetailsService;
+        _commitFileDiffService = commitFileDiffService;
     }
 
     public override bool CanRespondTo(CommsHubCommand<JsonElement> command)
@@ -53,6 +56,11 @@ internal class GetCommitDetailsCommandResolver : CommandResponder<GetCommitDetai
             var response = await _commitDetailsService
                 .GetCommitDetailsAsync(foundRepo.Id, foundRepo.Path, commitId, CancellationToken.None)
                 .ConfigureAwait(false);
+            _commitFileDiffService.StartPreparingCommitDiffs(
+                foundRepo.Id,
+                foundRepo.Path,
+                response.Hash,
+                response.ChangedFiles);
 
             return Success(command, response);
         }
