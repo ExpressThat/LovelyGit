@@ -8,11 +8,13 @@ import code from "@/components/WorkingChanges/WorkingChangesPanel.tsx?raw";
 
 <SourceReference source="src/components/WorkingChanges/WorkingChangesPanel.tsx" />
 
-**Composes**  `ChangeGroup`, `ChangedFileRow`, `Icon`, `RefreshCw`, `button`
+**Composes**  `ActionButton`, `ChangeGroup`, `ChangedFileRow`, `Check`, `Icon`, `MinusSquare`, `RefreshCw`, `SquareCheckBig`, `button`
 
-**Accessibility attributes**  `aria-hidden`, `aria-label`
+**Explicit roles**  `button`, `checkbox`
 
-**Event bindings**  `onClick`, `onSelect`, `onSelectFile`
+**Accessibility attributes**  `aria-checked`, `aria-hidden`, `aria-label`, `tabIndex`
+
+**Event bindings**  `onAction`, `onClick`, `onFileAction`, `onKeyDown`, `onSelect`, `onSelectFile`, `onToggleSelected`
 
 ## Implementation
 
