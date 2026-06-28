@@ -100,6 +100,8 @@ export function CreateTagAtCommitDialog({
 							Tag name
 						</label>
 						<Input
+							aria-label="Tag name"
+							autoComplete="off"
 							autoFocus
 							disabled={isCreating}
 							id={tagNameId}
