@@ -14,7 +14,7 @@ internal ref partial struct DirectDiffJsonSpanWriter
         Number("newLineNumber", newNumber, oldNumber.HasValue);
         if (viewMode == CommitDiffViewMode.SideBySide)
         {
-            SideBySideText(oldText, hasOld, newText, hasNew);
+            SideBySideText(oldText, hasOld, newText, hasNew, oldNumber.HasValue || newNumber.HasValue);
         }
         else
         {
@@ -37,7 +37,7 @@ internal ref partial struct DirectDiffJsonSpanWriter
         Raw(",\"changeType\":\"Unchanged\"}");
     }
 
-    private void SideBySideText(scoped ReadOnlySpan<char> oldText, bool hasOld, scoped ReadOnlySpan<char> newText, bool hasNew)
+    private void SideBySideText(scoped ReadOnlySpan<char> oldText, bool hasOld, scoped ReadOnlySpan<char> newText, bool hasNew, bool hasPrevious)
     {
         if (!hasOld && !hasNew)
         {
@@ -47,12 +47,13 @@ internal ref partial struct DirectDiffJsonSpanWriter
 
         if (hasOld)
         {
-            Text("oldText", oldText, hasPrevious: true);
+            Text("oldText", oldText, hasPrevious);
+            hasPrevious = true;
         }
 
         if (hasNew)
         {
-            Text("newText", newText, hasOld);
+            Text("newText", newText, hasPrevious);
         }
     }
 
