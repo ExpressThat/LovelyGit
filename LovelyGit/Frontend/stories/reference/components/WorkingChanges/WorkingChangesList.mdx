@@ -1,0 +1,19 @@
+import { Meta, Source } from "@storybook/addon-docs/blocks";
+import { SourceReference } from "../../../ComponentReference";
+import code from "@/components/WorkingChanges/WorkingChangesList.tsx?raw";
+
+<Meta title="Source/WorkingChanges/WorkingChangesList" />
+
+# WorkingChangesList
+
+<SourceReference source="src/components/WorkingChanges/WorkingChangesList.tsx" />
+
+**Composes**  `ActionButton`, `ChangedFileRow`, `MinusSquare`, `SquareCheckBig`, `Trash2`, `WorkingChangesSection`
+
+**Accessibility attributes**  `aria-hidden`
+
+**Event bindings**  `onAction`, `onClick`, `onIndexCommand`, `onSelect`, `onSelectFile`, `onToggleSelected`
+
+## Implementation
+
+<Source code={code} language="tsx" />
