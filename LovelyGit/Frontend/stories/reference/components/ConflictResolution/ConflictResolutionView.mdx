@@ -1,0 +1,17 @@
+import { Meta, Source } from "@storybook/addon-docs/blocks";
+import { SourceReference } from "../../../ComponentReference";
+import code from "@/components/ConflictResolution/ConflictResolutionView.tsx?raw";
+
+<Meta title="Source/ConflictResolution/ConflictResolutionView" />
+
+# ConflictResolutionView
+
+<SourceReference source="src/components/ConflictResolution/ConflictResolutionView.tsx" />
+
+**Composes**  `AlertTriangle`, `ConflictResultPanel`, `DiffContent`, `ErrorMessage`, `LoadingDiff`, `WholeFileNotice`, `WholeFileResolutionPanel`, `WorkingTreeDiffHeader`
+
+**Event bindings**  `onChoice`, `onClose`, `onEdit`, `onReset`, `onResolve`
+
+## Implementation
+
+<Source code={code} language="tsx" />
