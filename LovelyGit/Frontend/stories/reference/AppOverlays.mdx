@@ -1,0 +1,17 @@
+import { Meta, Source } from "@storybook/addon-docs/blocks";
+import { SourceReference } from "../ComponentReference";
+import code from "@/AppOverlays.tsx?raw";
+
+<Meta title="Source/AppOverlays" />
+
+# AppOverlays
+
+<SourceReference source="src/AppOverlays.tsx" />
+
+**Composes**  `CommitSearchDialog`, `FileHistoryDialog`, `Toaster`
+
+**Event bindings**  `onOpenChange`, `onSelectCommit`
+
+## Implementation
+
+<Source code={code} language="tsx" />
