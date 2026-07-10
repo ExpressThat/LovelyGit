@@ -6,5 +6,5 @@ namespace ExpressThat.LovelyGit.Services.NativeMessaging.CommandResolvers.Rebase
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(RebaseCurrentBranchOntoBranchCommandArguments))]
-[JsonSerializable(typeof(CommandResponse<BranchIntegrationCommandResponse>))]
+[JsonSerializable(typeof(CommandResponse<RepositoryOperationCommandResponse>))]
 internal partial class RebaseJsonSerializerContext : JsonSerializerContext;

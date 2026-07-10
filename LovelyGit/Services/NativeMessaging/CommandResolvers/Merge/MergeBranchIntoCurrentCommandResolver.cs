@@ -10,14 +10,14 @@ namespace ExpressThat.LovelyGit.Services.NativeMessaging.CommandResolvers.Merge;
 internal sealed class MergeBranchIntoCurrentCommandResolver
     : CommandResponder<MergeBranchIntoCurrentCommandArguments>
 {
-    private readonly GitBranchIntegrationService _branchIntegration;
+    private readonly GitRepositoryOperationService _repositoryOperations;
     private readonly KnownGitRepositorysRepository _knownRepositories;
 
     public MergeBranchIntoCurrentCommandResolver(
-        GitBranchIntegrationService branchIntegration,
+        GitRepositoryOperationService repositoryOperations,
         KnownGitRepositorysRepository knownRepositories)
     {
-        _branchIntegration = branchIntegration;
+        _repositoryOperations = repositoryOperations;
         _knownRepositories = knownRepositories;
     }
 
@@ -45,7 +45,7 @@ internal sealed class MergeBranchIntoCurrentCommandResolver
 
         try
         {
-            var result = await _branchIntegration.MergeAsync(
+            var result = await _repositoryOperations.MergeAsync(
                     repository.Path,
                     arguments.BranchName,
                     CancellationToken.None)
@@ -60,13 +60,13 @@ internal sealed class MergeBranchIntoCurrentCommandResolver
 
     private static CommandResponseBase Success(
         NativeCommand<MergeBranchIntoCurrentCommandArguments> command,
-        GitBranchIntegrationOutcome result) =>
-        new CommandResponse<BranchIntegrationCommandResponse>
+        GitRepositoryOperationOutcome result) =>
+        new CommandResponse<RepositoryOperationCommandResponse>
         {
             CommandUniqueId = command.CommandUniqueId,
             CommandType = command.CommandType,
             IsSuccess = true,
-            Result = new BranchIntegrationCommandResponse
+            Result = new RepositoryOperationCommandResponse
             {
                 IsCompleted = result.IsCompleted,
                 Operation = result.Operation,
