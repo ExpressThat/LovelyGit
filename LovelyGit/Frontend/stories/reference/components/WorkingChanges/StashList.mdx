@@ -1,0 +1,21 @@
+import { Meta, Source } from "@storybook/addon-docs/blocks";
+import { SourceReference } from "../../../ComponentReference";
+import code from "@/components/WorkingChanges/StashList.tsx?raw";
+
+<Meta title="Source/WorkingChanges/StashList" />
+
+# StashList
+
+<SourceReference source="src/components/WorkingChanges/StashList.tsx" />
+
+**Composes**  `Archive`, `ArchiveRestore`, `Button`, `PackageOpen`, `StashEmpty`, `StashLoading`, `StashRow`, `Trash2`
+
+**Explicit roles**  `status`
+
+**Accessibility attributes**  `aria-hidden`, `aria-label`
+
+**Event bindings**  `onApply`, `onClick`, `onDrop`, `onPop`
+
+## Implementation
+
+<Source code={code} language="tsx" />
