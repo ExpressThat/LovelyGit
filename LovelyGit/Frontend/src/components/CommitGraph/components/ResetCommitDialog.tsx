@@ -146,6 +146,9 @@ function ResetCommitDialogContent({
 										aria-label={`Type ${currentBranchName} to confirm hard reset`}
 										autoComplete="off"
 										onChange={(event) => setConfirmation(event.target.value)}
+										onInput={(event) =>
+											setConfirmation(event.currentTarget.value)
+										}
 										placeholder={`Type ${currentBranchName} to confirm`}
 										value={confirmation}
 									/>
