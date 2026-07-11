@@ -20,7 +20,12 @@ export function useBranchComparison(
 		setError(null);
 		setIsLoading(true);
 		void sendRequestWithResponse({
-			arguments: { repositoryId, targetBranchName },
+			arguments: {
+				currentCommitHash: null,
+				repositoryId,
+				targetBranchName,
+				targetCommitHash: null,
+			},
 			commandType: NativeMessageType.GetBranchComparison,
 		})
 			.then((result) => {
