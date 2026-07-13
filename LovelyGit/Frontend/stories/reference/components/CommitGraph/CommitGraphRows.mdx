@@ -1,0 +1,17 @@
+import { Meta, Source } from "@storybook/addon-docs/blocks";
+import { SourceReference } from "../../../ComponentReference";
+import code from "@/components/CommitGraph/CommitGraphRows.tsx?raw";
+
+<Meta title="Source/CommitGraph/CommitGraphRows" />
+
+# CommitGraphRows
+
+<SourceReference source="src/components/CommitGraph/CommitGraphRows.tsx" />
+
+**Composes**  `CommitRow`
+
+**Event bindings**  `onBranchAction`, `onCheckoutCommit`, `onCherryPick`, `onCopyPatch`, `onCreateBranch`, `onCreateBranchFromTag`, `onCreateTag`, `onIntegrateBranch`, `onInteractiveRebase`, `onReset`, `onRevert`, `onSaveArchive`, `onSavePatch`, `onSelect`, `onStartBisect`, `onTagAction`
+
+## Implementation
+
+<Source code={code} language="tsx" />
