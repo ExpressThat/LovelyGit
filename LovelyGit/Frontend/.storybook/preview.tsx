@@ -11,7 +11,7 @@ function Theme({ name, children }: { name: string; children: ReactNode }) {
 		root.classList.toggle("dark", name === "Midnight");
 	}, [name]);
 	return (
-		<LazyMotion features={domMax} >
+		<LazyMotion features={domMax} strict>
 			{children}
 		</LazyMotion>
 	);
