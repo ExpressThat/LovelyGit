@@ -1,4 +1,4 @@
-import type { CommitDetailsResponse } from "@/generated/types";
+import type { CommitDetailsResponse, RepositoryRefItem } from "@/generated/types";
 
 export const commit = {
 	hash: "c7a33f5a263883c4332289789bcbc104a212ab25",
@@ -32,3 +32,14 @@ export const commit = {
 		},
 	],
 } as CommitDetailsResponse;
+
+export const refs: RepositoryRefItem[] = Array.from(
+	{ length: 32 },
+	(_, index) => ({
+		commitHash: commit.hash,
+		kind: index === 0 ? "Local" : "Tag",
+		name: index === 0 ? "main" : `release-${index}`,
+		remoteUrl: null,
+	}),
+);
+
