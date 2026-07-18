@@ -1,0 +1,19 @@
+import { Meta, Source } from "@storybook/addon-docs/blocks";
+import { SourceReference } from "../../../ComponentReference";
+import code from "@/components/BranchPicker/BranchPicker.tsx?raw";
+
+<Meta title="Source/BranchPicker/BranchPicker" />
+
+# BranchPicker
+
+<SourceReference source="src/components/BranchPicker/BranchPicker.tsx" />
+
+**Composes**  `ChevronDown`, `Combobox.Input`, `Combobox.Popup`, `Combobox.Portal`, `Combobox.Positioner`, `Combobox.Root`, `Combobox.Trigger`, `RefIcon`, `Search`, `VirtualBranchPickerList`
+
+**Accessibility attributes**  `aria-hidden`, `aria-label`
+
+**Event bindings**  `onActiveBranchChange`, `onInputValueChange`, `onItemHighlighted`, `onOpenChange`, `onValueChange`
+
+## Implementation
+
+<Source code={code} language="tsx" />
