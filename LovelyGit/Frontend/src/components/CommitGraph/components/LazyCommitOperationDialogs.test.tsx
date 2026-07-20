@@ -7,7 +7,13 @@ import {
 	LazyCherryPickDialog,
 	LazyReflogDialog,
 	LazyRevertDialog,
+	LazyStartBisectDialog,
 } from "./LazyCommitOperationDialogs";
+
+vi.mock("./StartBisectDialog", () => ({
+	StartBisectDialog: ({ commit }: { commit: CommitGraphRow | null }) =>
+		commit ? <div>Start bisect loaded</div> : null,
+}));
 
 vi.mock("./CherryPickDialog", () => ({
 	CherryPickDialog: ({ commits }: { commits: CommitGraphRow[] | null }) =>
@@ -26,6 +32,22 @@ vi.mock("./ReflogDialog", () => ({
 }));
 
 describe("LazyCommitOperationDialogs", () => {
+	it("loads Start bisect only after a commit is selected", async () => {
+		const props = {
+			commit: null,
+			onOpenChange: vi.fn(),
+			onRepositoryChanged: vi.fn(),
+			repositoryId: "repo",
+		};
+		const view = render(<LazyStartBisectDialog {...props} />);
+		expect(screen.queryByText("Start bisect loaded")).not.toBeInTheDocument();
+
+		view.rerender(
+			<LazyStartBisectDialog {...props} commit={{} as CommitGraphRow} />,
+		);
+		expect(await screen.findByText("Start bisect loaded")).toBeVisible();
+	});
+
 	it("does not load a closed operation and renders it when activated", async () => {
 		const props = {
 			commits: null,

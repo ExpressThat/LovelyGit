@@ -14,9 +14,9 @@ import {
 	LazyReflogResetDialog,
 	LazyResetCommitDialog,
 	LazyRevertDialog,
+	LazyStartBisectDialog,
 } from "./LazyCommitOperationDialogs";
 import { LazyCommitComparisonDialog } from "./LazyGraphManagementDialogs";
-import { StartBisectDialog } from "./StartBisectDialog";
 
 export function CommitGraphOperationDialogs({
 	branchCreationSource,
@@ -65,7 +65,7 @@ export function CommitGraphOperationDialogs({
 	return (
 		<>
 			{bisectCommit ? (
-				<StartBisectDialog
+				<LazyStartBisectDialog
 					commit={bisectCommit}
 					onOpenChange={(open) => !open && setBisectCommit(null)}
 					onRepositoryChanged={onRepositoryChanged}

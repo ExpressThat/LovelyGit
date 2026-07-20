@@ -35,10 +35,6 @@ vi.mock("./App", () => ({
 	default: () => null,
 }));
 
-vi.mock("./components/ui/tooltip", () => ({
-	TooltipProvider: ({ children }: { children: React.ReactNode }) => children,
-}));
-
 describe("bootstrapApp", () => {
 	it("initializes settings before rendering the app", async () => {
 		calls.length = 0;

@@ -12,7 +12,7 @@ Status meanings:
 
 | Workflow | Status | Current evidence | Remaining gap |
 | --- | --- | --- | --- |
-| Empty and active startup | Verified | Fresh data plus packed 5,001-commit package pairs, FCP, heap, host memory | Repeat on a genuinely slower storage tier |
+| Empty and active startup | Verified | Fresh data plus packed 5,001-commit package pairs, FCP, heap, host memory, and eager overlay/module audit | Repeat on a genuinely slower storage tier |
 | Repository onboarding and New Tab | Verified | 1,000-record lists, initialization, clone, stale-ID recovery | Native folder-picker latency is OS-owned |
 | Repository tabs and switching | Verified | 20 repositories, 60 activations, overflow scrolling, disposal and heap/handle checks | None currently identified |
 | Commit graph load, paging, and scrolling | Verified | Chromium random scroll plus 50,000-commit cold/deep/warm traversal | None currently identified |

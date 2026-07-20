@@ -1,6 +1,5 @@
 import ReactDOM from "react-dom/client";
 import App from "./App";
-import { TooltipProvider } from "./components/ui/tooltip";
 import { LazyMotion } from "./lib/motion";
 import { RepositoryProvider } from "./lib/repositoryContext";
 import { applyFontsToDocument } from "./lib/settings/font/fontUtils";
@@ -50,11 +49,9 @@ export async function bootstrapApp(rootElement: HTMLElement) {
 
 	ReactDOM.createRoot(rootElement).render(
 		<LazyMotion features={loadMotionFeatures} strict>
-			<TooltipProvider>
-				<RepositoryProvider>
-					<App />
-				</RepositoryProvider>
-			</TooltipProvider>
+			<RepositoryProvider>
+				<App />
+			</RepositoryProvider>
 		</LazyMotion>,
 	);
 }

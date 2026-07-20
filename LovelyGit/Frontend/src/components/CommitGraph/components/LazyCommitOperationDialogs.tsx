@@ -9,12 +9,20 @@ import {
 	DeferredReflogResetDialog,
 	DeferredResetCommitDialog,
 	DeferredRevertDialog,
+	DeferredStartBisectDialog,
 } from "./DeferredCommitOperationDialogs";
 import type { InteractiveRebaseDialog } from "./InteractiveRebaseDialog";
 import type { ReflogDialog } from "./ReflogDialog";
 import type { ReflogResetDialog } from "./ReflogResetDialog";
 import type { ResetCommitDialog } from "./ResetCommitDialog";
 import type { RevertDialog } from "./RevertDialog";
+import type { StartBisectDialog } from "./StartBisectDialog";
+
+export function LazyStartBisectDialog(
+	props: ComponentProps<typeof StartBisectDialog>,
+) {
+	return props.commit ? <DeferredStartBisectDialog {...props} /> : null;
+}
 
 export function LazyCherryPickDialog(
 	props: ComponentProps<typeof CherryPickDialog>,

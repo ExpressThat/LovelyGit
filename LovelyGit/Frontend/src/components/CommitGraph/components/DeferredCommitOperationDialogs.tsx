@@ -9,6 +9,7 @@ import type { ReflogDialog } from "./ReflogDialog";
 import type { ReflogResetDialog } from "./ReflogResetDialog";
 import type { ResetCommitDialog } from "./ResetCommitDialog";
 import type { RevertDialog } from "./RevertDialog";
+import type { StartBisectDialog } from "./StartBisectDialog";
 
 export const DeferredCherryPickDialog = createDialog(
 	() => import("./CherryPickDialog"),
@@ -38,6 +39,10 @@ export const DeferredRevertDialog = createDialog(
 	() => import("./RevertDialog"),
 	"RevertDialog",
 );
+export const DeferredStartBisectDialog = createDialog(
+	() => import("./StartBisectDialog"),
+	"StartBisectDialog",
+);
 
 type DialogModuleMap = {
 	CheckoutCommitDialog: typeof CheckoutCommitDialog;
@@ -47,6 +52,7 @@ type DialogModuleMap = {
 	ReflogResetDialog: typeof ReflogResetDialog;
 	ResetCommitDialog: typeof ResetCommitDialog;
 	RevertDialog: typeof RevertDialog;
+	StartBisectDialog: typeof StartBisectDialog;
 };
 
 function createDialog<TName extends keyof DialogModuleMap>(
