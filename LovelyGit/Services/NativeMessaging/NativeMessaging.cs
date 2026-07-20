@@ -12,6 +12,7 @@ namespace ExpressThat.LovelyGit.Services.NativeMessaging;
 internal sealed partial class NativeMessaging : INativeMessaging
 {
     private readonly CommandResolver commandResolver;
+    private readonly DeferredMemoryReclaimer memoryReclaimer;
     private readonly JsonSerializerOptions serializerOptions;
     private readonly object syncRoot = new();
     private IInfiniFrameWindow? window;
@@ -19,9 +20,11 @@ internal sealed partial class NativeMessaging : INativeMessaging
     public NativeMessaging(
         CommandResolver commandResolver,
         IOptions<JsonOptions> jsonOptions,
-        CloneRepositoryProgressPublisher cloneProgressPublisher)
+        CloneRepositoryProgressPublisher cloneProgressPublisher,
+        DeferredMemoryReclaimer memoryReclaimer)
     {
         this.commandResolver = commandResolver;
+        this.memoryReclaimer = memoryReclaimer;
         serializerOptions = jsonOptions.Value.SerializerOptions;
         cloneProgressPublisher.ProgressChanged += SendCloneProgress;
     }
@@ -56,12 +59,20 @@ internal sealed partial class NativeMessaging : INativeMessaging
 
     public void Handle(NativeMessageType messageType, IServiceProvider services, string? payload)
     {
+        memoryReclaimer.BeginOperation();
         _ = Task.Run(async () =>
         {
-            var response = await HandleCommand(messageType, payload);
-            if (response is not null)
+            try
             {
-                SendPost(messageType.ToMessageId(), response.Value);
+                var response = await HandleCommand(messageType, payload);
+                if (response is not null)
+                {
+                    SendPost(messageType.ToMessageId(), response.Value);
+                }
+            }
+            finally
+            {
+                memoryReclaimer.EndOperation();
             }
         });
     }

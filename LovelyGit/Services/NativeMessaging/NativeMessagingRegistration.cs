@@ -8,6 +8,7 @@ internal static class NativeMessagingRegistration
     public static IServiceCollection AddNativeMessaging(
         this IServiceCollection services)
     {
+        services.AddSingleton<DeferredMemoryReclaimer>();
         services.AddSingleton<NativeMessaging>();
         services.AddSingleton<INativeMessaging>(services =>
             services.GetRequiredService<NativeMessaging>());

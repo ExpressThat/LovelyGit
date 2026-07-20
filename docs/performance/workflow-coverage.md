@@ -19,7 +19,7 @@ Status meanings:
 | Graph refs, sidebar refs, and branch selectors | Verified | 10,601 refs, 10,102 branches, grouped hover, filtering, virtual scrolling | None currently identified |
 | Panel, accordion, and graph-column resizing | Audited | 240-event/4 ms streams on the 5,001-commit / 465-change desktop | None; batching was rejected because frames remain inside budget |
 | Commit details and changed-file lists | Verified | 2,000 files, ref-heavy reads, lifecycle and closed-panel retention | None currently identified |
-| Commit and working-tree diff modes | Improve | 100,000-line files; Combined, Side-by-Side, Full file, Changes, wrap, whitespace; compiled close/reopen heap and private-working-set audit | Reduce the unreachable native line-array residency left after a maximum diff closes |
+| Commit and working-tree diff modes | Verified | 100,000-line files; Combined, Side-by-Side, Full file, Changes, wrap, whitespace; compiled close/reopen heap and private-working-set audit; idle native-response reclamation | None currently identified |
 | Branch and commit comparison | Verified | 2,001 changed files plus a 100,000-line file, complete transport and diff opening | None currently identified |
 | Search, reflog, file history, and blame | Verified | 50,000-100,000-commit traversals, bounded allocation, virtual lists, cancellation and retry | Native deep search still trails direct `git log --grep` by design |
 | Working Changes hydration | Verified | 20,001 files, stale-bucket repair, watcher bursts, open/close retention | None currently identified |

@@ -62,6 +62,7 @@ internal sealed partial class NativeMessaging
         }
 
         SendWebMessage(activeWindow, message);
+        memoryReclaimer.Schedule(message.Length);
     }
 
     private static JsonElement CreateJsonElement(string value)
