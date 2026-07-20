@@ -37,4 +37,4 @@ Status meanings:
 | Settings, themes, fonts, and notifications | Verified | Startup split, 98 themes, bulk persistence, overlay cycles and bounded notifications | None currently identified |
 | Terminal, remote website, and reveal-in-file-manager handoffs | Open | Validation and command construction are tested | Native process/dialog launch latency and cleanup need a dedicated audit |
 | Cross-client comparison | Open | LovelyGit has repeatable internal fixtures and ledgers | Run identical cold/warm workloads against other clients on the same hardware |
-| Frontend/backend verification throughput | Verified | Complete frontend and backend gates, coverage and process-safety wrappers | Preserve the backend gate below one minute as coverage grows |
+| Frontend/backend verification throughput | Improve | Complete frontend/backend gates, coverage and process-safety wrappers; normal backend execution avoids duplicate MSBuild orchestration | Make the expanded real-Git backend gate repeatably complete below one minute under clean and accumulated filesystem pressure |

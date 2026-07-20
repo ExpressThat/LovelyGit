@@ -8,7 +8,11 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 Import-Module (Join-Path $PSScriptRoot 'ProcessSafety.psm1') -Force
 
-$arguments = @('test', (Join-Path $repoRoot 'LovelyGit.slnx'))
+$solution = Join-Path $repoRoot 'LovelyGit.slnx'
+$testOutput = Join-Path $repoRoot 'LovelyGit.Tests\bin\Debug\net10.0'
+$testAssembly = Join-Path $testOutput 'LovelyGit.Tests.dll'
+$useDotNetTest = $Coverage -or $AdditionalArguments.Count -gt 0
+$arguments = @('test', $solution)
 if ($Coverage) {
     $arguments += @(
         '--settings', (Join-Path $repoRoot 'coverlet.runsettings'),
@@ -21,11 +25,34 @@ if ($AdditionalArguments) {
 }
 
 $env:LOVELYGIT_PREWARM_PERFORMANCE_TEMPLATES = '1'
-$exitCode = Invoke-KillOnCloseProcess `
-    -FilePath 'dotnet' `
-    -ArgumentList $arguments `
-    -WorkingDirectory $repoRoot `
-    -TimeoutSeconds $TimeoutSeconds
+$gateTimer = [Diagnostics.Stopwatch]::StartNew()
+if ($useDotNetTest) {
+    $exitCode = Invoke-KillOnCloseProcess `
+        -FilePath 'dotnet' `
+        -ArgumentList $arguments `
+        -WorkingDirectory $repoRoot `
+        -TimeoutSeconds $TimeoutSeconds
+} else {
+    $exitCode = Invoke-KillOnCloseProcess `
+        -FilePath 'dotnet' `
+        -ArgumentList @('build', $solution, '--verbosity', 'quiet') `
+        -WorkingDirectory $repoRoot `
+        -TimeoutSeconds $TimeoutSeconds
+    if ($exitCode -eq 0) {
+        $remainingSeconds = [Math]::Max(
+            1,
+            [Math]::Floor($TimeoutSeconds - $gateTimer.Elapsed.TotalSeconds))
+        $exitCode = Invoke-KillOnCloseProcess `
+            -FilePath 'dotnet' `
+            -ArgumentList @(
+                'vstest',
+                $testAssembly,
+                "/TestAdapterPath:$testOutput",
+                '/Logger:console;verbosity=minimal') `
+            -WorkingDirectory $repoRoot `
+            -TimeoutSeconds $remainingSeconds
+    }
+}
 
 $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
 foreach ($directory in Get-ChildItem -LiteralPath $tempRoot -Directory `
