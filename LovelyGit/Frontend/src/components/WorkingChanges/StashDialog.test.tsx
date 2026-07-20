@@ -3,6 +3,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { RepositoryStashItem } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
 import { clearRepositoryRefsCache } from "@/lib/repositoryRefsCache";
 import { StashDialog } from "./StashDialog";
@@ -10,6 +11,12 @@ import { StashDialog } from "./StashDialog";
 vi.mock("@/lib/commands", () => ({ sendRequestWithResponse: vi.fn() }));
 
 const send = vi.mocked(sendRequestWithResponse);
+const stash: RepositoryStashItem = {
+	commitHash: "0123456789abcdef",
+	createdAtUnixSeconds: 1_700_000_000,
+	message: "Saved work",
+	selector: "stash@{0}",
+};
 
 describe("StashDialog selective scope", () => {
 	beforeEach(() => {
@@ -44,6 +51,22 @@ describe("StashDialog selective scope", () => {
 		expect(
 			screen.getByRole("button", { name: "Selected files (0)" }),
 		).toHaveAttribute("aria-pressed", "true");
+	});
+
+	it("hands off from the stash manager to branch recovery", async () => {
+		send.mockResolvedValueOnce({ refs: [], stashes: [stash] });
+		render(<Subject selectedPaths={[]} />);
+
+		await userEvent.click(screen.getByRole("button", { name: "Stash" }));
+		await userEvent.click(
+			await screen.findByRole("button", { name: "Branch" }),
+		);
+
+		expect(
+			await screen.findByRole("heading", {
+				name: "Create branch from stash@{0}",
+			}),
+		).toBeVisible();
 	});
 });
 
