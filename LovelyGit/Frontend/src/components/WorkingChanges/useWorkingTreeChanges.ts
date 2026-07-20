@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { subscribeToServerEvent } from "@/lib/commands";
 import { createWorkingTreeReload } from "./createWorkingTreeReload";
+import { loadWorkingTreeChangesForDisplay } from "./loadWorkingTreeChangesForDisplay";
 import {
 	applyObservedWorkingTreeChanges,
 	countObservedNewPaths,
 	shouldApplyObservedWorkingTreeChanges,
 } from "./OptimisticWorkingTreeChanges";
+import { useWorkingTreePaging } from "./useWorkingTreePaging";
 import { useWorkingTreePreload } from "./useWorkingTreePreload";
-import { loadWorkingTreeChanges } from "./WorkingTreeChangesRequests";
 import {
 	getWorkingTreeLoadErrorMessage,
 	type WorkingTreeChangesState,
@@ -41,6 +42,7 @@ export function useWorkingTreeChanges(
 	const hasFreshChangesRef = useRef(initial.isLoaded);
 	const reloadRequestRef = useRef<WorkingTreeReloadRequest | null>(null);
 	const previousRepositoryIdRef = useRef<string | null>(repositoryId);
+	const workingTreePaging = useWorkingTreePaging(repositoryId, setState);
 
 	useEffect(() => {
 		if (previousRepositoryIdRef.current !== repositoryId) {
@@ -95,10 +97,14 @@ export function useWorkingTreeChanges(
 					? { status: "loaded", changes: current.changes }
 					: { status: "loading", changes: null },
 			);
-			const promise = loadWorkingTreeChanges(repositoryId, (changes) => {
-				if (isActive) setState({ status: "loaded", changes });
-			})
-				.then((changes) => {
+			const promise = loadWorkingTreeChangesForDisplay(
+				repositoryId,
+				workingTreePaging.loadInitial,
+				(changes) => {
+					if (isActive) setState({ status: "loaded", changes });
+				},
+			)
+				.then(({ changes, isPaged }) => {
 					if (isActive) {
 						setState({
 							status: "loaded",
@@ -106,7 +112,7 @@ export function useWorkingTreeChanges(
 						});
 						setSummaryCount(changes.totalCount);
 						cacheCompleteWorkingTreeSummary(repositoryId, changes.totalCount);
-						setCachedWorkingTreeChanges(repositoryId, changes);
+						if (!isPaged) setCachedWorkingTreeChanges(repositoryId, changes);
 						setIsDirty(false);
 						setHasSummaryLoaded(true);
 						hasFreshChangesRef.current = true;
@@ -183,7 +189,7 @@ export function useWorkingTreeChanges(
 
 			unsubscribe();
 		};
-	}, [repositoryId, enabled]);
+	}, [repositoryId, enabled, workingTreePaging.loadInitial]);
 
 	useWorkingTreePreload({
 		enabled,
@@ -201,6 +207,12 @@ export function useWorkingTreeChanges(
 		previousRepositoryIdRef,
 		reloadRequestRef,
 		repositoryId,
+		loadChanges: (targetRepositoryId, onPreliminary) =>
+			loadWorkingTreeChangesForDisplay(
+				targetRepositoryId,
+				workingTreePaging.loadInitial,
+				onPreliminary ?? (() => undefined),
+			).then((result) => result.changes),
 		setHasSummaryLoaded,
 		setIsDirty,
 		setIsReloading,
@@ -214,6 +226,7 @@ export function useWorkingTreeChanges(
 		isReloading,
 		isSummaryLoaded: hasSummaryLoaded,
 		totalCount: state.changes?.totalCount ?? summaryCount,
+		paging: workingTreePaging.paging,
 		reload,
 	};
 }

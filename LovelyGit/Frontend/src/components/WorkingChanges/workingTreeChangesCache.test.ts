@@ -20,6 +20,14 @@ describe("workingTreeChangesCache", () => {
 		expect(getCachedWorkingTreeChanges("repo")).toBeNull();
 	});
 
+	it("does not retain an incomplete paged response", () => {
+		const changes = response(2);
+		changes.isComplete = false;
+
+		expect(setCachedWorkingTreeChanges("paged", changes)).toBe(false);
+		expect(getCachedWorkingTreeChanges("paged")).toBeNull();
+	});
+
 	it("evicts least-recently-used results to bound total files", () => {
 		setCachedWorkingTreeChanges("first", response(500));
 		setCachedWorkingTreeChanges("second", response(500));

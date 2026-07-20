@@ -35,6 +35,7 @@ internal static class WorkingTreeServiceCollectionExtensions
         services.AddSingleton<ConflictExternalMergeToolService>();
         services.AddSingleton<GitInteractiveRebaseService>();
         services.AddSingleton<WorkingTreeStatusListService>();
+        services.AddSingleton<WorkingTreePagedStatusService>();
         services.AddSingleton<WorkingTreePreliminarySummaryService>();
         services.AddSingleton<WorkingTreeSummaryService>();
         services.AddSingleton<GitMaintenanceScheduler>();
@@ -54,6 +55,7 @@ internal static class WorkingTreeServiceCollectionExtensions
         services.AddSingleton<WorkingTreeWatcherService>();
         services.AddHostedService<ActiveRepositorySettingsWatcher>();
         services.AddSingleton<ICommandResponder, GetWorkingTreeChangesCommandResolver>();
+        services.AddSingleton<ICommandResponder, GetWorkingTreeChangesPageCommandResolver>();
         services.AddSingleton<ICommandResponder, GetWorkingTreeChangeSummaryCommandResolver>();
         services.AddSingleton<ICommandResponder, GetWorkingTreeFileDiffCommandResolver>();
         services.AddSingleton<ICommandResponder, GetConflictResolutionCommandResolver>();

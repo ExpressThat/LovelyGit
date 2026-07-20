@@ -24,6 +24,7 @@ import {
 	selectedStashPaths,
 	WorkingChangesHeader,
 } from "./WorkingChangesPanelParts";
+import type { WorkingTreePagingState } from "./WorkingTreePaging";
 export function WorkingChangesPanel({
 	changes,
 	error,
@@ -33,6 +34,7 @@ export function WorkingChangesPanel({
 	onOpenFileBlame,
 	onOpenFileHistory,
 	onSelectFile,
+	paging,
 	repositoryId,
 	totalCount,
 }: {
@@ -44,6 +46,7 @@ export function WorkingChangesPanel({
 	onOpenFileBlame: (file: WorkingTreeChangedFile) => void;
 	onOpenFileHistory: (file: WorkingTreeChangedFile) => void;
 	onSelectFile: (file: WorkingTreeChangedFile) => void;
+	paging?: WorkingTreePagingState | null;
 	repositoryId: string;
 	totalCount: number;
 }) {
@@ -127,14 +130,17 @@ export function WorkingChangesPanel({
 		repositoryId,
 	});
 	const controlsBusy =
-		isBusy || undo.isBusy || visibleChanges.isComplete === false;
+		isBusy ||
+		undo.isBusy ||
+		paging?.isLoading === true ||
+		(visibleChanges.isComplete === false && !paging);
 	const stashPaths = selectedStashPaths(visibleChanges, selectedKeys);
 	return (
 		<div className="custom-scrollbar flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-4 text-left text-sm">
 			<WorkingChangesHeader
 				actions={
 					<StashDialog
-						canCreate={visibleChanges.totalCount > 0}
+						canCreate={(paging?.totalCount ?? visibleChanges.totalCount) > 0}
 						onCreateSuccess={(selectedOnly, paths, includeUntracked) =>
 							setOptimisticChanges(
 								applyOptimisticStash(
@@ -157,9 +163,9 @@ export function WorkingChangesPanel({
 					/>
 				}
 				isLoading={isLoading}
-				isStatusComplete={visibleChanges.isComplete}
+				isStatusComplete={visibleChanges.isComplete || Boolean(paging)}
 				onRefresh={onRefresh}
-				totalCount={visibleChanges.totalCount}
+				totalCount={paging?.totalCount ?? visibleChanges.totalCount}
 			/>
 			{error || actionError ? (
 				<div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
@@ -167,11 +173,11 @@ export function WorkingChangesPanel({
 				</div>
 			) : null}
 			<RepositoryOperationBanner
-				conflictCount={visibleChanges.unmerged.length}
+				conflictCount={paging?.unmergedCount ?? visibleChanges.unmerged.length}
 				onRefresh={onRefresh}
 				onRepositoryChanged={onCommitSuccess}
 				repositoryId={repositoryId}
-				workingTreeCount={visibleChanges.totalCount}
+				workingTreeCount={paging?.totalCount ?? visibleChanges.totalCount}
 			/>
 			<div className="min-h-56 flex-1 shrink-0">
 				<WorkingChangesList
@@ -187,6 +193,7 @@ export function WorkingChangesPanel({
 					onOpenFileBlame={onOpenFileBlame}
 					onSelectFile={onSelectFile}
 					onToggleSelected={toggleSelected}
+					paging={paging}
 					selectedKeys={selectedKeys}
 					stagedFiles={stagedFiles}
 					unstagedFiles={unstagedFiles}
@@ -194,7 +201,9 @@ export function WorkingChangesPanel({
 				/>
 			</div>
 			<CommitStagedForm
-				canCommit={stagedFiles.length > 0 || isAmending}
+				canCommit={
+					(paging?.stagedCount ?? stagedFiles.length) > 0 || isAmending
+				}
 				commitBody={commitBody}
 				commitTitle={commitTitle}
 				isBusy={controlsBusy}

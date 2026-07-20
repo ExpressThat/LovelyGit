@@ -41,6 +41,24 @@ public record WorkingTreeChangesResponse
     public int TotalCount => Staged.Count + Unstaged.Count + Untracked.Count + Unmerged.Count;
 }
 
+internal enum WorkingTreePageGroup
+{
+    Working,
+    Staged,
+}
+
+[TypeSharp]
+public sealed record WorkingTreeChangesPageResponse
+{
+    public Guid SnapshotId { get; init; }
+    public string Group { get; init; } = string.Empty;
+    public List<WorkingTreeChangedFile> Files { get; init; } = new();
+    public int Offset { get; init; }
+    public int StagedCount { get; init; }
+    public int WorkingCount { get; init; }
+    public int UnmergedCount { get; init; }
+}
+
 [TypeSharp]
 public record WorkingTreeChangeSummaryResponse
 {

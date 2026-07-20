@@ -10,6 +10,7 @@ import type {
 } from "@/generated/types";
 import { ActionButton, selectedFiles } from "./WorkingChangesPanelParts";
 import { WorkingChangesSection } from "./WorkingChangesSection";
+import type { WorkingTreePagingState } from "./WorkingTreePaging";
 
 export function splitWorkingChanges(changes: WorkingTreeChangesResponse) {
 	return {
@@ -58,6 +59,7 @@ export function WorkingChangesList({
 	onIgnorePath,
 	onSelectFile,
 	onToggleSelected,
+	paging,
 	selectedKeys,
 	stagedFiles,
 	unstagedFiles,
@@ -80,6 +82,7 @@ export function WorkingChangesList({
 	) => void;
 	onSelectFile: (file: WorkingTreeChangedFile) => void;
 	onToggleSelected: (file: WorkingTreeChangedFile) => void;
+	paging?: WorkingTreePagingState | null;
 	selectedKeys: Set<string>;
 	stagedFiles: WorkingTreeChangedFile[];
 	unstagedFiles: WorkingTreeChangedFile[];
@@ -109,7 +112,7 @@ export function WorkingChangesList({
 						<ActionButton
 							disabled={isBusy || workingFiles.length === 0}
 							icon={<Trash2 aria-hidden="true" size={14} />}
-							label="Discard all changes"
+							label={paging ? "Discard page changes" : "Discard all changes"}
 							onClick={onDiscardAll}
 						/>
 						<ActionButton
@@ -139,8 +142,15 @@ export function WorkingChangesList({
 				onIgnorePath={onIgnorePath}
 				onSelectFile={onSelectFile}
 				onToggleSelected={onToggleSelected}
+				onPageChange={
+					paging
+						? (offset) => void paging.loadPage("Working", offset)
+						: undefined
+				}
+				pageOffset={paging?.workingOffset}
 				selectedKeys={selectedKeys}
 				title="Unstaged files"
+				totalCount={paging?.workingCount}
 			/>
 			<WorkingChangesSection
 				actions={
@@ -172,8 +182,15 @@ export function WorkingChangesList({
 				onIgnorePath={onIgnorePath}
 				onSelectFile={onSelectFile}
 				onToggleSelected={onToggleSelected}
+				onPageChange={
+					paging
+						? (offset) => void paging.loadPage("Staged", offset)
+						: undefined
+				}
+				pageOffset={paging?.stagedOffset}
 				selectedKeys={selectedKeys}
 				title="Staged files"
+				totalCount={paging?.stagedCount}
 			/>
 		</div>
 	);

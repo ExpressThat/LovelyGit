@@ -4,6 +4,7 @@ import { useRef } from "react";
 import type { WorkingTreeChangedFile } from "@/generated/types";
 import { cn } from "@/lib/utils";
 import { ChangedFileRow } from "./WorkingChangedFileRow";
+import { WorkingChangesPager } from "./WorkingChangesPager";
 import { fileKey } from "./WorkingChangesPanelParts";
 
 const ROW_HEIGHT = 38;
@@ -19,8 +20,11 @@ export function WorkingChangesSection({
 	onIgnorePath,
 	onSelectFile,
 	onToggleSelected,
+	onPageChange,
+	pageOffset = 0,
 	selectedKeys,
 	title,
+	totalCount = files.length,
 }: {
 	actions: ReactNode;
 	emptyMessage: string;
@@ -39,8 +43,11 @@ export function WorkingChangesSection({
 	) => void;
 	onSelectFile: (file: WorkingTreeChangedFile) => void;
 	onToggleSelected: (file: WorkingTreeChangedFile) => void;
+	onPageChange?: (offset: number) => void;
+	pageOffset?: number;
 	selectedKeys: Set<string>;
 	title: string;
+	totalCount?: number;
 }) {
 	const parentRef = useRef<HTMLDivElement>(null);
 	const virtualizer = useVirtualizer({
@@ -60,12 +67,24 @@ export function WorkingChangesSection({
 		>
 			<header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
 				<h3 className="text-sm font-semibold text-foreground">
-					{title} ({files.length})
+					{title} ({totalCount})
 				</h3>
-				<div className="flex flex-wrap justify-end gap-2">{actions}</div>
+				<div className="flex flex-wrap items-center justify-end gap-2">
+					{onPageChange ? (
+						<WorkingChangesPager
+							isBusy={isBusy}
+							onPageChange={onPageChange}
+							offset={pageOffset}
+							pageLength={files.length}
+							totalCount={totalCount}
+						/>
+					) : null}
+					{actions}
+				</div>
 			</header>
 			<div
 				className="custom-scrollbar min-h-0 flex-1 overflow-y-auto"
+				key={pageOffset}
 				ref={parentRef}
 			>
 				{files.length === 0 ? (

@@ -16,7 +16,8 @@ export function createWorkingTreeReload(options: ReloadOptions) {
 		if (existing?.repositoryId === repositoryId) return existing.promise;
 
 		options.setIsReloading(true);
-		const promise = loadWorkingTreeChanges(repositoryId, (changes) => {
+		const loadChanges = options.loadChanges ?? loadWorkingTreeChanges;
+		const promise = loadChanges(repositoryId, (changes) => {
 			if (options.previousRepositoryIdRef.current === repositoryId) {
 				options.setState({ status: "loaded", changes });
 			}
@@ -58,6 +59,7 @@ type ReloadOptions = {
 	previousRepositoryIdRef: RefObject<string | null>;
 	reloadRequestRef: RefObject<WorkingTreeReloadRequest | null>;
 	repositoryId: string | null;
+	loadChanges?: typeof loadWorkingTreeChanges;
 	setHasSummaryLoaded: Setter<boolean>;
 	setIsDirty: Setter<boolean>;
 	setIsReloading: Setter<boolean>;

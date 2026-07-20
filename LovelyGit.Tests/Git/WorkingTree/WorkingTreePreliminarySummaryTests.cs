@@ -40,4 +40,12 @@ public sealed class WorkingTreePreliminarySummaryTests
         Assert.False(summary.IsComplete);
         Assert.False(summary.ShouldPreloadChanges);
     }
+
+    [Theory]
+    [InlineData(WorkingTreePagingPolicy.MaximumEagerChanges, true)]
+    [InlineData(WorkingTreePagingPolicy.MaximumEagerChanges + 1, false)]
+    public void PagingPolicy_BoundsExactFileListHydration(int count, bool expected)
+    {
+        Assert.Equal(expected, WorkingTreePagingPolicy.ShouldPreloadChanges(count));
+    }
 }

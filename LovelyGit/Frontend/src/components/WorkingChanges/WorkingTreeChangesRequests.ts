@@ -1,8 +1,30 @@
 import { sendRequestWithResponse } from "@/lib/commands";
 import { createEmptyWorkingTreeChanges } from "./OptimisticWorkingTreeChanges";
+import type { WorkingTreePageGroup } from "./WorkingTreePaging";
 
 const workingTreeStatusTimeoutMs = 60_000;
 const pendingChanges = new Map<string, Promise<ReturnTypeResult>>();
+
+export function loadWorkingTreeChangesPage(
+	repositoryId: string,
+	group: WorkingTreePageGroup,
+	offset: number,
+	snapshotId: string | null,
+) {
+	return sendRequestWithResponse(
+		{
+			commandType: "GetWorkingTreeChangesPage",
+			arguments: {
+				group,
+				limit: 250,
+				offset,
+				repositoryId,
+				snapshotId,
+			},
+		},
+		{ timeoutMs: workingTreeStatusTimeoutMs },
+	);
+}
 
 export async function loadWorkingTreeChanges(
 	repositoryId: string,

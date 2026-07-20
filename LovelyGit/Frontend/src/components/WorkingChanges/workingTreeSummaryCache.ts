@@ -1,5 +1,6 @@
 import type { WorkingTreeChangeSummaryResponse } from "@/generated/types";
 import { MAX_CACHED_REPOSITORIES } from "@/lib/repositoryCacheLimits";
+import { MAX_EAGER_WORKING_TREE_CHANGES } from "./WorkingTreePaging";
 
 const entries = new Map<string, WorkingTreeChangeSummaryResponse>();
 
@@ -39,7 +40,7 @@ export function cacheCompleteWorkingTreeSummary(
 	setCachedWorkingTreeSummary(repositoryId, {
 		hasChanges: totalCount > 0,
 		isComplete: true,
-		shouldPreloadChanges: true,
+		shouldPreloadChanges: totalCount <= MAX_EAGER_WORKING_TREE_CHANGES,
 		totalCount,
 	});
 }

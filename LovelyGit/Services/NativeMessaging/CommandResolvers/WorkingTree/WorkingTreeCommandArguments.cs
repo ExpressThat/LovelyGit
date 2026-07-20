@@ -14,6 +14,16 @@ public record GetWorkingTreeChangesCommandArguments
 }
 
 [TypeSharp]
+public record GetWorkingTreeChangesPageCommandArguments
+{
+    public Guid RepositoryId { get; set; }
+    public Guid? SnapshotId { get; set; }
+    public string Group { get; set; } = string.Empty;
+    public int Offset { get; set; }
+    public int Limit { get; set; } = 250;
+}
+
+[TypeSharp]
 public record RevealWorkingTreeFileCommandArguments
 {
     public Guid RepositoryId { get; set; }

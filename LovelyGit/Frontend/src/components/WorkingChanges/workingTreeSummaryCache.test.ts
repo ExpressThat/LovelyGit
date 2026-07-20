@@ -35,6 +35,14 @@ describe("workingTreeSummaryCache", () => {
 		});
 	});
 
+	it("marks extreme counts for paged hydration", () => {
+		cacheCompleteWorkingTreeSummary("large", 100_000);
+
+		expect(getCachedWorkingTreeSummary("large")?.shouldPreloadChanges).toBe(
+			false,
+		);
+	});
+
 	it("evicts the least recently used repository", () => {
 		for (const [index, repositoryId] of [
 			"a",

@@ -119,6 +119,8 @@ namespace ExpressThat.LovelyGit.Services.NativeMessaging
         GetWorkingTreeChangeSummary,
         [NativeMessageContract(typeof(GetWorkingTreeChangesCommandArguments), typeof(WorkingTreeChangesResponse))]
         GetWorkingTreeChanges,
+        [NativeMessageContract(typeof(GetWorkingTreeChangesPageCommandArguments), typeof(WorkingTreeChangesPageResponse))]
+        GetWorkingTreeChangesPage,
         [NativeMessageContract(typeof(GetWorkingTreeFileDiffArguments), typeof(CommitFileDiffResponse))]
         GetWorkingTreeFileDiff,
         [NativeMessageContract(typeof(GetRemoteSyncStatusCommandArguments), typeof(RemoteSyncStatusResponse))]

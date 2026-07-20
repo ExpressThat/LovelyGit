@@ -197,6 +197,7 @@ function App() {
 						currentGitRepositoryId ? (
 							<LazySurfaces.WorkingChangesSurface
 								changes={workingTreeChanges.changes}
+								paging={workingTreeChanges.paging}
 								error={
 									workingTreeChanges.status === "error"
 										? workingTreeChanges.message

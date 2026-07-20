@@ -54,6 +54,7 @@ internal sealed class WorkingTreeSummaryService
 
         return new WorkingTreeChangeSummaryResponse
         {
+            ShouldPreloadChanges = WorkingTreePagingPolicy.ShouldPreloadChanges(counter.Count),
             TotalCount = counter.Count,
         };
     }

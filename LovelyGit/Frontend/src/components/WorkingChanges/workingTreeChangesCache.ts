@@ -33,6 +33,7 @@ export function setCachedWorkingTreeChanges(
 	changes: WorkingTreeChangesResponse,
 ) {
 	invalidateCachedWorkingTreeChanges(repositoryId);
+	if (!changes.isComplete) return false;
 	if (changes.totalCount > MAX_CACHED_WORKING_TREE_FILES_PER_REPOSITORY) {
 		return false;
 	}
