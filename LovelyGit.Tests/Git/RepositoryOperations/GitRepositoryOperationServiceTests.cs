@@ -9,10 +9,10 @@ public sealed class GitRepositoryOperationServiceTests
     public async Task CherryPickAsync_AppliesCommitToCurrentBranch()
     {
         using var repository = TestRepository.Create();
-        await repository.CreateBranchCommitAsync("feature", "feature.txt", "feature");
-        var featureCommit = await repository.GetHeadHashAsync();
-        await repository.SwitchAsync("main");
-        await repository.CommitFileAsync("main.txt", "main", "main change");
+        var featureCommit = await repository.SeedDivergentCommitsAsync(
+            "feature",
+            new GitTestFile("feature.txt", "feature"),
+            new GitTestFile("main.txt", "main"));
 
         var outcome = await repository.Service.CherryPickAsync(
             repository.Path,

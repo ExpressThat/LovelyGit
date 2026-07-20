@@ -85,6 +85,29 @@ internal sealed class TestRepository : IDisposable
         await RunAsync("switch", branchName);
     }
 
+    public async Task<string> SeedDivergentCommitsAsync(
+        string branchName,
+        GitTestFile branchFile,
+        GitTestFile mainFile)
+    {
+        var baseHash = await GetHeadHashAsync();
+        var commits = await GitFastImportSnapshotSeeder.SeedIndependentFileCommitsAsync(
+            Path,
+            baseHash,
+            [branchFile, mainFile]);
+        var gitDirectory = System.IO.Path.Combine(Path, ".git");
+        RemoteRepositoryTemplate.WriteRef(
+            gitDirectory,
+            $"refs/heads/{branchName}",
+            commits[0]);
+        RemoteRepositoryTemplate.WriteRef(
+            gitDirectory,
+            "refs/heads/main",
+            commits[1]);
+        await RunAsync("reset", "--hard", "main");
+        return commits[0];
+    }
+
     public Task SwitchAsync(string branchName) => RunAsync("switch", branchName);
 
     public async Task<string> GetHeadHashAsync()
