@@ -68,9 +68,13 @@ public sealed class ConflictResolutionByteTests
         string incoming = "incoming")
     {
         var repository = TestRepository.Create();
-        await repository.CreateBranchCommitAsync("conflict", "shared.txt", incoming);
-        await repository.SwitchAsync("main");
-        await repository.CommitFileAsync("shared.txt", current, "current conflict");
+        await GitFastImportSnapshotSeeder.SeedDivergentFileChangesAsync(
+            repository.Path,
+            await repository.GetHeadHashAsync(),
+            "shared.txt",
+            current,
+            incoming);
+        await repository.RunGitAsync("reset", "--hard");
         Assert.False((await repository.Service.MergeAsync(
             repository.Path,
             "conflict",
@@ -80,10 +84,11 @@ public sealed class ConflictResolutionByteTests
 
     private static async Task<GitObjectId> ReadStageIdAsync(TestRepository repository, int stage)
     {
-        var result = await repository.Git.ExecuteBufferedAsync(
-            ["rev-parse", $":{stage}:shared.txt"],
-            repository.Path,
-            cancellationToken: CancellationToken.None);
-        return GitObjectId.Parse(result.StandardOutput.Trim());
+        var entries = await new GitIndexReader().ReadEntriesForPathAsync(
+            Path.Combine(repository.Path, ".git"),
+            GitObjectFormat.Sha1,
+            "shared.txt",
+            CancellationToken.None);
+        return Assert.Single(entries, entry => entry.Stage == stage).ObjectId;
     }
 }

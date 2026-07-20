@@ -69,6 +69,24 @@ internal static class GitFastImportSnapshotSeeder
             .ExecuteAsync(cancellationToken);
     }
 
+    public static Task SeedDivergentFileChangesAsync(
+        string repositoryPath,
+        string baseHash,
+        string path,
+        string currentContent,
+        string incomingContent,
+        CancellationToken cancellationToken = default)
+    {
+        var import = new StringBuilder();
+        AppendFileCommit(import, "refs/heads/conflict", 1, baseHash, path, incomingContent);
+        AppendFileCommit(import, "refs/heads/main", 2, baseHash, path, currentContent);
+        import.Append("done\n");
+        return new GitCliService()
+            .CreateCommand(["fast-import", "--quiet"], repositoryPath)
+            .WithStandardInputPipe(PipeSource.FromString(import.ToString(), Encoding.UTF8))
+            .ExecuteAsync(cancellationToken);
+    }
+
     private static void AppendFileCommit(
         StringBuilder import,
         string reference,

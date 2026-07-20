@@ -65,10 +65,17 @@ public sealed class WorkingTreeLineEndingStagingTests
 
     private static async Task PrepareFilesAsync(TestRepository repository)
     {
-        await repository.RunGitAsync("config", "core.autocrlf", "false");
-        foreach (var path in Paths) await WriteAsync(repository, path, BaselineContent(path));
-        await repository.RunGitAsync("add", "--", "crlf.txt", "no-final-newline.txt", "mixed.txt");
-        await repository.RunGitAsync("commit", "-m", "line-ending baselines");
+        File.AppendAllText(
+            Path.Combine(repository.Path, ".git", "config"),
+            "\n[core]\n\tautocrlf = false\n");
+        var files = Paths.Select(path => new GitTestFile(path, BaselineContent(path))).ToArray();
+        await GitFastImportSnapshotSeeder.SeedCommitAsync(
+            repository.Path,
+            "refs/heads/main",
+            await repository.GetHeadHashAsync(),
+            "line-ending baselines",
+            files);
+        await repository.RunGitAsync("reset", "--hard");
         foreach (var path in Paths) await WriteAsync(repository, path, ChangedContent(path));
     }
 
