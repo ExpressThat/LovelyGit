@@ -23,7 +23,7 @@ internal sealed class RepositoryRevealService
         _startProcess = startProcess;
     }
 
-    public Task RevealAsync(string repositoryPath)
+    public async Task RevealAsync(string repositoryPath)
     {
         if (string.IsNullOrWhiteSpace(repositoryPath))
         {
@@ -36,16 +36,13 @@ internal sealed class RepositoryRevealService
             throw new DirectoryNotFoundException($"Repository folder was not found: {fullPath}");
         }
 
-        using var process = _startProcess(CreateRevealStartInfo(fullPath));
-        if (process == null)
-        {
-            throw new InvalidOperationException("The file manager could not be started.");
-        }
-
-        return Task.CompletedTask;
+        await ExternalProcessLauncher.StartAsync(
+            _startProcess,
+            CreateRevealStartInfo(fullPath),
+            "The file manager could not be started.").ConfigureAwait(false);
     }
 
-    public Task RevealPathAsync(string path)
+    public async Task RevealPathAsync(string path)
     {
         if (string.IsNullOrWhiteSpace(path))
         {
@@ -62,13 +59,10 @@ internal sealed class RepositoryRevealService
             throw new FileNotFoundException($"Path was not found: {fullPath}", fullPath);
         }
 
-        using var process = _startProcess(CreateRevealPathStartInfo(fullPath, targetPath, isFile));
-        if (process == null)
-        {
-            throw new InvalidOperationException("The file manager could not be started.");
-        }
-
-        return Task.CompletedTask;
+        await ExternalProcessLauncher.StartAsync(
+            _startProcess,
+            CreateRevealPathStartInfo(fullPath, targetPath, isFile),
+            "The file manager could not be started.").ConfigureAwait(false);
     }
 
     internal static ProcessStartInfo CreateRevealStartInfo(string repositoryPath)

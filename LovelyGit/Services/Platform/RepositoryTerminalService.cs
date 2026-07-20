@@ -11,21 +11,16 @@ internal enum RepositoryTerminalPlatform
 
 internal sealed class RepositoryTerminalService
 {
-    private static readonly TimeSpan DefaultStartTimeout = TimeSpan.FromMilliseconds(100);
     private readonly Func<ProcessStartInfo, Process?> _startProcess;
-    private readonly TimeSpan _startTimeout;
 
     public RepositoryTerminalService()
-        : this(Process.Start, DefaultStartTimeout)
+        : this(Process.Start)
     {
     }
 
-    internal RepositoryTerminalService(
-        Func<ProcessStartInfo, Process?> startProcess,
-        TimeSpan? startTimeout = null)
+    internal RepositoryTerminalService(Func<ProcessStartInfo, Process?> startProcess)
     {
         _startProcess = startProcess;
-        _startTimeout = startTimeout ?? DefaultStartTimeout;
     }
 
     public async Task OpenAsync(string repositoryPath)
@@ -41,28 +36,10 @@ internal sealed class RepositoryTerminalService
             throw new DirectoryNotFoundException($"Repository folder was not found: {fullPath}");
         }
 
-        var startTask = Task.Run(() => StartTerminal(fullPath));
-        try
-        {
-            await startTask.WaitAsync(_startTimeout).ConfigureAwait(false);
-        }
-        catch (TimeoutException)
-        {
-            _ = startTask.ContinueWith(
-                task => _ = task.Exception,
-                CancellationToken.None,
-                TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
-                TaskScheduler.Default);
-        }
-    }
-
-    private void StartTerminal(string repositoryPath)
-    {
-        using var process = _startProcess(CreateTerminalStartInfo(repositoryPath));
-        if (process == null)
-        {
-            throw new InvalidOperationException("The terminal could not be started.");
-        }
+        await ExternalProcessLauncher.StartAsync(
+            _startProcess,
+            CreateTerminalStartInfo(fullPath),
+            "The terminal could not be started.").ConfigureAwait(false);
     }
 
     internal static ProcessStartInfo CreateTerminalStartInfo(string repositoryPath)

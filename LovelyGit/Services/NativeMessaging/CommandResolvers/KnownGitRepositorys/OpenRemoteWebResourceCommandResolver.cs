@@ -69,11 +69,11 @@ internal sealed class OpenRemoteWebResourceCommandResolver
                 return Failure(command, "Add a remote before opening this repository on the web.");
             }
 
-            _launcher.Open(RemoteWebUrlBuilder.Build(
+            await _launcher.OpenAsync(RemoteWebUrlBuilder.Build(
                 remoteUrl,
                 arguments.Kind,
                 arguments.Value,
-                arguments.TargetValue));
+                arguments.TargetValue)).ConfigureAwait(false);
             return Success(command);
         }
         catch (Exception exception)

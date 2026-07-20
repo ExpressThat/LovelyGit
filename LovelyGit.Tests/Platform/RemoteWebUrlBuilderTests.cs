@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using ExpressThat.LovelyGit.Services.Platform;
 
 namespace LovelyGit.Tests.Platform;
@@ -81,7 +82,7 @@ public sealed class RemoteWebUrlBuilderTests
     }
 
     [Fact]
-    public void Launcher_SurfacesStartFailureAndCanBeRetried()
+    public async Task Launcher_SurfacesStartFailureAndCanBeRetried()
     {
         var attempts = 0;
         var launcher = new RemoteWebLauncher(_ =>
@@ -90,8 +91,37 @@ public sealed class RemoteWebUrlBuilderTests
             return null;
         });
 
-        Assert.Throws<InvalidOperationException>(() => launcher.Open("https://github.com/o/r"));
-        Assert.Throws<InvalidOperationException>(() => launcher.Open("https://github.com/o/r"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            launcher.OpenAsync("https://github.com/o/r"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            launcher.OpenAsync("https://github.com/o/r"));
         Assert.Equal(2, attempts);
+    }
+
+    [Fact]
+    public async Task Launcher_SlowOperatingSystemLaunchReturnsAtObservationBudget()
+    {
+        using var release = new ManualResetEventSlim();
+        using var finished = new ManualResetEventSlim();
+        var launcher = new RemoteWebLauncher(_ =>
+        {
+            release.Wait();
+            finished.Set();
+            return new Process();
+        });
+        var timer = Stopwatch.StartNew();
+
+        try
+        {
+            await launcher.OpenAsync("https://github.com/o/r");
+        }
+        finally
+        {
+            release.Set();
+        }
+        timer.Stop();
+
+        Assert.True(finished.Wait(TimeSpan.FromSeconds(1)));
+        Assert.InRange(timer.Elapsed, TimeSpan.FromMilliseconds(50), TimeSpan.FromMilliseconds(500));
     }
 }

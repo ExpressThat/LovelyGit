@@ -16,15 +16,12 @@ internal sealed class RemoteWebLauncher
         _startProcess = startProcess;
     }
 
-    public void Open(string url)
+    public Task OpenAsync(string url)
     {
-        var process = _startProcess(CreateStartInfo(url));
-        if (process == null)
-        {
-            throw new InvalidOperationException("The default web browser could not be opened.");
-        }
-
-        process.Dispose();
+        return ExternalProcessLauncher.StartAsync(
+            _startProcess,
+            CreateStartInfo(url),
+            "The default web browser could not be opened.");
     }
 
     internal static ProcessStartInfo CreateStartInfo(string url)

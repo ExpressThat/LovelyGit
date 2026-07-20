@@ -125,4 +125,26 @@ public sealed class RepositoryTerminalServiceTests
 
         Assert.False(invoked);
     }
+
+    [Fact]
+    public async Task OpenAsync_DisposesTheStartedProcessHandle()
+    {
+        var process = new TrackingProcess();
+        var service = new RepositoryTerminalService(_ => process);
+
+        await service.OpenAsync(Path.GetTempPath());
+
+        Assert.True(process.WasDisposed);
+    }
+
+    private sealed class TrackingProcess : Process
+    {
+        public bool WasDisposed { get; private set; }
+
+        protected override void Dispose(bool disposing)
+        {
+            WasDisposed = true;
+            base.Dispose(disposing);
+        }
+    }
 }

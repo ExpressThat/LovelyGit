@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using ExpressThat.LovelyGit.Services.Platform;
 
 namespace LovelyGit.Tests.Platform;
@@ -46,5 +47,64 @@ public sealed class RepositoryRevealServiceTests
 
         Assert.Equal("xdg-open", startInfo.FileName);
         Assert.Equal(new[] { "/repos/project" }, startInfo.ArgumentList);
+    }
+
+    [Fact]
+    public async Task RevealAsync_ImmediateFailureIsSurfacedAndCanBeRetried()
+    {
+        var attempts = 0;
+        var service = new RepositoryRevealService(_ =>
+        {
+            attempts++;
+            return null;
+        });
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.RevealAsync(Path.GetTempPath()));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.RevealAsync(Path.GetTempPath()));
+
+        Assert.Equal(2, attempts);
+    }
+
+    [Fact]
+    public async Task RevealAsync_SlowOperatingSystemLaunchReturnsAtObservationBudget()
+    {
+        using var release = new ManualResetEventSlim();
+        using var finished = new ManualResetEventSlim();
+        var service = new RepositoryRevealService(_ =>
+        {
+            release.Wait();
+            finished.Set();
+            return new Process();
+        });
+        var timer = Stopwatch.StartNew();
+
+        try
+        {
+            await service.RevealAsync(Path.GetTempPath());
+        }
+        finally
+        {
+            release.Set();
+        }
+        timer.Stop();
+
+        Assert.True(finished.Wait(TimeSpan.FromSeconds(1)));
+        Assert.InRange(timer.Elapsed, TimeSpan.FromMilliseconds(50), TimeSpan.FromMilliseconds(500));
+    }
+
+    [Fact]
+    public async Task RevealAsync_InvalidPathDoesNotStartAProcess()
+    {
+        var invoked = false;
+        var missingPath = Path.Combine(Path.GetTempPath(), $"lovelygit-missing-{Guid.NewGuid():N}");
+        var service = new RepositoryRevealService(_ =>
+        {
+            invoked = true;
+            return new Process();
+        });
+
+        await Assert.ThrowsAsync<DirectoryNotFoundException>(() => service.RevealAsync(missingPath));
+
+        Assert.False(invoked);
     }
 }
