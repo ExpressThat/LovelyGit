@@ -87,6 +87,36 @@ internal static class GitFastImportSnapshotSeeder
             .ExecuteAsync(cancellationToken);
     }
 
+    public static async Task<IReadOnlyList<string>> SeedIndependentFileCommitsAsync(
+        string repositoryPath,
+        string baseHash,
+        IReadOnlyList<GitTestFile> files,
+        CancellationToken cancellationToken = default)
+    {
+        var import = new StringBuilder();
+        for (var index = 0; index < files.Count; index++)
+        {
+            var mark = index + 1;
+            var file = files[index];
+            AppendFileCommit(
+                import,
+                $"refs/lovelygit-fixtures/{mark}",
+                mark,
+                baseHash,
+                file.Path,
+                file.Content);
+            import.Append("get-mark :").Append(mark).Append('\n');
+        }
+        import.Append("done\n");
+        var result = await new GitCliService()
+            .CreateCommand(["fast-import", "--quiet"], repositoryPath)
+            .WithStandardInputPipe(PipeSource.FromString(import.ToString(), Encoding.UTF8))
+            .ExecuteBufferedAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return result.StandardOutput.Split(
+            ['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+    }
+
     private static void AppendFileCommit(
         StringBuilder import,
         string reference,

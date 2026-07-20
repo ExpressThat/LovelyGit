@@ -232,6 +232,7 @@ This ledger records shipped performance work by feature area. Update it in the s
 - Replaced lifetime-long retired pack-index and pack-file retention with generation-aware read leases. Fetch/repack can now replace native pack snapshots without interrupting active reads, while obsolete handles close after their final reader instead of accumulating until repository disposal (`986719d`).
 - Stress-tested that lease boundary through twelve growing desktop Fetch operations and twenty unchanged Fetch operations. Host handles plateau, page heap stays flat during no-op sync, and the permanent native regression now proves one open pack/index across six successive generations (current repeated-pack checkpoint).
 - Followed `CurrentGitRepositoryId` changes in the commit-graph lifetime service so closing the final repository tab immediately disposes the active native pack reader and traversal. Visible repositories still retain their warm traversal for near-instant continuation, and switching repositories retains only the bounded 64-row frontend preview (`465982f`).
+- Replaced six setup-only Git mutation/fetch processes in the native remote-sync ancestry contract with one standards-compliant fast-import stream plus exact loose-ref transitions. The same production reader still proves equal, ahead, behind, and diverged ancestry against real objects, while full-profile duration falls from 4,542.8 to 1,717.5-2,125.1 ms (current remote-sync fixture checkpoint).
 
 ### Clone and Remote Transport
 

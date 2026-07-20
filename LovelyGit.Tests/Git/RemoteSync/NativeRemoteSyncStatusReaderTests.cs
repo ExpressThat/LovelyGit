@@ -18,19 +18,27 @@ public sealed class NativeRemoteSyncStatusReaderTests
         Assert.Equal(0, equal.AheadCount);
         Assert.Equal(0, equal.BehindCount);
 
-        repository.Commit(repository.ClonePath, "ahead.txt", "local ahead");
+        var baseHash = repository.Head(repository.ClonePath);
+        var commits = await GitFastImportSnapshotSeeder.SeedIndependentFileCommitsAsync(
+            repository.ClonePath,
+            baseHash,
+            [
+                new GitTestFile("ahead.txt", "local ahead"),
+                new GitTestFile("behind.txt", "remote ahead"),
+                new GitTestFile("diverged.txt", "local diverged"),
+            ]);
+        WriteRef(repository, "refs/heads/master", commits[0]);
         var ahead = await ReadAsync(repository.ClonePath);
         Assert.Equal(1, ahead.AheadCount);
         Assert.Equal(0, ahead.BehindCount);
 
-        repository.RunGit(repository.ClonePath, ["reset", "--hard", "origin/master"]);
-        repository.CommitAndPushFromUpdater("behind.txt", "remote ahead");
-        repository.RunGit(repository.ClonePath, ["fetch", "origin"]);
+        WriteRef(repository, "refs/heads/master", baseHash);
+        WriteRef(repository, "refs/remotes/origin/master", commits[1]);
         var behind = await ReadAsync(repository.ClonePath);
         Assert.Equal(0, behind.AheadCount);
         Assert.Equal(1, behind.BehindCount);
 
-        repository.Commit(repository.ClonePath, "diverged.txt", "local diverged");
+        WriteRef(repository, "refs/heads/master", commits[2]);
         var diverged = await ReadAsync(repository.ClonePath);
         Assert.Equal(1, diverged.AheadCount);
         Assert.Equal(1, diverged.BehindCount);
@@ -119,6 +127,14 @@ public sealed class NativeRemoteSyncStatusReaderTests
 
     private static Task<RemoteSyncStatusResponse> ReadAsync(string path) =>
         NativeRemoteSyncStatusReader.ReadAsync(path, CancellationToken.None);
+
+    private static void WriteRef(
+        TemporaryRemoteGitRepository repository,
+        string refName,
+        string hash) => RemoteRepositoryTemplate.WriteRef(
+            Path.Combine(repository.ClonePath, ".git"),
+            refName,
+            hash);
 
     private static async Task RunAsync(TemporaryGitRepository repository, params string[] arguments)
     {
