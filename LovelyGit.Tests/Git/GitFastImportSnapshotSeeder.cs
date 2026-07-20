@@ -16,6 +16,7 @@ internal static class GitFastImportSnapshotSeeder
         string baseHash,
         string message,
         IReadOnlyList<GitTestFile> files,
+        IReadOnlyList<GitTestGitlink>? gitlinks = null,
         CancellationToken cancellationToken = default)
     {
         var import = new StringBuilder()
@@ -31,6 +32,14 @@ internal static class GitFastImportSnapshotSeeder
                 .Append("\ndata ").Append(Encoding.UTF8.GetByteCount(file.Content))
                 .Append('\n').Append(file.Content).Append('\n');
         }
+        if (gitlinks != null)
+        {
+            foreach (var gitlink in gitlinks)
+            {
+                import.Append("M 160000 ").Append(gitlink.CommitHash)
+                    .Append(' ').Append(gitlink.Path).Append('\n');
+            }
+        }
         import.Append("\nget-mark :1\ndone\n");
         var result = await new GitCliService()
             .CreateCommand(["fast-import", "--quiet"], repositoryPath)
@@ -42,3 +51,4 @@ internal static class GitFastImportSnapshotSeeder
 }
 
 internal readonly record struct GitTestFile(string Path, string Content);
+internal readonly record struct GitTestGitlink(string Path, string CommitHash);

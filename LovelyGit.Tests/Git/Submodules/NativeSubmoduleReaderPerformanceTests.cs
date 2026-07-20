@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using ExpressThat.LovelyGit.Services.Git.Cli;
 using ExpressThat.LovelyGit.Services.Git.Submodules;
 using Xunit.Abstractions;
 
@@ -15,9 +14,8 @@ public sealed class NativeSubmoduleReaderPerformanceTests(ITestOutputHelper outp
         try
         {
             var parentPath = Path.Combine(root.FullName, "parent");
-            var git = new GitCliService();
-            var head = (await git.ExecuteBufferedAsync(["rev-parse", "HEAD"], parentPath))
-                .StandardOutput.Trim();
+            var head = File.ReadAllText(
+                Path.Combine(parentPath, ".git", "refs", "heads", "master")).Trim();
             SeedUnrelatedRefs(parentPath, head, 1_500);
             GC.Collect();
             var allocatedBefore = GC.GetTotalAllocatedBytes(precise: true);

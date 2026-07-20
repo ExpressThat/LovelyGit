@@ -77,14 +77,17 @@ public sealed class SubmoduleServicesTests
             var outsidePath = Path.Combine(root.FullName, "outside");
             Directory.CreateDirectory(parentPath);
             Directory.CreateDirectory(outsidePath);
-            var git = new GitCliService();
-            InitializeRepository(git, parentPath);
-            InitializeRepository(git, outsidePath);
-            File.WriteAllText(
-                Path.Combine(parentPath, ".gitmodules"),
-                "[submodule \"outside\"]\n\tpath = ../outside\n\turl = ../outside\n");
-            RunGit(git, parentPath, ["add", ".gitmodules"]);
-            RunGit(git, parentPath, ["commit", "-m", "Add unsafe submodule definition"]);
+            var parentHead = InitializeRepository(parentPath);
+            InitializeRepository(outsidePath);
+            const string definition =
+                "[submodule \"outside\"]\n\tpath = ../outside\n\turl = ../outside\n";
+            File.WriteAllText(Path.Combine(parentPath, ".gitmodules"), definition);
+            await GitFastImportSnapshotSeeder.SeedCommitAsync(
+                parentPath,
+                "refs/heads/master",
+                parentHead,
+                "Add unsafe submodule definition",
+                [new GitTestFile(".gitmodules", definition)]);
 
             var submodule = Assert.Single(await new NativeSubmoduleReader().ReadAsync(
                 parentPath,
@@ -104,16 +107,8 @@ public sealed class SubmoduleServicesTests
         }
     }
 
-    private static void InitializeRepository(GitCliService git, string path)
-    {
+    private static string InitializeRepository(string path) =>
         InitializedRepositoryTemplate.CopyInto(new DirectoryInfo(path), "master");
-    }
-
-    private static CliWrap.Buffered.BufferedCommandResult RunGit(
-        GitCliService git,
-        string path,
-        IReadOnlyList<string> arguments) =>
-        git.ExecuteBufferedAsync(arguments, path).GetAwaiter().GetResult();
 
     private sealed class SubmoduleFixture : IDisposable
     {
@@ -136,10 +131,5 @@ public sealed class SubmoduleServicesTests
         }
 
         public void Dispose() => RepositoryTemplateLifetime.DeleteDirectory(_root);
-
-        private CliWrap.Buffered.BufferedCommandResult RunGit(
-            string path,
-            IReadOnlyList<string> arguments) =>
-            Git.ExecuteBufferedAsync(arguments, path).GetAwaiter().GetResult();
     }
 }

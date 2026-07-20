@@ -21,24 +21,41 @@ internal static class SubmoduleRepositoryTemplate
         var parentPath = Path.Combine(root.FullName, "parent");
         Directory.CreateDirectory(childPath);
         Directory.CreateDirectory(parentPath);
-        InitializeRepository(childPath);
-        File.WriteAllText(Path.Combine(childPath, "library.txt"), "library\n");
-        RunGit(childPath, ["add", "."]);
-        RunGit(childPath, ["commit", "-m", "Library"]);
-        InitializeRepository(parentPath);
-        RunGit(parentPath,
-        [
-            "-c", "protocol.file.allow=always", "submodule", "add", "--name", "library",
-            childPath, "deps/library",
-        ]);
-        RunGit(parentPath, ["commit", "-am", "Add submodule"]);
+        var childBase = InitializeRepository(childPath);
+        var childHead = GitFastImportSnapshotSeeder.SeedCommitAsync(
+                childPath,
+                "refs/heads/master",
+                childBase,
+                "Library",
+                [new GitTestFile("library.txt", "library\n")])
+            .GetAwaiter().GetResult();
+        RunGit(childPath, ["reset", "--hard"]);
+        var parentBase = InitializeRepository(parentPath);
+        var childUrl = childPath.Replace('\\', '/');
+        var definition =
+            $"[submodule \"library\"]\n\tpath = deps/library\n\turl = {childUrl}\n";
+        GitFastImportSnapshotSeeder.SeedCommitAsync(
+                parentPath,
+                "refs/heads/master",
+                parentBase,
+                "Add submodule",
+                [new GitTestFile(".gitmodules", definition)],
+                [new GitTestGitlink("deps/library", childHead)])
+            .GetAwaiter().GetResult();
+        RunGit(parentPath, ["reset", "--hard"]);
+        var worktree = Directory.CreateDirectory(Path.Combine(parentPath, "deps", "library"));
+        CopyDirectory(new DirectoryInfo(childPath), worktree);
+        RunGit(parentPath, ["submodule", "absorbgitdirs", "--", "deps/library"]);
         return root.FullName;
     }
 
-    private static void InitializeRepository(string path)
+    private static string InitializeRepository(string path)
     {
-        InitializedRepositoryTemplate.CopyInto(new DirectoryInfo(path), "master");
-        RunGit(path, ["config", "protocol.file.allow", "always"]);
+        var head = InitializedRepositoryTemplate.CopyInto(new DirectoryInfo(path), "master");
+        File.AppendAllText(
+            Path.Combine(path, ".git", "config"),
+            "\n[protocol \"file\"]\n\tallow = always\n");
+        return head;
     }
 
     private static void RewriteCopiedPaths(DirectoryInfo root, string templateRoot)
@@ -62,6 +79,16 @@ internal static class SubmoduleRepositoryTemplate
             File.WriteAllText(path, rewritten);
             File.SetAttributes(path, attributes);
         }
+    }
+
+    private static void CopyDirectory(DirectoryInfo source, DirectoryInfo destination)
+    {
+        foreach (var directory in source.EnumerateDirectories("*", SearchOption.AllDirectories))
+            Directory.CreateDirectory(Path.Combine(destination.FullName,
+                Path.GetRelativePath(source.FullName, directory.FullName)));
+        foreach (var file in source.EnumerateFiles("*", SearchOption.AllDirectories))
+            file.CopyTo(Path.Combine(destination.FullName,
+                Path.GetRelativePath(source.FullName, file.FullName)));
     }
 
     private static IEnumerable<string> RewrittenPaths(DirectoryInfo root)
