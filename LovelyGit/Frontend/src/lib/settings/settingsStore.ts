@@ -11,22 +11,13 @@ import {
 } from "./settingPersistence";
 
 type Listener = () => void;
-type KeyedListeners = { [K in SettingsKey]: Set<Listener> };
 
 let settings: Settings = { ...DEFAULT_SETTINGS };
 let initialized = false;
 let initPromise: Promise<void> | null = null;
 
 const allListeners = new Set<Listener>();
-const keyedListeners = createKeyedListeners();
-
-function createKeyedListeners(): KeyedListeners {
-	const entries = Object.keys(DEFAULT_SETTINGS).map((key) => [
-		key,
-		new Set<Listener>(),
-	]);
-	return Object.fromEntries(entries) as KeyedListeners;
-}
+const keyedListeners = new Map<SettingsKey, Set<Listener>>();
 
 function cloneSettings(): Settings {
 	return { ...settings };
@@ -34,7 +25,7 @@ function cloneSettings(): Settings {
 
 function notify(changedKeys: SettingsKey[]) {
 	for (const key of changedKeys) {
-		for (const listener of keyedListeners[key]) {
+		for (const listener of keyedListeners.get(key) ?? []) {
 			listener();
 		}
 	}
@@ -98,9 +89,17 @@ export function subscribeToKey<K extends SettingsKey>(
 	key: K,
 	listener: Listener,
 ): () => void {
-	keyedListeners[key].add(listener);
+	let listeners = keyedListeners.get(key);
+	if (!listeners) {
+		listeners = new Set();
+		keyedListeners.set(key, listeners);
+	}
+	listeners.add(listener);
 	return () => {
-		keyedListeners[key].delete(listener);
+		listeners.delete(listener);
+		if (listeners.size === 0 && keyedListeners.get(key) === listeners) {
+			keyedListeners.delete(key);
+		}
 	};
 }
 

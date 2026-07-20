@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { NativeMessageType as NativeMessageTypeValue } from "./types";
+import { createNativeMessagingHarness as createHarness } from "./clientTestHarness";
 
 vi.mock("./performance", () => ({
 	recordNativeMessagePerformance: vi.fn(),
@@ -206,32 +206,39 @@ describe("native messaging client", () => {
 			expect.objectContaining({ messageId: "event", success: true }),
 		);
 	});
-});
 
-async function createHarness(nativeAvailable = true) {
-	const transport = await import("./transport");
-	const performance = await import("./performance");
-	const receivers = new Map<
-		NativeMessageTypeValue,
-		(payload?: string) => void
-	>();
-	vi.mocked(transport.hasNativeMessaging).mockReturnValue(nativeAvailable);
-	vi.mocked(transport.registerNativeMessageHandler).mockImplementation(
-		(messageType, callback) => {
-			receivers.set(messageType, (payload) => callback(messageType, payload));
-			return true;
-		},
-	);
-	const client = await import("./client");
-	return {
-		client,
-		performance,
-		receive: (messageType: NativeMessageTypeValue, payload?: string) =>
-			receivers.get(messageType)?.(payload),
-		sentRequest: () =>
-			vi.mocked(transport.sendNativeMessage).mock.calls.at(-1)?.[1] as {
-				messageId: string;
-			},
-		transport,
-	};
-}
+	it("keeps shared notifications active until the final subscriber leaves", async () => {
+		const harness = await createHarness();
+		const first = vi.fn();
+		const second = vi.fn();
+		const unsubscribeFirst = harness.client.subscribeNativeMessage(
+			"WorkingTreeChanged",
+			first,
+		);
+		const unsubscribeSecond = harness.client.subscribeNativeMessage(
+			"WorkingTreeChanged",
+			second,
+		);
+		const response = JSON.stringify({
+			body: { repositoryId: "repo" },
+			messageId: "event",
+			success: true,
+		});
+
+		unsubscribeFirst();
+		harness.receive("WorkingTreeChanged", response);
+		unsubscribeSecond();
+		harness.receive("WorkingTreeChanged", response);
+		const third = vi.fn();
+		harness.client.subscribeNativeMessage("WorkingTreeChanged", third);
+		unsubscribeFirst();
+		harness.receive("WorkingTreeChanged", response);
+
+		expect(first).not.toHaveBeenCalled();
+		expect(second).toHaveBeenCalledOnce();
+		expect(third).toHaveBeenCalledOnce();
+		expect(
+			harness.transport.registerNativeMessageHandler,
+		).toHaveBeenCalledOnce();
+	});
+});

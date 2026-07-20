@@ -41,4 +41,26 @@ describe("settingsStore persistence", () => {
 		vi.runAllTimers();
 		expect(send).toHaveBeenCalledOnce();
 	});
+
+	it("notifies shared key listeners only while they remain subscribed", async () => {
+		const store = await import("./settingsStore");
+		await store.initSettingsStore();
+		const first = vi.fn();
+		const second = vi.fn();
+		const unsubscribeFirst = store.subscribeToKey("Theme", first);
+		const unsubscribeSecond = store.subscribeToKey("Theme", second);
+
+		unsubscribeFirst();
+		await store.setSetting("Theme", "Light");
+		unsubscribeSecond();
+		await store.setSetting("Theme", "Dark");
+		const third = vi.fn();
+		store.subscribeToKey("Theme", third);
+		unsubscribeFirst();
+		await store.setSetting("Theme", "System");
+
+		expect(first).not.toHaveBeenCalled();
+		expect(second).toHaveBeenCalledOnce();
+		expect(third).toHaveBeenCalledOnce();
+	});
 });

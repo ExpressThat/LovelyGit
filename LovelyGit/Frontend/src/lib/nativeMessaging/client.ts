@@ -120,6 +120,12 @@ export function subscribeNativeMessage<
 		typedSubscribers.delete(
 			callback as NativeSubscriber<NativeMessageTypesWithResponseValue>,
 		);
+		if (
+			typedSubscribers.size === 0 &&
+			subscribers.get(messageType) === typedSubscribers
+		) {
+			subscribers.delete(messageType);
+		}
 	};
 }
 
@@ -167,7 +173,9 @@ function handleNativeResponse<TMessageType extends NativeMessageTypeValue>(
 		}
 	}
 
-	for (const subscriber of getSubscribers(responseMessageType)) {
+	const responseSubscribers = subscribers.get(responseMessageType);
+	if (!responseSubscribers) return;
+	for (const subscriber of responseSubscribers) {
 		subscriber(
 			response as NativeMessageResponse<NativeMessageTypesWithResponseValue>,
 		);
