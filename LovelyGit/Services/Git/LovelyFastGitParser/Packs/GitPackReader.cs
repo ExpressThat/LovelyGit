@@ -27,7 +27,7 @@ internal sealed partial class GitPackReader : IDisposable
         }
 
         using var packFile = AcquirePackFile(packPath);
-        using var file = new RandomAccessPackStream(packFile.Handle, offset);
+        using var file = RandomAccessPackStream.Rent(packFile.Handle, offset);
 
         var first = file.ReadByte();
         if (first < 0)

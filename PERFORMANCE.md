@@ -188,7 +188,7 @@ Measured through the same Git commands LovelyGit uses, primarily in a disposable
 | Branch push completion to remote ref | 278 ms to 62 ms; busy feedback remains visible in 18-21 ms |
 | 500-tag create / 102-branch rename | Tag: 12.9 ms dialog, 13.1 ms busy, 55.5 ms Git, 60.7 ms reconciliation; rename: 22.4 ms dialog, 12.2 ms busy, 88.8 ms Git, 64.9 ms reconciliation |
 | 50,000-commit graph retention | Cold rows 249-290 ms; roughly 6,000 paged commits retain 14.90 MB post-GC page heap and 1,710 DOM nodes; warm tab return 96.8 ms at scroll top; close-last-tab releases the native graph |
-| 50,000-commit search | Recent common query 217.4 ms including 140 ms debounce; complete native traversal 4.47-4.89 s to 0.87-0.97 s and 305-309 MB to 131-134 MB allocated; real WebView 4.92-5.03 s to 1.45 s; 13 mounted rows |
+| 50,000-commit search | Recent common query 217.4 ms including 140 ms debounce; complete native traversal 4.47-4.89 s to 0.87-0.97 s and 305-309 MB to 131-134 MB allocated; real WebView 4.92-5.03 s to 1.45 s; pooled pack lookahead further cuts a 100,000-commit synthetic scan median from 2,213.79 to 766.06 ms and allocation from 108.49 to 104.51 MB; 13 mounted rows |
 | Maximum 50,000-line file blame | >10 s timeout to 96-165 ms native work and 211.2 ms first real-app open after hover preload; 338,877-byte compact envelope; 40 mounted rows |
 | Undo a 1,001-file / 100,000-line commit | Busy paint 5.6 ms after actual click; 59 ms atomic undo; 62-82 ms authoritative refresh; 318.8 ms complete |
 | Copy maximum commit patch / patch series | >25 s unresolved and ~507 MB private memory to 174.6 ms bounded rejection; valid 1.62M-character patch copies in 141 ms and valid 2.16M-character series in 180.3 ms |

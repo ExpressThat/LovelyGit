@@ -113,6 +113,7 @@ This ledger records shipped performance work by feature area. Update it in the s
 
 ### Commit Search and Details
 
+- Prefetched the first 128 bytes of packed objects so header parsing and small zlib payloads share one filesystem read, then reused the stream/lookahead per worker thread without retaining file handles. A packed 100,000-commit synthetic search falls from a 2,213.79 to 766.06 ms median and from 108.49 to 104.51 MB allocated; real Chromium allocation falls 1.86% with neutral median latency (current pack-lookahead checkpoint).
 - Returned recent matches quickly, resumed deep searches, scoped search to refs, and added native author/date/text search (`89341fc`, `1af01ab`, `932d835`, `20871c7`, `66917ba`, `dc5b68c`).
 - Removed duplicate graph work during search and bounded ref suggestions (`f4c3080`, `c03ac25`).
 - Prefetched details on hover intent and rendered prefetched details without suspense (`e346227`, `bda6b62`, `2cd7423`).
