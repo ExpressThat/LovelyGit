@@ -1,6 +1,5 @@
 import ReactDOM from "react-dom/client";
 import App from "./App";
-import { installLovelyIconSprite } from "./components/icons/LovelyIcon";
 import { TooltipProvider } from "./components/ui/tooltip";
 import { LazyMotion } from "./lib/motion";
 import { RepositoryProvider } from "./lib/repositoryContext";
@@ -16,7 +15,6 @@ const loadMotionFeatures = () =>
 	import("./lib/motionFeatures").then((module) => module.default);
 
 export async function bootstrapApp(rootElement: HTMLElement) {
-	installLovelyIconSprite(rootElement.ownerDocument);
 	await initSettingsStore();
 	const side = calculateAppearanceSide(getSetting("Theme"));
 	applyThemeToDocument(

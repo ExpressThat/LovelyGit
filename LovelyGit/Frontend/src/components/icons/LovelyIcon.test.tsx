@@ -2,11 +2,8 @@
 
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import {
-	getLovelyIconUrl,
-	installLovelyIconSprite,
-	lovelyIconNames,
-} from "./LovelyIcon";
+import iconSpriteMarkup from "@/assets/lovely-icons.svg?raw";
+import { getLovelyIconUrl, lovelyIconNames } from "./LovelyIcon";
 import { LoaderCircle, Search } from "./lovelyIcons";
 
 describe("LovelyIcon", () => {
@@ -17,6 +14,11 @@ describe("LovelyIcon", () => {
 		expect(new Set(urls)).toHaveLength(100);
 		expect(urls.every((url) => url.includes("#lovely-"))).toBe(true);
 		expect(new Set(urls.map((url) => url.split("#")[0]))).toHaveLength(1);
+		expect(
+			lovelyIconNames.every((name) =>
+				iconSpriteMarkup.includes(`id="lovely-${name}"`),
+			),
+		).toBe(true);
 	});
 
 	it("uses the approved sprite as a current-color SVG", () => {
@@ -40,13 +42,14 @@ describe("LovelyIcon", () => {
 		expect(icon.style.width).toBe("18px");
 	});
 
-	it("installs the sprite once and resolves icons through local fragments", () => {
-		installLovelyIconSprite(document);
-		installLovelyIconSprite(document);
+	it("resolves icons through one external sprite without mounting its symbols", () => {
+		const searchUrl = getLovelyIconUrl("search");
 
-		expect(document.querySelectorAll("#lovely-icon-sprite")).toHaveLength(1);
-		expect(document.querySelector("#lovely-search")).toBeInTheDocument();
-		expect(getLovelyIconUrl("search")).toBe("#lovely-search");
+		expect(searchUrl).toMatch(/lovely-icons\.svg.*#lovely-search$/);
+		expect(
+			document.querySelector("#lovely-icon-sprite"),
+		).not.toBeInTheDocument();
+		expect(document.querySelector("#lovely-search")).not.toBeInTheDocument();
 	});
 
 	it("keeps decorative and animated icons compatible with existing controls", () => {

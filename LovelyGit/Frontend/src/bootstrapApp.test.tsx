@@ -49,6 +49,8 @@ describe("bootstrapApp", () => {
 		await bootstrapApp(root);
 
 		expect(calls).toEqual(["settings", "render"]);
-		expect(document.querySelector("#lovely-icon-sprite")).toBeInTheDocument();
+		expect(
+			document.querySelector("#lovely-icon-sprite"),
+		).not.toBeInTheDocument();
 	});
 });

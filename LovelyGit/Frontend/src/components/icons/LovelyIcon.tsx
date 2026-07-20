@@ -4,10 +4,8 @@ import {
 	forwardRef,
 	type RefAttributes,
 } from "react";
-import iconSpriteMarkup from "@/assets/lovely-icons.svg?raw";
+import iconSpriteUrl from "@/assets/lovely-icons.svg?url";
 import { cn } from "@/lib/utils";
-
-const iconSpriteHostId = "lovely-icon-sprite";
 
 export const lovelyIconNames = [
 	"added-file",
@@ -126,18 +124,7 @@ export type LucideIcon = ForwardRefExoticComponent<
 >;
 
 export function getLovelyIconUrl(name: LovelyIconName): string {
-	return `#lovely-${name}`;
-}
-
-export function installLovelyIconSprite(ownerDocument: Document): void {
-	if (ownerDocument.getElementById(iconSpriteHostId)) return;
-	const host = ownerDocument.createElement("div");
-	host.id = iconSpriteHostId;
-	host.ariaHidden = "true";
-	host.style.cssText =
-		"position:absolute;width:0;height:0;overflow:hidden;pointer-events:none";
-	host.innerHTML = iconSpriteMarkup;
-	ownerDocument.body.prepend(host);
+	return `${iconSpriteUrl}#lovely-${name}`;
 }
 
 export function createLovelyIcon(
