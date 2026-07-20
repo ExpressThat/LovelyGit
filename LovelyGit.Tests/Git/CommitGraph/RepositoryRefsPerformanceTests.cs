@@ -14,7 +14,12 @@ public sealed class RepositoryRefsPerformanceTests(ITestOutputHelper output)
     private const int WorktreeCount = 200;
     private static readonly RepositoryTemplate<bool> Template = new(
         "lovelygit-refs-refresh-template-",
-        InitializeTemplate, prewarmCopies: 2);
+        static directory => InitializeTemplate(directory, includeRefs: true),
+        prewarmCopies: 1);
+    private static readonly RepositoryTemplate<bool> WorktreeTemplate = new(
+        "lovelygit-worktree-refresh-template-",
+        static directory => InitializeTemplate(directory, includeRefs: false),
+        prewarmCopies: 1);
 
     [Fact]
     public async Task LargeRepositoryMetadataRefresh_RemainsResponsive()
@@ -52,7 +57,7 @@ public sealed class RepositoryRefsPerformanceTests(ITestOutputHelper output)
     [Fact]
     public async Task LargeWorktreeMetadataRead_RemainsResponsive()
     {
-        var (directory, _) = Template.CreateCopy("lovelygit-worktree-read-");
+        var (directory, _) = WorktreeTemplate.CreateCopy("lovelygit-worktree-read-");
         try
         {
             var paths = await GitRepositoryDiscovery.ResolveRepositoryPathsAsync(
@@ -84,15 +89,18 @@ public sealed class RepositoryRefsPerformanceTests(ITestOutputHelper output)
         }
     }
 
-    private static bool InitializeTemplate(DirectoryInfo directory)
+    private static bool InitializeTemplate(DirectoryInfo directory, bool includeRefs)
     {
         var head = InitializedRepositoryTemplate.CopyInto(directory);
         var gitDirectory = Path.Combine(directory.FullName, ".git");
         for (var index = 0; index < RefCountPerKind; index++)
         {
             WriteRef(gitDirectory, $"refs/heads/branch-{index}", head);
-            WriteRef(gitDirectory, $"refs/remotes/origin/branch-{index}", head);
-            WriteRef(gitDirectory, $"refs/tags/tag-{index}", head);
+            if (includeRefs)
+            {
+                WriteRef(gitDirectory, $"refs/remotes/origin/branch-{index}", head);
+                WriteRef(gitDirectory, $"refs/tags/tag-{index}", head);
+            }
         }
 
         var worktreesDirectory = Directory.CreateDirectory(Path.Combine(gitDirectory, "worktrees"));

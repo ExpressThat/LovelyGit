@@ -2,27 +2,32 @@ namespace ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser.Refs;
 
 internal static class GitRefTargetNameReader
 {
+    private const int ParallelReadThreshold = 16;
+    private const int MaximumConcurrentReads = 32;
+
     public static async Task<string?> FindBranchNameAsync(
         string gitDirectory,
         GitObjectFormat objectFormat,
         GitObjectId target,
         CancellationToken cancellationToken)
     {
-        var local = FindLoose(
-            Path.Combine(gitDirectory, "refs", "heads"),
-            objectFormat,
-            target,
-            cancellationToken);
+        var local = await FindLooseAsync(
+                Path.Combine(gitDirectory, "refs", "heads"),
+                objectFormat,
+                target,
+                cancellationToken)
+            .ConfigureAwait(false);
         if (local != null)
         {
             return local;
         }
 
-        var remote = FindLoose(
-            Path.Combine(gitDirectory, "refs", "remotes"),
-            objectFormat,
-            target,
-            cancellationToken);
+        var remote = await FindLooseAsync(
+                Path.Combine(gitDirectory, "refs", "remotes"),
+                objectFormat,
+                target,
+                cancellationToken)
+            .ConfigureAwait(false);
         if (remote != null)
         {
             return remote;
@@ -32,25 +37,71 @@ internal static class GitRefTargetNameReader
             gitDirectory, objectFormat, target, cancellationToken).ConfigureAwait(false);
     }
 
-    private static string? FindLoose(
+    private static async Task<string?> FindLooseAsync(
         string directory,
         GitObjectFormat objectFormat,
         GitObjectId target,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!Directory.Exists(directory))
         {
             return null;
         }
 
+        var paths = Directory.GetFiles(directory, "*", SearchOption.AllDirectories);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (paths.Length < ParallelReadThreshold)
+        {
+            return FindLooseSequential(directory, paths, objectFormat, target, cancellationToken);
+        }
+
         string? match = null;
-        foreach (var path in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories))
+        var matchLock = new object();
+        var options = new ParallelOptions
+        {
+            CancellationToken = cancellationToken,
+            MaxDegreeOfParallelism = MaximumConcurrentReads,
+        };
+        await Task.Run(
+                () => Parallel.For(0, paths.Length, options, index =>
+                {
+                    var path = paths[index];
+                    if (!GitLooseRefReader.TryReadObjectId(path, objectFormat, out var candidate) ||
+                        candidate != target)
+                    {
+                        return;
+                    }
+
+                    var candidateName = RelativeRefName(directory, path);
+                    lock (matchLock)
+                    {
+                        if (match == null || string.CompareOrdinal(candidateName, match) < 0)
+                        {
+                            match = candidateName;
+                        }
+                    }
+                }),
+                cancellationToken)
+            .ConfigureAwait(false);
+        return match;
+    }
+
+    private static string? FindLooseSequential(
+        string directory,
+        IEnumerable<string> paths,
+        GitObjectFormat objectFormat,
+        GitObjectId target,
+        CancellationToken cancellationToken)
+    {
+        string? match = null;
+        foreach (var path in paths)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (GitLooseRefReader.TryReadObjectId(path, objectFormat, out var candidate) &&
                 candidate == target)
             {
-                var candidateName = Path.GetRelativePath(directory, path).Replace('\\', '/');
+                var candidateName = RelativeRefName(directory, path);
                 if (match == null || string.CompareOrdinal(candidateName, match) < 0)
                 {
                     match = candidateName;
@@ -60,6 +111,9 @@ internal static class GitRefTargetNameReader
 
         return match;
     }
+
+    private static string RelativeRefName(string directory, string path) =>
+        Path.GetRelativePath(directory, path).Replace('\\', '/');
 
     private static async Task<string?> FindPackedAsync(
         string gitDirectory,

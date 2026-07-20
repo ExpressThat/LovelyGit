@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.Text;
 using ExpressThat.LovelyGit.Services.Git.Cli;
 using ExpressThat.LovelyGit.Services.Git.CommitGraph.Models;
+using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
+using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser.Refs;
 using ExpressThat.LovelyGit.Services.Git.WorkingTree;
 using Xunit.Abstractions;
 
@@ -48,12 +50,28 @@ public sealed class ConflictResolutionReadPerformanceTests(ITestOutputHelper out
             var optionElapsed = Stopwatch.GetElapsedTime(startedAt);
             var optionAllocated = GC.GetTotalAllocatedBytes(true) - optionAllocatedBefore;
 
+            var mergeHeadText = await File.ReadAllTextAsync(
+                Path.Combine(directory.FullName, ".git", "MERGE_HEAD"));
+            Assert.True(GitObjectId.TryParse(
+                mergeHeadText.AsSpan().Trim(), GitObjectFormat.Sha1, out var mergeHead));
+            var targetStarted = Stopwatch.GetTimestamp();
+            for (var index = 0; index < 3; index++)
+            {
+                Assert.Equal("feature/conflict", await GitRefTargetNameReader.FindBranchNameAsync(
+                    Path.Combine(directory.FullName, ".git"),
+                    GitObjectFormat.Sha1,
+                    mergeHead,
+                    CancellationToken.None));
+            }
+            var targetElapsed = Stopwatch.GetElapsedTime(targetStarted);
+
             output.WriteLine(
                 $"InitialMs={initialElapsed.TotalMilliseconds:F2}; " +
                 $"InitialAllocated={initialAllocated:N0}");
             output.WriteLine(
                 $"WhitespaceMs={optionElapsed.TotalMilliseconds:F2}; " +
                 $"WhitespaceAllocated={optionAllocated:N0}");
+            output.WriteLine($"ThreeSourceLabelsMs={targetElapsed.TotalMilliseconds:F2}");
             Assert.Single(initial.Hunks);
             Assert.Single(whitespace.Hunks);
             Assert.NotNull(initial.CurrentComparison);
@@ -72,6 +90,9 @@ public sealed class ConflictResolutionReadPerformanceTests(ITestOutputHelper out
             Assert.True(
                 optionAllocated < 5_000_000,
                 $"Whitespace switch allocated {optionAllocated:N0} bytes.");
+            Assert.True(
+                targetElapsed < TimeSpan.FromMilliseconds(75),
+                $"Three incoming-source label reads took {targetElapsed}.");
         }
         finally
         {
