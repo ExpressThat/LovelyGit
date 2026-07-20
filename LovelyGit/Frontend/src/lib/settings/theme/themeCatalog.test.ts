@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
+import { themePaletteSeeds } from "@/generated/theme-palettes";
 
 describe("theme catalog", () => {
 	it("defers palette realization until color data is requested", async () => {
 		vi.resetModules();
 		const cosine = vi.spyOn(Math, "cos");
+		const lowercase = vi.spyOn(String.prototype, "toLowerCase");
 		const catalog = await import("./themeCatalog");
 
 		expect(catalog.themeOptions).toHaveLength(98);
@@ -13,6 +15,11 @@ describe("theme catalog", () => {
 			expect(typeof option.isDark).toBe("boolean");
 		}
 		expect(cosine).not.toHaveBeenCalled();
+		const startupLowercaseCalls = lowercase.mock.calls.length;
+		expect(catalog.getThemeOption("RubyLight").aliases).toContain("ruby light");
+		expect(lowercase).toHaveBeenCalledTimes(startupLowercaseCalls + 1);
+		expect(catalog.getThemeOption("RubyLight").aliases).toContain("ruby light");
+		expect(lowercase).toHaveBeenCalledTimes(startupLowercaseCalls + 1);
 
 		const ruby = catalog.getThemeOption("RubyLight");
 		expect(ruby).toMatchObject({
@@ -26,6 +33,18 @@ describe("theme catalog", () => {
 
 		expect(ruby.accent).toBe("#8c4060");
 		expect(cosine).toHaveBeenCalledTimes(4);
+	});
+
+	it("keeps the generated startup palettes synchronized with the catalog", async () => {
+		const { themeOptions } = await import("./themeCatalog");
+		const runtimeValues = new Set(
+			themePaletteSeeds.filter((_, index) => index % 4 === 0),
+		);
+
+		expect(themePaletteSeeds).toHaveLength(themeOptions.length * 4);
+		expect(runtimeValues).toEqual(
+			new Set(themeOptions.map((option) => option.value)),
+		);
 	});
 
 	it("preserves representative dark palette values", async () => {

@@ -20,3 +20,7 @@ export function createDeferredLoader<T>(loadValue: () => Promise<T>) {
 		},
 	};
 }
+
+export function preloadDeferred<T>(loader: { load: () => Promise<T> }) {
+	void loader.load().catch(() => undefined);
+}

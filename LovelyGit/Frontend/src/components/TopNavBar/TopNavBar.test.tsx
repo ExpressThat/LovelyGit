@@ -31,6 +31,7 @@ describe("TopNavBar", () => {
 				onOpenWorkingChanges={vi.fn()}
 				onRepositoryChanged={vi.fn()}
 				onSearchCommits={onSearchCommits}
+				onSettingsIntent={vi.fn()}
 				repositoryId="repo"
 				settingsOpen={false}
 				onSettingsOpenChange={vi.fn()}
@@ -49,6 +50,7 @@ describe("TopNavBar", () => {
 				onOpenWorkingChanges={vi.fn()}
 				onRepositoryChanged={vi.fn()}
 				onSearchCommits={onSearchCommits}
+				onSettingsIntent={vi.fn()}
 				repositoryId={null}
 				settingsOpen={false}
 				onSettingsOpenChange={vi.fn()}
@@ -56,5 +58,32 @@ describe("TopNavBar", () => {
 			/>,
 		);
 		expect(search).toBeDisabled();
+	});
+
+	it("preloads settings on pointer or keyboard intent", async () => {
+		const user = userEvent.setup();
+		const onSettingsIntent = vi.fn();
+		render(
+			<TopNavBar
+				currentBranchName="main"
+				onBranchChanged={vi.fn()}
+				onOpenCommandPalette={vi.fn()}
+				onOpenWorkingChanges={vi.fn()}
+				onRepositoryChanged={vi.fn()}
+				onSearchCommits={vi.fn()}
+				onSettingsIntent={onSettingsIntent}
+				onSettingsOpenChange={vi.fn()}
+				repositoryId="repo"
+				settingsOpen={false}
+				workingChangesCount={0}
+			/>,
+		);
+		const settings = screen.getByRole("button", { name: "Open settings" });
+
+		await user.hover(settings);
+		expect(onSettingsIntent).toHaveBeenCalledOnce();
+		await user.tab();
+		settings.focus();
+		expect(onSettingsIntent).toHaveBeenCalledTimes(2);
 	});
 });

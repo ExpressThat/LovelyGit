@@ -1,9 +1,10 @@
 import type { Settings } from "../Settings";
 import {
-	getThemeOption,
+	createThemeVariables,
+	isDarkPalette,
+	resolvePaletteValue,
 	type ThemeVariables,
-	themeOptions,
-} from "./themeCatalog";
+} from "./themePaletteRuntime";
 
 export type AppliedTheme = string;
 export type AppearanceSide = "dark" | "light";
@@ -75,24 +76,17 @@ export function calculateAppearanceSide(
 }
 
 export function isDarkTheme(theme: AppliedTheme) {
-	return getThemeOption(theme).isDark;
+	return isDarkPalette(theme);
 }
 
 export function applyThemeToDocument(
 	theme: AppliedTheme,
 	overrides: ThemeOverrides = {},
 ) {
-	const option = getThemeOption(theme);
-	document.documentElement.classList.toggle("dark", option.isDark);
-	for (const value of themeOptions) {
-		document.documentElement.classList.toggle(
-			`theme-${value.value.toLowerCase()}`,
-			option.value === value.value,
-		);
-	}
-	applyThemeVariables(option.variables);
+	document.documentElement.classList.toggle("dark", isDarkPalette(theme));
+	applyThemeVariables(createThemeVariables(theme));
 	applyThemeOverrides(overrides);
-	document.documentElement.dataset.theme = option.value;
+	document.documentElement.dataset.theme = resolvePaletteValue(theme);
 }
 
 function applyThemeVariables(variables: ThemeVariables) {

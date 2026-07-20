@@ -46,7 +46,8 @@ describe("theme utilities", () => {
 		});
 
 		const root = document.documentElement;
-		expect(root).toHaveClass("dark", "theme-midnight");
+		expect(root).toHaveClass("dark");
+		expect(root).not.toHaveClass("theme-midnight");
 		expect(root.dataset.theme).toBe("Midnight");
 		expect(root.style.getPropertyValue("--background")).toBe(
 			"oklch(0.1 0.01 250)",
@@ -56,5 +57,12 @@ describe("theme utilities", () => {
 		expect(root.style.getPropertyValue("--sidebar-foreground")).toBe(
 			"oklch(0.95 0.01 250)",
 		);
+	});
+
+	it("normalizes legacy mode names when applying a palette directly", () => {
+		applyThemeToDocument("Dark");
+
+		expect(document.documentElement.dataset.theme).toBe("Midnight");
+		expect(document.documentElement).toHaveClass("dark");
 	});
 });

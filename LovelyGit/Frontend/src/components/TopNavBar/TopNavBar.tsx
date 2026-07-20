@@ -22,6 +22,7 @@ export function TopNavBar({
 	onOpenWorkingChanges,
 	onRepositoryChanged,
 	onSearchCommits,
+	onSettingsIntent,
 	onSettingsOpenChange,
 	repositoryId,
 	settingsOpen,
@@ -33,6 +34,7 @@ export function TopNavBar({
 	onOpenWorkingChanges: () => void;
 	onRepositoryChanged: () => void;
 	onSearchCommits: () => void;
+	onSettingsIntent: () => void;
 	onSettingsOpenChange: (open: boolean) => void;
 	repositoryId: string | null;
 	settingsOpen: boolean;
@@ -115,6 +117,8 @@ export function TopNavBar({
 						aria-label="Open settings"
 						className="inline-flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground"
 						onClick={() => onSettingsOpenChange(true)}
+						onFocus={onSettingsIntent}
+						onPointerEnter={onSettingsIntent}
 						title="Settings"
 						type="button"
 					>

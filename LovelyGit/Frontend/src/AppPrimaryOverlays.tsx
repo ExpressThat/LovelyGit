@@ -7,7 +7,7 @@ import {
 } from "react";
 import type { CommandPalette as CommandPaletteComponent } from "./components/CommandPalette/CommandPalette";
 import type { SettingsDialog as SettingsDialogComponent } from "./components/Settings/SettingsDialog";
-import { createDeferredLoader } from "./lib/deferredLoader";
+import { createDeferredLoader, preloadDeferred } from "./lib/deferredLoader";
 
 type CommandPaletteProps = ComponentProps<typeof CommandPaletteComponent>;
 type SettingsDialogProps = NonNullable<
@@ -24,6 +24,10 @@ const settingsDialogLoader = createDeferredLoader(() =>
 		(module) => module.SettingsDialog as ComponentType<SettingsDialogProps>,
 	),
 );
+
+export function preloadPrimarySettingsDialog() {
+	preloadDeferred(settingsDialogLoader);
+}
 
 export function PrimaryCommandPalette(props: CommandPaletteProps) {
 	return (

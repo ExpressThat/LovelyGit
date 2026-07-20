@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createDeferredLoader } from "./deferredLoader";
+import { createDeferredLoader, preloadDeferred } from "./deferredLoader";
 
 describe("createDeferredLoader", () => {
 	it("shares pending and completed loads", async () => {
@@ -25,5 +25,18 @@ describe("createDeferredLoader", () => {
 		await expect(loader.load()).rejects.toThrow("chunk unavailable");
 		expect(loader.get()).toBeNull();
 		await expect(loader.load()).resolves.toBe("conflict");
+	});
+
+	it("contains a speculative failure and leaves retry available", async () => {
+		const load = vi
+			.fn<() => Promise<string>>()
+			.mockRejectedValueOnce(new Error("chunk unavailable"))
+			.mockResolvedValueOnce("settings");
+		const loader = createDeferredLoader(load);
+
+		preloadDeferred(loader);
+		await vi.waitFor(() => expect(load).toHaveBeenCalledOnce());
+		await expect(loader.load()).resolves.toBe("settings");
+		expect(load).toHaveBeenCalledTimes(2);
 	});
 });

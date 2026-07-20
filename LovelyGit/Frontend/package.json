@@ -13,7 +13,7 @@
     "test:stories": "pnpm storybook:catalog && vitest run --config vitest.storybook.ts",
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "generate:csharp-types": "typesharp generate --config ./typesharp.config.json --no-incremental && node ./scripts/generate-native-message-contracts.mjs",
+    "generate:csharp-types": "typesharp generate --config ./typesharp.config.json --no-incremental && node ./scripts/generate-native-message-contracts.mjs && node ./scripts/generate-theme-palettes.mjs",
     "generate:types": "pnpm generate:csharp-types",
     "check:types": "pnpm generate:csharp-types && git diff --exit-code -- src/generated/types.ts src/generated/native-message-contracts.ts",
     "prebuild": "pnpm generate:csharp-types",

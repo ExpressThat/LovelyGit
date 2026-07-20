@@ -5,6 +5,7 @@ import { AppCommitDetailsPanel } from "./AppCommitDetailsPanel";
 import * as LazySurfaces from "./AppLazySurfaces";
 import { AppOverlaysContainer } from "./AppOverlaysContainer";
 import { commitDetailsPanel, panelTitle } from "./AppPanelState";
+import { preloadPrimarySettingsDialog } from "./AppPrimaryOverlays";
 import { CommitGraphLayer } from "./components/CommitGraph/CommitGraphLayer";
 import { SlidingDetailsPanel } from "./components/DetailsPanel/SlidingDetailsPanel";
 import { workspaceDrillInLayerClassName } from "./components/layout/workspaceLayering";
@@ -68,6 +69,7 @@ function App() {
 					}
 					onRepositoryChanged={refreshGraph}
 					onSearchCommits={() => overlays.setCommitSearchOpen(true)}
+					onSettingsIntent={preloadPrimarySettingsDialog}
 					onSettingsOpenChange={overlays.setSettingsOpen}
 					repositoryId={currentGitRepositoryId}
 					settingsOpen={overlays.settingsOpen}
