@@ -17,12 +17,13 @@ internal sealed class GitRevertCommandService
         string commitHash,
         CancellationToken cancellationToken)
     {
+        var normalizedCommitHash = NormalizeCommitHash(commitHash);
         var paths = await GitRepositoryDiscovery
             .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
             .ConfigureAwait(false);
         await _operations.ExecuteRequiredBufferedAsync(
             "Revert commit",
-            ["revert", "--no-edit", NormalizeCommitHash(commitHash)],
+            ["revert", "--no-edit", normalizedCommitHash],
             paths.WorkTreeDirectory,
             "Resolve conflicts in the working tree, then continue or abort the revert.",
             cancellationToken).ConfigureAwait(false);

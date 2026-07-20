@@ -24,9 +24,7 @@ internal sealed class CommitPatchSeriesExportService
         IReadOnlyList<GitObjectId> commitIds,
         CancellationToken cancellationToken)
     {
-        var response = await _seriesService.GetAsync(repositoryPath, commitIds, cancellationToken)
-            .ConfigureAwait(false);
-        CommitPatchSeriesValidation.ThrowIfUnsafe(response);
+        cancellationToken.ThrowIfCancellationRequested();
         var path = await _saveFilePicker.PickSaveFileAsync(
                 "Save commit patch series",
                 $"{commitIds.Count}-commit-series.patch",
@@ -35,6 +33,9 @@ internal sealed class CommitPatchSeriesExportService
             .ConfigureAwait(false);
         if (path == null) return new CommitPatchExportResponse();
 
+        var response = await _seriesService.GetAsync(repositoryPath, commitIds, cancellationToken)
+            .ConfigureAwait(false);
+        CommitPatchSeriesValidation.ThrowIfUnsafe(response);
         await File.WriteAllTextAsync(path, response.Patch, Utf8WithoutBom, cancellationToken)
             .ConfigureAwait(false);
         return new CommitPatchExportResponse { Saved = true, Path = path };

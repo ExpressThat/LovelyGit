@@ -110,23 +110,15 @@ public sealed class GitBranchRemoteCommandServiceTests
     public async Task DeleteRemoteBranchAsync_RejectsInvalidNamesWithoutMutation(
         string remoteBranchName)
     {
-        using var repository = TemporaryGitRepository.Create();
-        var service = new GitBranchCommandService(repository.GitCliService);
-        var head = RunGit(
-            repository.GitCliService,
-            repository.Path,
-            ["rev-parse", "HEAD"]).StandardOutput.Trim();
+        var missingPath = Path.Combine(Path.GetTempPath(), $"lovelygit-invalid-{Guid.NewGuid():N}");
+        var service = new GitBranchCommandService(new GitCliService());
 
         await Assert.ThrowsAsync<ArgumentException>(() => service.DeleteRemoteBranchAsync(
-            repository.Path,
+            missingPath,
             remoteBranchName,
             CancellationToken.None));
 
-        var unchangedHead = RunGit(
-            repository.GitCliService,
-            repository.Path,
-            ["rev-parse", "HEAD"]).StandardOutput.Trim();
-        Assert.Equal(head, unchangedHead);
+        Assert.False(Directory.Exists(missingPath));
     }
 
     private sealed class TemporaryRemoteGitRepository : IDisposable

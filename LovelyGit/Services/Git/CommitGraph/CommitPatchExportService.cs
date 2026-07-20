@@ -24,6 +24,20 @@ internal sealed class CommitPatchExportService
         GitObjectId commitId,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        var shortHash = commitId.Value[..Math.Min(12, commitId.Value.Length)];
+        var path = await _saveFilePicker
+            .PickSaveFileAsync(
+                "Save commit patch",
+                $"{shortHash}.patch",
+                ["patch", "diff"],
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (path == null)
+        {
+            return new CommitPatchExportResponse();
+        }
+
         var response = await _patchService
             .GetCommitPatchAsync(repositoryPath, commitId, cancellationToken)
             .ConfigureAwait(false);
@@ -36,19 +50,6 @@ internal sealed class CommitPatchExportService
         {
             throw new InvalidOperationException(
                 "This commit contains binary changes that cannot yet be exported safely.");
-        }
-
-        var shortHash = response.CommitHash[..Math.Min(12, response.CommitHash.Length)];
-        var path = await _saveFilePicker
-            .PickSaveFileAsync(
-                "Save commit patch",
-                $"{shortHash}.patch",
-                ["patch", "diff"],
-                cancellationToken)
-            .ConfigureAwait(false);
-        if (path == null)
-        {
-            return new CommitPatchExportResponse();
         }
 
         await File.WriteAllTextAsync(path, response.Patch, Utf8WithoutBom, cancellationToken)

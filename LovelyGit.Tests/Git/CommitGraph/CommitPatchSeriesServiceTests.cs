@@ -52,38 +52,54 @@ public sealed class CommitPatchSeriesServiceTests
     [Fact]
     public async Task GetAsync_CancelledBeforeReadDoesNotProduceOutput()
     {
-        using var repository = SeriesRepository.Create();
-        repository.Write("file.txt", "content\n");
-        var hash = repository.Commit("commit");
+        var missingPath = Path.Combine(Path.GetTempPath(), $"lovelygit-cancelled-{Guid.NewGuid():N}");
+        var commitId = GitObjectId.Parse("0000000000000000000000000000000000000000");
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             new CommitPatchSeriesService(new CommitPatchService()).GetAsync(
-                repository.Path,
-                [GitObjectId.Parse(hash)],
+                missingPath,
+                [commitId],
                 cancellation.Token));
+        Assert.False(Directory.Exists(missingPath));
     }
 
     [Fact]
     public async Task ExportAsync_CancelledPickerLeavesDiskUntouched()
     {
-        using var repository = SeriesRepository.Create();
-        repository.Write("file.txt", "content\n");
-        var hash = repository.Commit("commit");
-        var output = Path.Combine(repository.Path, "series.patch");
+        var missingPath = Path.Combine(Path.GetTempPath(), $"lovelygit-cancelled-{Guid.NewGuid():N}");
+        var commitId = GitObjectId.Parse("0000000000000000000000000000000000000000");
         var picker = new StubPicker(null);
         var service = new CommitPatchSeriesExportService(
             new CommitPatchSeriesService(new CommitPatchService()), picker);
 
         var response = await service.ExportAsync(
-            repository.Path,
-            [GitObjectId.Parse(hash)],
+            missingPath,
+            [commitId],
             CancellationToken.None);
 
         Assert.False(response.Saved);
-        Assert.False(File.Exists(output));
+        Assert.False(Directory.Exists(missingPath));
         Assert.Equal("Save commit patch series", picker.Title);
+    }
+
+    [Fact]
+    public async Task ExportAsync_CancelledBeforePickerDoesNotPromptOrReadRepository()
+    {
+        var picker = new StubPicker(null);
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            new CommitPatchSeriesExportService(
+                new CommitPatchSeriesService(new CommitPatchService()),
+                picker).ExportAsync(
+                    "missing-repository",
+                    [GitObjectId.Parse("0000000000000000000000000000000000000000")],
+                    cancellation.Token));
+
+        Assert.Null(picker.Title);
     }
 
     private sealed class StubPicker(string? result) : ISaveFilePicker

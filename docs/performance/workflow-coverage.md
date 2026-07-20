@@ -25,7 +25,7 @@ Status meanings:
 | Working Changes hydration | Verified | 20,001 files, stale-bucket repair, watcher bursts, open/close retention | None currently identified |
 | Stage, unstage, discard, ignore, line, and hunk actions | Verified | 20,001 files, 100,000 CRLF lines, optimistic paint and exact index/worktree state | None currently identified |
 | Commit, amend, and undo | Verified | 2,001-file commits with 100,000-line edits, Git/process memory and reconciliation | Git automatic maintenance remains variable |
-| Patch copy, save, series, archive, and Apply Patch | Partial | Multi-megabyte patches, 1,001-file apply, 20,001-file archive core | Native save/open picker timing requires native-dialog automation |
+| Patch copy, save, series, archive, and Apply Patch | Partial | Multi-megabyte patches, 1,001-file apply, 20,001-file archive core; canceled save stops before object reads | Native save/open picker timing requires native-dialog automation |
 | Conflict resolution and external merge tools | Verified | 20,002 files, 100,000-line conflict, all display modes, resolve/continue, preflight | External tool runtime itself depends on the configured tool |
 | Branch, tag, checkout, reset, cherry-pick, revert, merge, and rebase | Improve | Maximum-ref and 1,001-file operations with exact state, failure and retry | Large checkout/Pull-style worktree transitions remain slower in-app than direct Git |
 | Interactive rebase | Verified | Maximum 100-step plan plus 1,001-file conflict pause, abort and recovery | Git conflict checkout time remains variable |
@@ -37,4 +37,4 @@ Status meanings:
 | Settings, themes, fonts, and notifications | Verified | Startup split, 98 themes, bulk persistence, overlay cycles and bounded notifications | None currently identified |
 | Terminal, remote website, and reveal-in-file-manager handoffs | Open | Validation and command construction are tested | Native process/dialog launch latency and cleanup need a dedicated audit |
 | Cross-client comparison | Open | LovelyGit has repeatable internal fixtures and ledgers | Run identical cold/warm workloads against other clients on the same hardware |
-| Frontend/backend verification throughput | Improve | Complete frontend/backend gates, coverage and process-safety wrappers; normal backend execution avoids duplicate MSBuild orchestration | Make the expanded real-Git backend gate repeatably complete below one minute under clean and accumulated filesystem pressure |
+| Frontend/backend verification throughput | Improve | Complete frontend/backend gates, coverage and process-safety wrappers; 1,073 backend tests retain strict isolated budgets | Make the expanded real-Git backend gate repeatably complete below one minute under clean and accumulated filesystem pressure |

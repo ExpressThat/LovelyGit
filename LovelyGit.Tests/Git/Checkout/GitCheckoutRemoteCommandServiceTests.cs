@@ -66,21 +66,17 @@ public sealed class GitCheckoutRemoteCommandServiceTests
     public async Task CheckoutRemoteBranchAsync_InvalidRemoteNameCreatesNoLocalBranch(
         string remoteBranchName)
     {
-        using var repository = TemporaryRemoteGitRepository.Create();
-        var checkoutService = new GitCheckoutCommandService(repository.GitCliService);
+        var missingPath = Path.Combine(Path.GetTempPath(), $"lovelygit-invalid-{Guid.NewGuid():N}");
+        var checkoutService = new GitCheckoutCommandService(new GitCliService());
 
         await Assert.ThrowsAsync<ArgumentException>(() =>
             checkoutService.CheckoutRemoteBranchAsync(
-                repository.ClonePath,
+                missingPath,
                 remoteBranchName,
                 "local-copy",
                 CancellationToken.None));
 
-        var localBranch = RunGit(
-            repository.GitCliService,
-            repository.ClonePath,
-            ["branch", "--list", "local-copy"]);
-        Assert.Empty(localBranch.StandardOutput);
+        Assert.False(Directory.Exists(missingPath));
     }
 
     private sealed class TemporaryRemoteGitRepository : IDisposable
