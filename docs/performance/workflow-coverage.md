@@ -15,13 +15,13 @@ Status meanings:
 | Empty and active startup | Verified | Fresh data plus packed 5,001-commit package pairs, FCP, heap, host memory | Repeat on a genuinely slower storage tier |
 | Repository onboarding and New Tab | Verified | 1,000-record lists, initialization, clone, stale-ID recovery | Native folder-picker latency is OS-owned |
 | Repository tabs and switching | Verified | 20 repositories, 60 activations, overflow scrolling, disposal and heap/handle checks | None currently identified |
-| Commit graph load, paging, and scrolling | Verified | Chromium random scroll plus 50,000-commit cold/deep/warm traversal | Continue watching packed-search allocation |
+| Commit graph load, paging, and scrolling | Verified | Chromium random scroll plus 50,000-commit cold/deep/warm traversal | None currently identified |
 | Graph refs, sidebar refs, and branch selectors | Verified | 10,601 refs, 10,102 branches, grouped hover, filtering, virtual scrolling | None currently identified |
 | Panel, accordion, and graph-column resizing | Audited | 240-event/4 ms streams on the 5,001-commit / 465-change desktop | None; batching was rejected because frames remain inside budget |
 | Commit details and changed-file lists | Verified | 2,000 files, ref-heavy reads, lifecycle and closed-panel retention | None currently identified |
 | Commit and working-tree diff modes | Verified | 100,000-line files; Combined, Side-by-Side, Full file, Changes, wrap, whitespace | Continue tracking cache weight as syntax support expands |
 | Branch and commit comparison | Verified | 2,001 changed files plus a 100,000-line file, complete transport and diff opening | None currently identified |
-| Search, reflog, file history, and blame | Verified | 50,000-100,000-commit traversals, virtual lists, cancellation and retry | Native deep search still trails direct `git log --grep` by design |
+| Search, reflog, file history, and blame | Verified | 50,000-100,000-commit traversals, bounded allocation, virtual lists, cancellation and retry | Native deep search still trails direct `git log --grep` by design |
 | Working Changes hydration | Verified | 20,001 files, stale-bucket repair, watcher bursts, open/close retention | None currently identified |
 | Stage, unstage, discard, ignore, line, and hunk actions | Verified | 20,001 files, 100,000 CRLF lines, optimistic paint and exact index/worktree state | None currently identified |
 | Commit, amend, and undo | Verified | 2,001-file commits with 100,000-line edits, Git/process memory and reconciliation | Git automatic maintenance remains variable |

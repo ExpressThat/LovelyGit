@@ -174,4 +174,4 @@ internal enum GitObjectKind
     Tag,
 }
 
-internal sealed record GitObjectData(GitObjectKind Kind, byte[] Data);
+internal readonly record struct GitObjectData(GitObjectKind Kind, byte[] Data);

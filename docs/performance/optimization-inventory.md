@@ -122,7 +122,7 @@ This ledger records shipped performance work by feature area. Update it in the s
 - Virtualized maximum-size file-history results against the dialog's existing scroll viewport, retained keyboard navigation by virtual index, and restored deep traversal whenever a completed native scan returned a truncated result set (`f815567`).
 - Virtualized maximum-size commit-search results, moved selection scrolling onto virtual indexes, and restored the deep-search result cap from 50 to 100 without retaining 100 rich result rows (`7d1dbba`).
 - Released active and retained native commit-search sessions as soon as the dialog closes, while preserving the warm continuation when the user deliberately selects Search deeper (current commit-search checkpoint).
-- Reduced a complete packed 50,000-commit native scan from 4.47-4.89 s to 0.87-0.97 s and from 305-309 MB to 131-134 MB allocated, with the real WebView Search deeper journey falling from 4.92-5.03 s to 1.45 s (current packed-search checkpoint).
+- Reduced a complete packed 50,000-commit native scan from 4.47-4.89 s to 0.87-0.97 s and from 305-309 MB to 131-134 MB allocated, with the real WebView Search deeper journey falling from 4.92-5.03 s to 1.45 s. A later isolated packed fixture removes another 6.40 MB / 11.0% per full scan by using allocation-free `ValueTask` completion and a value-type object envelope, while representative warm scans remain 615-640 ms (current deep-search allocation checkpoint).
 
 ### Working Tree, Staging, and Status
 

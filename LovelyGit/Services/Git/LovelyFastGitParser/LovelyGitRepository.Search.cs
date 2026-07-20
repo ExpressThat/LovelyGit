@@ -2,7 +2,7 @@ namespace ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 
 internal sealed partial class LovelyGitRepository
 {
-    public async Task<GitCommitSearchHeader> GetCommitSearchHeaderAsync(
+    public async ValueTask<GitCommitSearchHeader> GetCommitSearchHeaderAsync(
         GitObjectId id,
         ReadOnlyMemory<byte> queryUtf8,
         string query,

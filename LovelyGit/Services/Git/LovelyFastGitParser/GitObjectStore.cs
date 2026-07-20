@@ -44,25 +44,25 @@ internal sealed partial class GitObjectStore : IDisposable
         }
 
         var loose = await TryReadLooseObjectAsync(id, cancellationToken).ConfigureAwait(false);
-        if (loose != null)
+        if (loose is { } looseObject)
         {
-            if (ShouldCache(cacheObject, loose))
+            if (ShouldCache(cacheObject, looseObject))
             {
-                SharedObjectCache.Set(id, loose);
+                SharedObjectCache.Set(id, looseObject);
             }
 
-            return loose;
+            return looseObject;
         }
 
         var packed = await TryReadPackedObjectAsync(id, cacheObject, cancellationToken).ConfigureAwait(false);
-        if (packed != null)
+        if (packed is { } packedObject)
         {
-            if (ShouldCache(cacheObject, packed))
+            if (ShouldCache(cacheObject, packedObject))
             {
-                SharedObjectCache.Set(id, packed);
+                SharedObjectCache.Set(id, packedObject);
             }
 
-            return packed;
+            return packedObject;
         }
 
         throw new FileNotFoundException($"Git object was not found: {id}");
@@ -78,9 +78,9 @@ internal sealed partial class GitObjectStore : IDisposable
         }
 
         var loose = await TryReadLooseObjectAsync(id, cancellationToken).ConfigureAwait(false);
-        if (loose != null)
+        if (loose is { } looseObject)
         {
-            return loose;
+            return looseObject;
         }
 
         var packed = await TryReadPackedObjectAsync(id, cacheObject: false, cancellationToken).ConfigureAwait(false);
@@ -98,9 +98,9 @@ internal sealed partial class GitObjectStore : IDisposable
         }
 
         var loose = await TryReadLooseObjectAsync(id, cancellationToken).ConfigureAwait(false);
-        if (loose != null)
+        if (loose is { } looseObject)
         {
-            return loose;
+            return looseObject;
         }
 
         var packed = await TryReadPackedObjectAsync(id, cacheObject: true, cancellationToken)

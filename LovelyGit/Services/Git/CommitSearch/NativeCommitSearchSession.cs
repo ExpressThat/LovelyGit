@@ -183,7 +183,7 @@ internal sealed partial class NativeCommitSearchSession : IDisposable
         return BuildResponse();
     }
 
-    private async Task ScanNextAsync(CancellationToken cancellationToken)
+    private async ValueTask ScanNextAsync(CancellationToken cancellationToken)
     {
         var followsHead = _primaryHistory.Count > 0;
         var hash = followsHead ? _primaryHistory.Pop() : _otherHistory.Dequeue();
