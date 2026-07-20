@@ -15,6 +15,7 @@ Status meanings:
 | Empty and active startup | Verified | Fresh data plus packed 5,001-commit package pairs, FCP, heap, host memory, and eager overlay/module audit | Repeat on a genuinely slower storage tier |
 | Repository onboarding and New Tab | Verified | 1,000-record lists, initialization, clone, stale-ID recovery | Native folder-picker latency is OS-owned |
 | Repository tabs and switching | Verified | 20 repositories, 60 activations, overflow scrolling, disposal and heap/handle checks | None currently identified |
+| Idle open-repository resource use | Audited | Two quiescent 30-second compiled-desktop samples on a real 20,000-file worktree: 0-15.62 ms whole-tree CPU, 0.0-0.052% of one core, -0.004 to +0.10 MB private-memory movement, no host handle growth, no native messages, and a 6.50 MB page heap | None currently identified |
 | Commit graph load, paging, and scrolling | Verified | Chromium random scroll plus 50,000-commit cold/deep/warm traversal | None currently identified |
 | Graph refs, sidebar refs, and branch selectors | Verified | 10,601 refs, 10,102 branches, grouped hover, filtering, virtual scrolling | None currently identified |
 | Panel, accordion, and graph-column resizing | Audited | 240-event/4 ms streams on the 5,001-commit / 465-change desktop | None; batching was rejected because frames remain inside budget |
