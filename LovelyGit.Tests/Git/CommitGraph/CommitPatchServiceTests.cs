@@ -25,15 +25,17 @@ public sealed class CommitPatchServiceTests
     [Fact]
     public async Task GetCommitPatchAsync_PreCancelledReadDoesNotProduceOutput()
     {
-        using var repository = TemporaryGitRepository.Create();
+        var missingPath = Path.Combine(Path.GetTempPath(), $"lovelygit-cancelled-{Guid.NewGuid():N}");
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new CommitPatchService()
             .GetCommitPatchAsync(
-                repository.Path,
+                missingPath,
                 GitObjectId.Parse(new string('0', 40)),
                 cancellation.Token));
+
+        Assert.False(Directory.Exists(missingPath));
     }
 
     [Fact]

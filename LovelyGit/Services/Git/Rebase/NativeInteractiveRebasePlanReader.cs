@@ -13,6 +13,7 @@ internal static class NativeInteractiveRebasePlanReader
         string baseCommitHash,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var paths = await GitRepositoryDiscovery.ResolveRepositoryPathsAsync(
                 repositoryPath, cancellationToken)
             .ConfigureAwait(false);

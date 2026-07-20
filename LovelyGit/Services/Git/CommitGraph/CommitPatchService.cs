@@ -17,6 +17,7 @@ internal sealed class CommitPatchService
         GitObjectId commitId,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         using var repository = await LovelyGitRepository
             .OpenObjectDatabaseAsync(repositoryPath, cancellationToken)
             .ConfigureAwait(false);

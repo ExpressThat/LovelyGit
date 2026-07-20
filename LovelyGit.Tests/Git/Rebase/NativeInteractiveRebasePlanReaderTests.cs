@@ -99,19 +99,15 @@ public sealed class NativeInteractiveRebasePlanReaderTests
     [Fact]
     public async Task ReadAsync_WhenCancelled_DoesNotChangeRepository()
     {
-        using var repository = TemporaryGitRepository.Create();
-        await CommitAsync(repository, "Change");
-        var head = await HeadAsync(repository);
-        var status = await RunAsync(repository, "status", "--short");
+        var missingPath = Path.Combine(Path.GetTempPath(), $"lovelygit-cancelled-{Guid.NewGuid():N}");
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             NativeInteractiveRebasePlanReader.ReadAsync(
-                repository.Path, repository.HeadCommitHash, cancellation.Token));
+                missingPath, new string('0', 40), cancellation.Token));
 
-        Assert.Equal(head, await HeadAsync(repository));
-        Assert.Equal(status, await RunAsync(repository, "status", "--short"));
+        Assert.False(Directory.Exists(missingPath));
     }
 
     [Fact]

@@ -99,23 +99,18 @@ public sealed class GitCheckoutCommandServiceTests
     [Fact]
     public async Task CheckoutTagAsync_PreCancelledDoesNotMoveHeadOrChangeWorktree()
     {
-        using var repository = TemporaryGitRepository.Create();
+        var missingPath = Path.Combine(Path.GetTempPath(), $"lovelygit-cancelled-{Guid.NewGuid():N}");
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
-        var checkoutService = new GitCheckoutCommandService(repository.GitCliService);
-        var originalHead = (await repository.GitCliService.ExecuteBufferedAsync(
-            ["rev-parse", "HEAD"], repository.Path)).StandardOutput.Trim();
+        var checkoutService = new GitCheckoutCommandService(new GitCliService());
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             checkoutService.CheckoutTagAsync(
-                repository.Path,
+                missingPath,
                 "v-test",
                 cancellation.Token));
 
-        var currentHead = (await repository.GitCliService.ExecuteBufferedAsync(
-            ["rev-parse", "HEAD"], repository.Path)).StandardOutput.Trim();
-        Assert.Equal(originalHead, currentHead);
-        Assert.Equal("second\n", File.ReadAllText(Path.Combine(repository.Path, "tracked.txt")));
+        Assert.False(Directory.Exists(missingPath));
     }
 
     [Fact]

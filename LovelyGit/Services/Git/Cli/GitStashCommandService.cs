@@ -121,6 +121,7 @@ internal sealed partial class GitStashCommandService
         IReadOnlyList<string> selectedPaths,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var paths = await GitRepositoryDiscovery
             .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
             .ConfigureAwait(false);

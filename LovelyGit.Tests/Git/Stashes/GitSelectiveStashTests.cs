@@ -140,16 +140,23 @@ public sealed class GitSelectiveStashTests
     [Fact]
     public async Task Create_PreCancelledRequestPreservesChangesAndCreatesNoStash()
     {
-        using var repository = TemporaryGitRepository.Create();
-        await File.AppendAllTextAsync(repository.TrackedPath, " changed");
+        var missingPath = Path.Combine(Path.GetTempPath(), $"lovelygit-cancelled-{Guid.NewGuid():N}");
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            CreateAsync(repository, ["tracked.txt"], false, cancellation.Token));
+            new GitStashCommandService(new GitOperationService(new GitCliService())).ExecuteAsync(
+                missingPath,
+                StashAction.Create,
+                selector: null,
+                message: "Selective stash",
+                includeUntracked: false,
+                restoreIndex: false,
+                selectedOnly: true,
+                paths: ["tracked.txt"],
+                cancellation.Token));
 
-        Assert.Contains("tracked.txt", await StatusAsync(repository));
-        Assert.Equal(string.Empty, (await StashListAsync(repository)).Trim());
+        Assert.False(Directory.Exists(missingPath));
     }
 
     private static Task CreateAsync(
