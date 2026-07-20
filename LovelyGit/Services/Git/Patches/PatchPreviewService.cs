@@ -14,6 +14,7 @@ internal sealed class PatchPreviewService
 
     public async Task<PatchPreviewResponse> ChooseAndReadAsync(CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var path = await _filePicker
             .PickOpenFileAsync("Choose patch to apply", ["patch", "diff"], cancellationToken)
             .ConfigureAwait(false);

@@ -15,6 +15,7 @@ public class InfiniFrameFolderPicker : IFolderPicker
         CancellationToken cancellationToken,
         string title = "Select Git repository")
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var window = _windowProvider.Window
             ?? throw new InvalidOperationException("The application window is not available.");
 

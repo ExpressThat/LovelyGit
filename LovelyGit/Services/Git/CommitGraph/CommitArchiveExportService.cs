@@ -14,6 +14,7 @@ internal sealed class CommitArchiveExportService(
         GitObjectId commitId,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var shortHash = commitId.ToString()[..12];
         var destination = await saveFilePicker
             .PickSaveFileAsync(

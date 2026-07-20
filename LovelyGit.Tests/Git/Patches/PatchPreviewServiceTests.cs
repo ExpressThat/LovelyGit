@@ -1,4 +1,5 @@
 using System.Text;
+using ExpressThat.LovelyGit.Services.Dialogs;
 using ExpressThat.LovelyGit.Services.Git.Patches;
 
 namespace LovelyGit.Tests.Git.Patches;
@@ -99,6 +100,33 @@ public sealed class PatchPreviewServiceTests
         finally
         {
             File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task ChooseAndReadAsync_PreCancelledDoesNotOpenPicker()
+    {
+        var picker = new StubOpenFilePicker();
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            new PatchPreviewService(picker).ChooseAndReadAsync(cancellation.Token));
+
+        Assert.False(picker.Invoked);
+    }
+
+    private sealed class StubOpenFilePicker : IOpenFilePicker
+    {
+        public bool Invoked { get; private set; }
+
+        public Task<string?> PickOpenFileAsync(
+            string title,
+            IReadOnlyList<string> extensions,
+            CancellationToken cancellationToken)
+        {
+            Invoked = true;
+            return Task.FromResult<string?>(null);
         }
     }
 

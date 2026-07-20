@@ -62,17 +62,19 @@ public sealed class CommitArchiveExportServiceTests
     [Fact]
     public async Task ExportAsync_WhenPickerIsCancelled_DoesNotCreateAnArchive()
     {
-        using var repository = TemporaryArchiveRepository.Create();
-        repository.WriteFile("note.txt", "content");
-        var hash = repository.Commit("Initial");
+        var missingPath = Path.Combine(Path.GetTempPath(), $"lovelygit-cancelled-{Guid.NewGuid():N}");
         var picker = new StubSaveFilePicker(null);
 
         var response = await new CommitArchiveExportService(new GitCliService(), picker)
-            .ExportAsync(repository.Path, GitObjectId.Parse(hash), CancellationToken.None);
+            .ExportAsync(
+                missingPath,
+                GitObjectId.Parse("0000000000000000000000000000000000000000"),
+                CancellationToken.None);
 
         Assert.False(response.Saved);
         Assert.Null(response.Path);
         Assert.Equal(["zip", "tar"], picker.Extensions);
+        Assert.False(Directory.Exists(missingPath));
     }
 
     [Fact]
@@ -94,19 +96,27 @@ public sealed class CommitArchiveExportServiceTests
     [Fact]
     public async Task ExportAsync_WhenCancelled_PreservesExistingDestination()
     {
-        using var repository = TemporaryArchiveRepository.Create();
-        repository.WriteFile("note.txt", "content");
-        var hash = repository.Commit("Initial");
-        var output = Path.Combine(repository.Path, "existing.zip");
-        await File.WriteAllTextAsync(output, "keep me");
-        using var cancellation = new CancellationTokenSource();
-        cancellation.Cancel();
+        var output = Path.GetTempFileName();
+        var picker = new StubSaveFilePicker(output);
+        try
+        {
+            await File.WriteAllTextAsync(output, "keep me");
+            using var cancellation = new CancellationTokenSource();
+            cancellation.Cancel();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => CreateService(output)
-            .ExportAsync(repository.Path, GitObjectId.Parse(hash), cancellation.Token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                new CommitArchiveExportService(new GitCliService(), picker).ExportAsync(
+                    "missing-repository",
+                    GitObjectId.Parse("0000000000000000000000000000000000000000"),
+                    cancellation.Token));
 
-        Assert.Equal("keep me", await File.ReadAllTextAsync(output));
-        Assert.Empty(Directory.EnumerateFiles(repository.Path, ".lovelygit-*.tmp"));
+            Assert.Equal("keep me", await File.ReadAllTextAsync(output));
+            Assert.False(picker.Invoked);
+        }
+        finally
+        {
+            File.Delete(output);
+        }
     }
 
     private static CommitArchiveExportService CreateService(string? output) =>
@@ -116,12 +126,15 @@ public sealed class CommitArchiveExportServiceTests
     {
         public IReadOnlyList<string>? Extensions { get; private set; }
 
+        public bool Invoked { get; private set; }
+
         public Task<string?> PickSaveFileAsync(
             string title,
             string suggestedFileName,
             IReadOnlyList<string> extensions,
             CancellationToken cancellationToken)
         {
+            Invoked = true;
             Assert.Equal("Export commit archive", title);
             Assert.EndsWith(".zip", suggestedFileName, StringComparison.Ordinal);
             Extensions = extensions;

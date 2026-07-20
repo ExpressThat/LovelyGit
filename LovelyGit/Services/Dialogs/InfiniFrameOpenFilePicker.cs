@@ -16,6 +16,7 @@ internal sealed class InfiniFrameOpenFilePicker : IOpenFilePicker
         IReadOnlyList<string> extensions,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var window = _windowProvider.Window
             ?? throw new InvalidOperationException("The application window is not available.");
         var selected = await window
