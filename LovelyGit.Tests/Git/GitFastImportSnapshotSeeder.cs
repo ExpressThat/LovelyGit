@@ -117,6 +117,36 @@ internal static class GitFastImportSnapshotSeeder
             ['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
     }
 
+    public static async Task<IReadOnlyList<string>> SeedMergeFileHistoryAsync(
+        string repositoryPath,
+        string baseHash,
+        string path,
+        IReadOnlyList<string> contents,
+        CancellationToken cancellationToken = default)
+    {
+        if (contents.Count != 4)
+        {
+            throw new ArgumentException("A merge fixture requires four snapshots.", nameof(contents));
+        }
+        var import = new StringBuilder();
+        AppendFileCommit(import, "refs/heads/master", 1, baseHash, path, contents[0]);
+        AppendFileCommit(import, "refs/heads/feature-blame", 2, ":1", path, contents[1]);
+        AppendFileCommit(import, "refs/heads/master", 3, ":1", path, contents[2]);
+        AppendMergeFileCommit(import, path, contents[3]);
+        for (var mark = 1; mark <= 4; mark++)
+        {
+            import.Append("get-mark :").Append(mark).Append('\n');
+        }
+        import.Append("done\n");
+        var result = await new GitCliService()
+            .CreateCommand(["fast-import", "--quiet"], repositoryPath)
+            .WithStandardInputPipe(PipeSource.FromString(import.ToString(), Encoding.UTF8))
+            .ExecuteBufferedAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return result.StandardOutput.Split(
+            ['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+    }
+
     private static void AppendFileCommit(
         StringBuilder import,
         string reference,
@@ -134,6 +164,21 @@ internal static class GitFastImportSnapshotSeeder
             .Append('\n').Append(message)
             .Append("\nfrom ").Append(parent)
             .Append("\nM 100644 inline ").Append(path)
+            .Append("\ndata ").Append(Encoding.UTF8.GetByteCount(content))
+            .Append('\n').Append(content).Append("\n\n");
+    }
+
+    private static void AppendMergeFileCommit(
+        StringBuilder import,
+        string path,
+        string content)
+    {
+        const string message = "Merge feature";
+        import.Append("commit refs/heads/master\nmark :4\nauthor ").Append(Identity)
+            .Append("\ncommitter ").Append(Identity)
+            .Append("\ndata ").Append(Encoding.UTF8.GetByteCount(message))
+            .Append('\n').Append(message)
+            .Append("\nfrom :3\nmerge :2\nM 100644 inline ").Append(path)
             .Append("\ndata ").Append(Encoding.UTF8.GetByteCount(content))
             .Append('\n').Append(content).Append("\n\n");
     }

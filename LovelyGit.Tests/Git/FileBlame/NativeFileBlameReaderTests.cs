@@ -46,20 +46,21 @@ public sealed class NativeFileBlameReaderTests
     public async Task ReadAsync_TracesLinesThroughDifferentMergeParents()
     {
         using var repository = TemporaryGitRepository.Create();
-        var mainBranch = (await RunGitAsync(repository, "branch", "--show-current")).Trim();
-        var added = await WriteAndCommitAsync(
-            repository, "merge.txt", "top\nkeep one\nkeep two\nkeep three\nbottom\n", "2020-01-01T00:00:00Z", "add merge file");
-        await RunGitAsync(repository, "switch", "-c", "feature-blame");
-        var feature = await WriteAndCommitAsync(
-            repository, "merge.txt", "top\nkeep one\nkeep two\nkeep three\nFEATURE\n", "2021-01-01T00:00:00Z", "feature line");
-        await RunGitAsync(repository, "switch", mainBranch);
-        var main = await WriteAndCommitAsync(
-            repository, "merge.txt", "MAIN\nkeep one\nkeep two\nkeep three\nbottom\n", "2022-01-01T00:00:00Z", "main line");
-        await RunGitAsync(repository, "merge", "--no-ff", "feature-blame", "-m", "merge feature");
+        var baseHash = (await RunGitAsync(repository, "rev-parse", "HEAD")).Trim();
+        var hashes = await GitFastImportSnapshotSeeder.SeedMergeFileHistoryAsync(
+            repository.Path,
+            baseHash,
+            "merge.txt",
+            [
+                "top\nkeep one\nkeep two\nkeep three\nbottom\n",
+                "top\nkeep one\nkeep two\nkeep three\nFEATURE\n",
+                "MAIN\nkeep one\nkeep two\nkeep three\nbottom\n",
+                "MAIN\nkeep one\nkeep two\nkeep three\nFEATURE\n",
+            ]);
 
         var response = await ReadAsync(repository, "merge.txt");
 
-        Assert.Equal([main, added, added, added, feature], ExpandHashes(response));
+        Assert.Equal([hashes[2], hashes[0], hashes[0], hashes[0], hashes[1]], ExpandHashes(response));
     }
 
     [Fact]
