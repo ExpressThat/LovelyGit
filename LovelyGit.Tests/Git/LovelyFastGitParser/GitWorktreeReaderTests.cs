@@ -69,6 +69,14 @@ public sealed class GitWorktreeReaderTests
         var linked = Assert.Single(worktrees, item => !item.IsCurrent);
         Assert.True(linked.IsLocked);
         Assert.Equal(longReason, linked.LockReason);
+        await File.WriteAllTextAsync(lockPath, string.Empty);
+        worktrees = await GitWorktreeReader.ReadAsync(
+            paths.GitDirectory,
+            paths.WorkTreeDirectory,
+            CancellationToken.None);
+        linked = Assert.Single(worktrees, item => !item.IsCurrent);
+        Assert.True(linked.IsLocked);
+        Assert.Empty(linked.LockReason);
         var before = await File.ReadAllBytesAsync(lockPath);
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();

@@ -13,12 +13,13 @@ internal static class GitWorktreeReader
     {
         var commonGitDirectory = await ResolveCommonGitDirectoryAsync(gitDirectory, cancellationToken)
             .ConfigureAwait(false);
+        var currentPath = NormalizePath(currentWorkTreeDirectory);
         var worktrees = new List<GitWorktree>
         {
             ReadWorktree(
                 gitDirectory,
-                currentWorkTreeDirectory,
-                currentWorkTreeDirectory,
+                currentPath,
+                currentPath,
                 isCurrent: true,
                 cancellationToken),
         };
@@ -32,7 +33,7 @@ internal static class GitWorktreeReader
                 foreach (var adminDirectory in adminDirectories)
                 {
                     var linked = ReadLinkedWorktree(
-                        adminDirectory, currentWorkTreeDirectory, cancellationToken);
+                        adminDirectory, currentPath, cancellationToken);
                     if (linked != null)
                     {
                         worktrees.Add(linked);
@@ -53,7 +54,7 @@ internal static class GitWorktreeReader
                     (index, token) =>
                     {
                         linked[index] = ReadLinkedWorktree(
-                            adminDirectories[index], currentWorkTreeDirectory, token);
+                            adminDirectories[index], currentPath, token);
                         return ValueTask.CompletedTask;
                     }).ConfigureAwait(false);
                 foreach (var worktree in linked)
@@ -66,10 +67,14 @@ internal static class GitWorktreeReader
             }
         }
 
-        return worktrees
-            .OrderByDescending(worktree => worktree.IsCurrent)
-            .ThenBy(worktree => worktree.Path, StringComparer.OrdinalIgnoreCase)
-            .ToArray();
+        worktrees.Sort(static (left, right) =>
+        {
+            var currentOrder = right.IsCurrent.CompareTo(left.IsCurrent);
+            return currentOrder != 0
+                ? currentOrder
+                : StringComparer.OrdinalIgnoreCase.Compare(left.Path, right.Path);
+        });
+        return worktrees;
     }
 
     private static GitWorktree? ReadLinkedWorktree(
@@ -78,9 +83,13 @@ internal static class GitWorktreeReader
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var worktreePath = ReadWorktreePath(adminDirectory, cancellationToken);
-        if (string.IsNullOrWhiteSpace(worktreePath) ||
-            IsSamePath(worktreePath, currentWorkTreeDirectory))
+        var rawWorktreePath = ReadWorktreePath(adminDirectory, cancellationToken);
+        if (string.IsNullOrWhiteSpace(rawWorktreePath))
+        {
+            return null;
+        }
+        var worktreePath = NormalizePath(rawWorktreePath);
+        if (worktreePath.Equals(currentWorkTreeDirectory, StringComparison.OrdinalIgnoreCase))
         {
             return null;
         }
@@ -106,13 +115,18 @@ internal static class GitWorktreeReader
             ? head[HeadPrefix.Length..]
             : null;
         var lockPath = Path.Combine(gitDirectory, "locked");
-        var lockReason = ReadTrimmed(lockPath, cancellationToken);
+        var isLocked = File.Exists(lockPath);
+        var lockReason = isLocked
+            ? ReadExistingTrimmed(lockPath, cancellationToken)
+            : string.Empty;
 
         return new GitWorktree(
-            Path.GetFullPath(worktreePath),
+            worktreePath,
             branchName,
-            isCurrent || IsSamePath(worktreePath, currentWorkTreeDirectory),
-            File.Exists(lockPath),
+            isCurrent || worktreePath.Equals(
+                currentWorkTreeDirectory,
+                StringComparison.OrdinalIgnoreCase),
+            isLocked,
             lockReason);
     }
 
@@ -136,11 +150,6 @@ internal static class GitWorktreeReader
         CancellationToken cancellationToken)
     {
         var gitDirPath = Path.Combine(adminDirectory, "gitdir");
-        if (!File.Exists(gitDirPath))
-        {
-            return string.Empty;
-        }
-
         var gitFilePath = ReadTrimmed(gitDirPath, cancellationToken);
         return Path.GetDirectoryName(gitFilePath) ?? string.Empty;
     }
@@ -148,6 +157,13 @@ internal static class GitWorktreeReader
     private static string ReadTrimmed(string path, CancellationToken cancellationToken)
     {
         if (!File.Exists(path)) return string.Empty;
+        return ReadExistingTrimmed(path, cancellationToken);
+    }
+
+    private static string ReadExistingTrimmed(
+        string path,
+        CancellationToken cancellationToken)
+    {
         cancellationToken.ThrowIfCancellationRequested();
         Span<byte> buffer = stackalloc byte[4 * 1024];
         using var handle = File.OpenHandle(
@@ -183,9 +199,6 @@ internal static class GitWorktreeReader
     private static bool IsAsciiWhitespace(byte value) =>
         value is (byte)' ' or (byte)'\t' or (byte)'\r' or (byte)'\n' or 0x0b or 0x0c;
 
-    private static bool IsSamePath(string left, string right) =>
-        Path.GetFullPath(left).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
-            .Equals(
-                Path.GetFullPath(right).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
-                StringComparison.OrdinalIgnoreCase);
+    private static string NormalizePath(string path) =>
+        Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
 }

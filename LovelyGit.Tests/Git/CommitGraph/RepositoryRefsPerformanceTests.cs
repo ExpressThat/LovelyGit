@@ -76,7 +76,7 @@ public sealed class RepositoryRefsPerformanceTests(ITestOutputHelper output)
             Assert.Equal(WorktreeCount + 1, worktrees!.Count);
             Assert.Equal(WorktreeCount / 2, worktrees.Count(item => item.IsLocked));
             Assert.True(elapsed < TimeSpan.FromMilliseconds(400), $"Reads took {elapsed}.");
-            Assert.True(allocated < 5_000_000, $"Reads allocated {allocated:N0} bytes.");
+            Assert.True(allocated < 4_100_000, $"Reads allocated {allocated:N0} bytes.");
         }
         finally
         {
