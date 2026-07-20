@@ -1,0 +1,40 @@
+# Performance Workflow Coverage
+
+This is the concise audit map for LovelyGit's user-visible workflows. Use the detailed [verified results](verified-results.md) for measurements and the [optimization inventory](optimization-inventory.md) for shipped changes and rejected experiments. Update this map when a workflow gains stronger evidence or a new gap is discovered.
+
+Status meanings:
+
+- **Verified**: representative large-scale backend and/or real WebView2 evidence exists.
+- **Audited**: measured and already inside budget; the current implementation was deliberately retained.
+- **Improve**: measured, but a material gap remains visible.
+- **Partial**: important paths are covered, with a named variant still unverified.
+- **Open**: no adequate end-to-end evidence yet.
+
+| Workflow | Status | Current evidence | Remaining gap |
+| --- | --- | --- | --- |
+| Empty and active startup | Verified | Fresh data plus packed 5,001-commit package pairs, FCP, heap, host memory | Repeat on a genuinely slower storage tier |
+| Repository onboarding and New Tab | Verified | 1,000-record lists, initialization, clone, stale-ID recovery | Native folder-picker latency is OS-owned |
+| Repository tabs and switching | Verified | 20 repositories, 60 activations, overflow scrolling, disposal and heap/handle checks | None currently identified |
+| Commit graph load, paging, and scrolling | Verified | Chromium random scroll plus 50,000-commit cold/deep/warm traversal | Continue watching packed-search allocation |
+| Graph refs, sidebar refs, and branch selectors | Verified | 10,601 refs, 10,102 branches, grouped hover, filtering, virtual scrolling | None currently identified |
+| Panel, accordion, and graph-column resizing | Audited | 240-event/4 ms streams on the 5,001-commit / 465-change desktop | None; batching was rejected because frames remain inside budget |
+| Commit details and changed-file lists | Verified | 2,000 files, ref-heavy reads, lifecycle and closed-panel retention | None currently identified |
+| Commit and working-tree diff modes | Verified | 100,000-line files; Combined, Side-by-Side, Full file, Changes, wrap, whitespace | Continue tracking cache weight as syntax support expands |
+| Branch and commit comparison | Verified | 2,001 changed files plus a 100,000-line file, complete transport and diff opening | None currently identified |
+| Search, reflog, file history, and blame | Verified | 50,000-100,000-commit traversals, virtual lists, cancellation and retry | Native deep search still trails direct `git log --grep` by design |
+| Working Changes hydration | Verified | 20,001 files, stale-bucket repair, watcher bursts, open/close retention | None currently identified |
+| Stage, unstage, discard, ignore, line, and hunk actions | Verified | 20,001 files, 100,000 CRLF lines, optimistic paint and exact index/worktree state | None currently identified |
+| Commit, amend, and undo | Verified | 2,001-file commits with 100,000-line edits, Git/process memory and reconciliation | Git automatic maintenance remains variable |
+| Patch copy, save, series, archive, and Apply Patch | Partial | Multi-megabyte patches, 1,001-file apply, 20,001-file archive core | Native save/open picker timing requires native-dialog automation |
+| Conflict resolution and external merge tools | Verified | 20,002 files, 100,000-line conflict, all display modes, resolve/continue, preflight | External tool runtime itself depends on the configured tool |
+| Branch, tag, checkout, reset, cherry-pick, revert, merge, and rebase | Improve | Maximum-ref and 1,001-file operations with exact state, failure and retry | Large checkout/Pull-style worktree transitions remain slower in-app than direct Git |
+| Interactive rebase | Verified | Maximum 100-step plan plus 1,001-file conflict pause, abort and recovery | Git conflict checkout time remains variable |
+| Stash create, inspect, apply, pop, and drop | Partial | 500 stashes, 2,000-file inspection, 1,001-file apply/pop/drop | Branch-from-stash still needs a maximum end-to-end desktop audit |
+| Clone, Fetch, Pull, Push, and authentication | Improve | 64 MiB transfers, progress, cancellation, credential-helper challenge, ref reconciliation | Pull remains roughly 5.0-5.6 s versus 1.49 s direct in the measured fixture |
+| Remotes and upstream management | Verified | 10,001 remotes/refs, bounded rendering, targeted reconciliation and failures | None currently identified |
+| Worktrees | Verified | 201 worktrees, create/lock/unlock/remove, virtual list and refresh costs | Native destination-picker latency is OS-owned |
+| Git LFS, sparse checkout, submodules, and bisect | Verified | Maximum manager lists, large mutations, failures, cancellation and exact state | Keep memory/speed worker trade-offs bounded |
+| Settings, themes, fonts, and notifications | Verified | Startup split, 98 themes, bulk persistence, overlay cycles and bounded notifications | None currently identified |
+| Terminal, remote website, and reveal-in-file-manager handoffs | Open | Validation and command construction are tested | Native process/dialog launch latency and cleanup need a dedicated audit |
+| Cross-client comparison | Open | LovelyGit has repeatable internal fixtures and ledgers | Run identical cold/warm workloads against other clients on the same hardware |
+| Frontend/backend verification throughput | Verified | Complete frontend and backend gates, coverage and process-safety wrappers | Preserve the backend gate below one minute as coverage grows |
