@@ -73,13 +73,14 @@ public sealed class ConflictResolutionLinkedWorktreeTests
         TemporaryGitRepository repository,
         string linkedPath)
     {
-        await WriteAndCommitAsync(repository, repository.Path, "base\n", "base");
-        await RunAsync(repository, repository.Path, "checkout", "-b", "incoming");
-        await WriteAndCommitAsync(repository, repository.Path, "incoming\n", "incoming");
-        await RunAsync(repository, repository.Path, "checkout", "master");
-        await RunAsync(repository, repository.Path, "branch", "current");
+        await GitFastImportSnapshotSeeder.SeedDivergentFileBranchesAsync(
+            repository.Path,
+            repository.HeadCommitHash,
+            "shared.txt",
+            "base\n",
+            "current\n",
+            "incoming\n");
         await RunAsync(repository, repository.Path, "worktree", "add", linkedPath, "current");
-        await WriteAndCommitAsync(repository, linkedPath, "current\n", "current");
         var merge = await repository.GitCliService.ExecuteBufferedAsync(
             ["merge", "incoming"], linkedPath, validateExitCode: false,
             cancellationToken: CancellationToken.None);
@@ -98,17 +99,6 @@ public sealed class ConflictResolutionLinkedWorktreeTests
         {
             TemporaryGitDirectory.Delete(new DirectoryInfo(linkedPath));
         }
-    }
-
-    private static async Task WriteAndCommitAsync(
-        TemporaryGitRepository repository,
-        string path,
-        string content,
-        string subject)
-    {
-        await File.WriteAllTextAsync(Path.Combine(path, "shared.txt"), content);
-        await RunAsync(repository, path, "add", "shared.txt");
-        await RunAsync(repository, path, "commit", "-m", subject);
     }
 
     private static async Task RunAsync(

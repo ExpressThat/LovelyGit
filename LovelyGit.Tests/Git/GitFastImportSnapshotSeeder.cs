@@ -48,6 +48,47 @@ internal static class GitFastImportSnapshotSeeder
             .ConfigureAwait(false);
         return result.StandardOutput.Trim();
     }
+
+    public static Task SeedDivergentFileBranchesAsync(
+        string repositoryPath,
+        string baseHash,
+        string path,
+        string baseContent,
+        string currentContent,
+        string incomingContent,
+        CancellationToken cancellationToken = default)
+    {
+        var import = new StringBuilder();
+        AppendFileCommit(import, "refs/heads/master", 1, baseHash, path, baseContent);
+        AppendFileCommit(import, "refs/heads/incoming", 2, ":1", path, incomingContent);
+        AppendFileCommit(import, "refs/heads/current", 3, ":1", path, currentContent);
+        import.Append("done\n");
+        return new GitCliService()
+            .CreateCommand(["fast-import", "--quiet"], repositoryPath)
+            .WithStandardInputPipe(PipeSource.FromString(import.ToString(), Encoding.UTF8))
+            .ExecuteAsync(cancellationToken);
+    }
+
+    private static void AppendFileCommit(
+        StringBuilder import,
+        string reference,
+        int mark,
+        string parent,
+        string path,
+        string content)
+    {
+        var message = $"Fixture {mark}";
+        import.Append("commit ").Append(reference)
+            .Append("\nmark :").Append(mark)
+            .Append("\nauthor ").Append(Identity)
+            .Append("\ncommitter ").Append(Identity)
+            .Append("\ndata ").Append(Encoding.UTF8.GetByteCount(message))
+            .Append('\n').Append(message)
+            .Append("\nfrom ").Append(parent)
+            .Append("\nM 100644 inline ").Append(path)
+            .Append("\ndata ").Append(Encoding.UTF8.GetByteCount(content))
+            .Append('\n').Append(content).Append("\n\n");
+    }
 }
 
 internal readonly record struct GitTestFile(string Path, string Content);
