@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { toast } from "sonner";
 import type { GitLfsAction, LfsRepositoryState } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
 import { NativeMessageType } from "@/lib/nativeMessaging";
+import { toast } from "@/lib/toast";
 
 export function useLfsManager(repositoryId: string | null) {
 	const [state, setState] = useState<LfsRepositoryState | null>(null);

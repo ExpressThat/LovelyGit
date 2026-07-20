@@ -8,7 +8,7 @@ import { gitMutationTimeoutMs } from "@/lib/gitMutationTimeout";
 import { useUndoLastCommit } from "./useUndoLastCommit";
 
 vi.mock("@/lib/commands", () => ({ sendRequestWithResponse: vi.fn() }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn() } }));
 
 const send = vi.mocked(sendRequestWithResponse);
 

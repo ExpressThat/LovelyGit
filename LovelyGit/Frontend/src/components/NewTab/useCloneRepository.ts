@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
 import type { CloneRepositoryProgressNotification } from "@/generated/types";
 import {
 	sendRequestWithResponse,
@@ -8,6 +7,7 @@ import {
 import { nativeDialogTimeoutMs } from "@/lib/nativeDialogTimeout";
 import { NativeMessageType } from "@/lib/nativeMessaging";
 import { useRepositoryContext } from "@/lib/repositoryContext";
+import { toast } from "@/lib/toast";
 import { inferCloneDirectoryName } from "./CloneRepositoryHelpers";
 
 const cloneTimeoutMs = 12 * 60 * 60 * 1000;

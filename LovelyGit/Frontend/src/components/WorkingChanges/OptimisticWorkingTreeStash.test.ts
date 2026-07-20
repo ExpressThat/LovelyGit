@@ -45,10 +45,7 @@ function response(): WorkingTreeChangesResponse {
 	return {
 		isComplete: true,
 		staged: [file("shared.txt", "Staged")],
-		unstaged: [
-			file("shared.txt", "Unstaged"),
-			file("other.txt", "Unstaged"),
-		],
+		unstaged: [file("shared.txt", "Unstaged"), file("other.txt", "Unstaged")],
 		untracked: [file("new.txt", "Untracked")],
 		unmerged: [file("conflict.txt", "Unmerged")],
 		totalCount: 5,

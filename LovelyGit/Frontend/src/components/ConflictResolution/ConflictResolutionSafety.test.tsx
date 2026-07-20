@@ -17,7 +17,7 @@ vi.mock("@/lib/commands", () => ({ sendRequestWithResponse: vi.fn() }));
 vi.mock("./externalConflictVerification", () => ({
 	verifyExternalConflictResolved: vi.fn(),
 }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn() } }));
 const settings = vi.hoisted(() => ({
 	CommitDiffViewMode: "SideBySide",
 	CommitDiffContextLines: 8,

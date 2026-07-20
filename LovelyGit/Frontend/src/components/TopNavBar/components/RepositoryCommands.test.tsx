@@ -12,7 +12,7 @@ import {
 
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
 
-vi.mock("sonner", () => ({ toast }));
+vi.mock("@/lib/toast", () => ({ toast }));
 vi.mock("@/lib/commands", () => ({ sendRequestWithResponse: vi.fn() }));
 
 describe("remote website commands", () => {

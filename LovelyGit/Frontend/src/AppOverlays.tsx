@@ -10,11 +10,11 @@ import {
 } from "./AppSecondaryOverlays";
 import type { FileBlameTarget } from "./components/FileBlame/FileBlameDialog";
 import type { FileHistoryTarget } from "./components/FileHistory/FileHistoryDialog";
+import { LovelyToaster } from "./components/Toasts/LovelyToaster";
 import {
 	LazyCreateBranchDialog,
 	LazyRemoteManagerDialog,
 } from "./components/TopNavBar/components/LazyRepositoryDialogs";
-import { Toaster } from "./components/ui/sonner";
 import { useRetainedSurface } from "./useRetainedSurface";
 
 export function AppOverlays({
@@ -145,7 +145,7 @@ export function AppOverlays({
 					target={fileBlameTarget}
 				/>
 			) : null}
-			<Toaster />
+			<LovelyToaster />
 		</>
 	);
 }

@@ -1,4 +1,3 @@
-import { toast } from "sonner";
 import {
 	AlertTriangle,
 	ListTree,
@@ -14,6 +13,7 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import type { CommitGraphRow } from "@/generated/types";
+import { toast } from "@/lib/toast";
 import { useInteractiveRebasePlan } from "../hooks/useInteractiveRebasePlan";
 import { shortHash } from "../utils/format";
 import { InteractiveRebasePlanList } from "./InteractiveRebasePlanList";

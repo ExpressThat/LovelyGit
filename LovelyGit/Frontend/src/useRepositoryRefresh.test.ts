@@ -1,8 +1,8 @@
-import { toast } from "sonner";
 import { describe, expect, it, vi } from "vitest";
+import { toast } from "@/lib/toast";
 import { createRepositoryRefreshAction } from "./useRepositoryRefresh";
 
-vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 describe("createRepositoryRefreshAction", () => {
 	it("reloads both repository surfaces and reports success", async () => {

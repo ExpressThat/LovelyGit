@@ -1,10 +1,10 @@
 import { flushSync } from "react-dom";
-import { toast } from "sonner";
 import type {
 	GitIgnoreTarget,
 	WorkingTreeChangesResponse,
 } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
+import { toast } from "@/lib/toast";
 import {
 	applyOptimisticIgnore,
 	mergeTargetedStatus,

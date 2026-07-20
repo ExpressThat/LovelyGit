@@ -96,10 +96,14 @@ describe("WorkingChangesPanel optimistic index state", () => {
 			<WorkingChangesPanel {...props} changes={response()} />,
 		);
 		fireEvent.click(screen.getByRole("button", { name: "Stash" }));
-		await waitFor(() => expect(screen.getByText("Changes to stash")).toBeVisible());
+		await waitFor(() =>
+			expect(screen.getByText("Changes to stash")).toBeVisible(),
+		);
 
 		fireEvent.click(screen.getByRole("button", { name: "Stash changes" }));
-		await waitFor(() => expect(screen.getByText("0 changed files")).toBeVisible());
+		await waitFor(() =>
+			expect(screen.getByText("0 changed files")).toBeVisible(),
+		);
 
 		view.rerender(<WorkingChangesPanel {...props} changes={emptyResponse()} />);
 		await act(async () => refresh.resolve());
@@ -118,13 +122,19 @@ describe("WorkingChangesPanel optimistic index state", () => {
 			<WorkingChangesPanel {...props} changes={response()} />,
 		);
 		fireEvent.click(screen.getByRole("button", { name: "Stash" }));
-		await waitFor(() => expect(screen.getByText("Changes to stash")).toBeVisible());
+		await waitFor(() =>
+			expect(screen.getByText("Changes to stash")).toBeVisible(),
+		);
 
 		fireEvent.click(screen.getByRole("button", { name: "Stash changes" }));
-		await waitFor(() => expect(screen.getByText("0 changed files")).toBeVisible());
+		await waitFor(() =>
+			expect(screen.getByText("0 changed files")).toBeVisible(),
+		);
 
 		refresh.reject(new Error("refresh unavailable"));
-		await waitFor(() => expect(screen.getByText("1 changed files")).toBeVisible());
+		await waitFor(() =>
+			expect(screen.getByText("1 changed files")).toBeVisible(),
+		);
 		view.rerender(<WorkingChangesPanel {...props} changes={response()} />);
 		expect(screen.getByText("1 changed files")).toBeVisible();
 	});

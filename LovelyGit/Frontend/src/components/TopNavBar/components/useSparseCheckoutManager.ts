@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { toast } from "sonner";
 import {
 	decodeGzipBase64,
 	encodeGzipBase64,
@@ -11,6 +10,7 @@ import type {
 import { sendRequestWithResponse } from "@/lib/commands";
 import { gitMutationTimeoutMs } from "@/lib/gitMutationTimeout";
 import { NativeMessageType } from "@/lib/nativeMessaging";
+import { toast } from "@/lib/toast";
 
 export function useSparseCheckoutManager(repositoryId: string) {
 	const [state, setState] = useState<SparseCheckoutState | null>(null);

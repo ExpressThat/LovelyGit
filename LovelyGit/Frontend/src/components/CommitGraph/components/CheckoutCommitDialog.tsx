@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { toast } from "sonner";
 import {
 	GitCommitHorizontal,
 	LoaderCircle,
@@ -18,6 +17,7 @@ import { sendRequestWithResponse } from "@/lib/commands";
 import { gitMutationTimeoutMs } from "@/lib/gitMutationTimeout";
 import { motion, useReducedMotion } from "@/lib/motion";
 import { NativeMessageType } from "@/lib/nativeMessaging";
+import { toast } from "@/lib/toast";
 import { shortHash } from "../utils/format";
 
 export function CheckoutCommitDialog({

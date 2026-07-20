@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { toast } from "sonner";
 import { BranchPicker } from "@/components/BranchPicker/BranchPicker";
 import {
 	GitMerge,
@@ -19,6 +18,7 @@ import type { RepositoryRefItem } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
 import { gitMutationTimeoutMs } from "@/lib/gitMutationTimeout";
 import { NativeMessageType } from "@/lib/nativeMessaging";
+import { toast } from "@/lib/toast";
 
 export type BranchIntegrationMode = "merge" | "rebase";
 

@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { toast } from "sonner";
 import { sendRequestWithResponse } from "@/lib/commands";
 import { gitMutationTimeoutMs } from "@/lib/gitMutationTimeout";
+import { toast } from "@/lib/toast";
 import { waitForBrowserPaint } from "@/lib/waitForBrowserPaint";
 
 export type BranchMutate = (

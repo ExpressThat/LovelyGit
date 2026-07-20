@@ -11,7 +11,7 @@ import {
 } from "./ConflictResolutionViewTestFixtures";
 
 vi.mock("@/lib/commands", () => ({ sendRequestWithResponse: vi.fn() }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn() } }));
 vi.mock("@/lib/settings/settingsStore", () => ({
 	setSetting: vi.fn(),
 	useSetting: (name: string) =>

@@ -1,4 +1,4 @@
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 export async function copyToClipboard(value: string, label: string) {
 	try {

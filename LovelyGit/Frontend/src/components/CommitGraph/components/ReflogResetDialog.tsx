@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { toast } from "sonner";
 import { ListRestart, LoaderCircle } from "@/components/icons/lovelyIcons";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,6 +18,7 @@ import {
 import { sendRequestWithResponse } from "@/lib/commands";
 import { gitMutationTimeoutMs } from "@/lib/gitMutationTimeout";
 import { AnimatePresence, motion, useReducedMotion } from "@/lib/motion";
+import { toast } from "@/lib/toast";
 import { shortHash } from "../utils/format";
 import { ResetModeOption, resetOptions } from "./ResetModeOption";
 

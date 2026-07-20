@@ -2,10 +2,10 @@
 
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { sendRequestWithResponse } from "@/lib/commands";
 import { nativeDialogTimeoutMs } from "@/lib/nativeDialogTimeout";
+import { toast } from "@/lib/toast";
 import { OpenRepoButton } from "./OpenRepoButton";
 
 const repositories = vi.hoisted(() => ({
@@ -18,7 +18,7 @@ vi.mock("@/lib/repositoryContext", () => ({
 	useRepositoryContext: () => repositories,
 }));
 vi.mock("@/lib/commands", () => ({ sendRequestWithResponse: vi.fn() }));
-vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn() } }));
 
 const send = vi.mocked(sendRequestWithResponse);
 

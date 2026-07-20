@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { toast } from "sonner";
 import {
 	GitCommitHorizontal,
 	LoaderCircle,
@@ -18,6 +17,7 @@ import type { CommitGraphRow } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
 import { gitMutationTimeoutMs } from "@/lib/gitMutationTimeout";
 import { NativeMessageType } from "@/lib/nativeMessaging";
+import { toast } from "@/lib/toast";
 import { shortHash } from "../utils/format";
 import { CommitOperationCommitList } from "./CommitOperationCommitList";
 

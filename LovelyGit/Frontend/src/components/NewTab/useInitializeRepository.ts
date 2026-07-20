@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { toast } from "sonner";
 import { sendRequestWithResponse } from "@/lib/commands";
 import { nativeDialogTimeoutMs } from "@/lib/nativeDialogTimeout";
 import { NativeMessageType } from "@/lib/nativeMessaging";
 import { useRepositoryContext } from "@/lib/repositoryContext";
+import { toast } from "@/lib/toast";
 
 export function useInitializeRepository() {
 	const repositories = useRepositoryContext();

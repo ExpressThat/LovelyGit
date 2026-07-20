@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	sendRequestWithResponse,
 	subscribeToServerEvent,
 } from "@/lib/commands";
 import { nativeDialogTimeoutMs } from "@/lib/nativeDialogTimeout";
+import { toast } from "@/lib/toast";
 import { useCloneRepository } from "./useCloneRepository";
 
 const repositoryMocks = vi.hoisted(() => ({
@@ -23,7 +23,7 @@ vi.mock("@/lib/commands", () => ({
 	sendRequestWithResponse: vi.fn(),
 	subscribeToServerEvent: vi.fn(() => vi.fn()),
 }));
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
 	toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() },
 }));
 

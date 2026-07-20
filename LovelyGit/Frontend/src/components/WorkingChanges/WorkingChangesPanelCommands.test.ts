@@ -7,7 +7,7 @@ import {
 } from "./WorkingChangesPanelCommands";
 
 vi.mock("@/lib/commands", () => ({ sendRequestWithResponse: vi.fn() }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn() } }));
 vi.mock("./WorkingTreePaintBoundary", () => ({
 	waitForWorkingTreePaint: vi.fn().mockResolvedValue(undefined),
 }));

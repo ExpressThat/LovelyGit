@@ -16,7 +16,7 @@ vi.mock("@/lib/repositoryContext", () => ({
 	useRepositoryContext: () => repositories,
 }));
 vi.mock("@/lib/commands", () => ({ sendRequestWithResponse: vi.fn() }));
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
 	toast: { error: vi.fn(), success: vi.fn() },
 }));
 

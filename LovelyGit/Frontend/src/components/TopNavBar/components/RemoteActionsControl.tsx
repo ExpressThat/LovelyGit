@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { toast } from "sonner";
 import { ChevronDown, RadioTower } from "@/components/icons/lovelyIcons";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,6 +12,7 @@ import type { GitPushMode, RemotePrimaryAction } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
 import { gitMutationTimeoutMs } from "@/lib/gitMutationTimeout";
 import { setSetting, useSetting } from "@/lib/settings/settingsStore";
+import { toast } from "@/lib/toast";
 import { waitForBrowserPaint } from "@/lib/waitForBrowserPaint";
 import { LazyRemoteManagerDialog } from "./LazyRepositoryDialogs";
 import { PushActionsControl } from "./PushActionsControl";

@@ -1,7 +1,7 @@
-import { toast } from "sonner";
 import type { RemoteWebResourceKind } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
 import { NativeMessageType } from "@/lib/nativeMessaging";
+import { toast } from "@/lib/toast";
 
 export async function openRepositoryTerminal(repositoryId: string) {
 	toast.success("Opening terminal at repository");

@@ -8,7 +8,7 @@ import { sendRequestWithResponse } from "@/lib/commands";
 import { CommitOperationDialog } from "./CommitOperationDialog";
 
 vi.mock("@/lib/commands", () => ({ sendRequestWithResponse: vi.fn() }));
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
 	toast: {
 		error: vi.fn(),
 		loading: vi.fn(() => "toast"),

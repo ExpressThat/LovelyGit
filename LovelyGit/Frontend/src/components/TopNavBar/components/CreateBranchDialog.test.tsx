@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({ sendRequestWithResponse: vi.fn() }));
 vi.mock("@/lib/commands", () => ({
 	sendRequestWithResponse: mocks.sendRequestWithResponse,
 }));
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
 	toast: { error: vi.fn(), loading: vi.fn(() => "toast-id"), success: vi.fn() },
 }));
 

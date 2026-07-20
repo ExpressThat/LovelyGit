@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { toast } from "sonner";
 import { SearchCode } from "@/components/icons/lovelyIcons";
 import {
 	AlertDialog,
@@ -14,6 +13,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import type { CommitGraphRow } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
+import { toast } from "@/lib/toast";
 import { shortHash } from "../utils/format";
 
 export function StartBisectDialog({

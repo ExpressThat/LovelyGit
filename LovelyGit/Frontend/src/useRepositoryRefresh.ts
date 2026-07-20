@@ -1,5 +1,5 @@
 import type { Dispatch, SetStateAction } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 export function createRepositoryRefreshAction(
 	reloadWorkingTree: () => Promise<void>,

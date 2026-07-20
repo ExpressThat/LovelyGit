@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
 import type { GitBisectAction, GitBisectState } from "@/generated/types";
 import {
 	sendRequestWithResponse,
 	subscribeToServerEvent,
 } from "@/lib/commands";
+import { toast } from "@/lib/toast";
 import { getCachedBisectState, setCachedBisectState } from "./bisectStateCache";
 
 export const CACHED_BISECT_REFRESH_DELAY_MS = 500;

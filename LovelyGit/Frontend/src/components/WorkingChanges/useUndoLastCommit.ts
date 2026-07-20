@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { toast } from "sonner";
 import type { HeadCommitMessageResponse } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
 import { gitMutationTimeoutMs } from "@/lib/gitMutationTimeout";
+import { toast } from "@/lib/toast";
 
 export function useUndoLastCommit({
 	onSuccess,

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
 import type {
 	ConflictResolutionSource,
 	WorkingTreeChangedFile,
@@ -7,6 +6,7 @@ import type {
 import { sendRequestWithResponse } from "@/lib/commands";
 import { gitMutationTimeoutMs } from "@/lib/gitMutationTimeout";
 import { useSetting } from "@/lib/settings/settingsStore";
+import { toast } from "@/lib/toast";
 import {
 	areConflictChoicesResolved,
 	type ConflictChoice,

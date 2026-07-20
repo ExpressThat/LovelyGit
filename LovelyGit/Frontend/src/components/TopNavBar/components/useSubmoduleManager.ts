@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { toast } from "sonner";
 import type { GitSubmodule, SubmoduleAction } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
 import { NativeMessageType } from "@/lib/nativeMessaging";
+import { toast } from "@/lib/toast";
 
 export function useSubmoduleManager(repositoryId: string | null) {
 	const [submodules, setSubmodules] = useState<GitSubmodule[]>([]);

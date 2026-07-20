@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 
-import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { toast } from "@/lib/toast";
 import { copyToClipboard } from "./clipboard";
 
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
 	toast: { error: vi.fn(), success: vi.fn() },
 }));
 

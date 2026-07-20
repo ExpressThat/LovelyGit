@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	sendRequestWithResponse,
 	subscribeToServerEvent,
 } from "@/lib/commands";
+import { toast } from "@/lib/toast";
 import {
 	clearBisectStateCache,
 	getCachedBisectState,
@@ -20,7 +20,7 @@ vi.mock("@/lib/commands", () => ({
 	sendRequestWithResponse: vi.fn(),
 	subscribeToServerEvent: vi.fn(() => vi.fn()),
 }));
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
 	toast: { error: vi.fn(), loading: vi.fn(() => "toast"), success: vi.fn() },
 }));
 

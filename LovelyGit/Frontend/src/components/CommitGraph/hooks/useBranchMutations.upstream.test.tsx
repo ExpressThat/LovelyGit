@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { subscribeRemoteSyncStatus } from "@/components/TopNavBar/components/remoteSyncStatusCache";
 import { sendRequestWithResponse } from "@/lib/commands";
+import { toast } from "@/lib/toast";
 import { useBranchMutations } from "./useBranchMutations";
 
 vi.mock("@/lib/commands", () => ({ sendRequestWithResponse: vi.fn() }));
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
 	toast: { error: vi.fn(), loading: vi.fn(() => "toast"), success: vi.fn() },
 }));
 

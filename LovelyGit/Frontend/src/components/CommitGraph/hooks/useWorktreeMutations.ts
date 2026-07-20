@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { toast } from "sonner";
 import type {
 	KnownGitRepository,
 	RepositoryWorktreeItem,
@@ -9,6 +8,7 @@ import { sendRequestWithResponse } from "@/lib/commands";
 import { gitMutationTimeoutMs } from "@/lib/gitMutationTimeout";
 import { nativeDialogTimeoutMs } from "@/lib/nativeDialogTimeout";
 import { useRepositoryContext } from "@/lib/repositoryContext";
+import { toast } from "@/lib/toast";
 
 export function useWorktreeMutations({
 	onRepositoryChanged,

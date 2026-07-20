@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { toast } from "sonner";
 import { sendRequestWithResponse } from "@/lib/commands";
 import { gitMutationTimeoutMs } from "@/lib/gitMutationTimeout";
 import { NativeMessageType } from "@/lib/nativeMessaging";
+import { toast } from "@/lib/toast";
 
 export function useTagMutations({
 	onRepositoryChanged,

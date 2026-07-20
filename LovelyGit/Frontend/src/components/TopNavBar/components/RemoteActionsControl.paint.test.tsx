@@ -8,7 +8,7 @@ import { RemoteActionsControl } from "./RemoteActionsControl";
 const send = vi.hoisted(() => vi.fn(async () => undefined));
 const waitForPaint = vi.hoisted(() => vi.fn<() => Promise<void>>());
 
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
 	toast: {
 		error: vi.fn(),
 		loading: vi.fn(() => "toast-1"),

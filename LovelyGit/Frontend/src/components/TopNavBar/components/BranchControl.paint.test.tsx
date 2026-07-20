@@ -13,7 +13,7 @@ vi.mock("@/lib/commands", () => ({ sendRequestWithResponse: send }));
 vi.mock("@/lib/waitForBrowserPaint", () => ({
 	waitForBrowserPaint: waitForPaint,
 }));
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
 	toast: {
 		error: vi.fn(),
 		loading: vi.fn(() => "toast-1"),

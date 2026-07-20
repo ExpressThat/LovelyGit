@@ -9,7 +9,7 @@ import { RecentRepositoryRow } from "./RecentRepositoryRow";
 
 const toastError = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/commands", () => ({ sendRequestWithResponse: vi.fn() }));
-vi.mock("sonner", () => ({ toast: { error: toastError } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: toastError } }));
 
 const send = vi.mocked(sendRequestWithResponse);
 

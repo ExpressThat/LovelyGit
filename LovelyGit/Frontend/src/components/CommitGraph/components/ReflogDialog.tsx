@@ -1,6 +1,5 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useRef } from "react";
-import { toast } from "sonner";
 import {
 	AlertTriangle,
 	History,
@@ -18,6 +17,7 @@ import {
 import { Input } from "@/components/ui/input";
 import type { GitReflogEntry } from "@/generated/types";
 import { motion, useReducedMotion } from "@/lib/motion";
+import { toast } from "@/lib/toast";
 import { useReflog } from "../hooks/useReflog";
 import { ReflogEntryRow } from "./ReflogEntryRow";
 

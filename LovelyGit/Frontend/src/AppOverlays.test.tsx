@@ -34,7 +34,9 @@ vi.mock("./components/CommandPalette/CommandPalette", () => ({
 	CommandPalette: ({ open }: { open: boolean }) =>
 		open ? <div>Command palette loaded</div> : null,
 }));
-vi.mock("./components/ui/sonner", () => ({ Toaster: () => null }));
+vi.mock("./components/Toasts/LovelyToaster", () => ({
+	LovelyToaster: () => null,
+}));
 
 const defaultProps = {
 	canCreateStash: false,

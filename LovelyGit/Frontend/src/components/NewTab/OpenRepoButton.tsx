@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { toast } from "sonner";
 import { FolderOpen, LoaderCircle } from "@/components/icons/lovelyIcons";
 import { Button } from "@/components/ui/button";
 import { sendRequestWithResponse } from "@/lib/commands";
 import { nativeDialogTimeoutMs } from "@/lib/nativeDialogTimeout";
 import { useRepositoryContext } from "@/lib/repositoryContext";
+import { toast } from "@/lib/toast";
 
 export function OpenRepoButton() {
 	const knownRepositorys = useRepositoryContext();

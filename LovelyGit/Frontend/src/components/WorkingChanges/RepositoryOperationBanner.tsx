@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from "react";
-import { toast } from "sonner";
 import { LoaderCircle, Play, X } from "@/components/icons/lovelyIcons";
 import {
 	AlertDialog,
@@ -17,6 +16,7 @@ import type { GitRepositoryOperationKind } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
 import { gitMutationTimeoutMs } from "@/lib/gitMutationTimeout";
 import { NativeMessageType } from "@/lib/nativeMessaging";
+import { toast } from "@/lib/toast";
 import {
 	RepositoryOperationIcon,
 	repositoryOperationLabel,

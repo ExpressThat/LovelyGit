@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
 import {
 	CommitRefKind,
 	type RepositoryStashItem,
@@ -12,6 +11,7 @@ import {
 	invalidateRepositoryRefs,
 	loadRepositoryRefs,
 } from "@/lib/repositoryRefsCache";
+import { toast } from "@/lib/toast";
 import { waitForWorkingTreePaint } from "./WorkingTreePaintBoundary";
 
 export function useStashDialog(

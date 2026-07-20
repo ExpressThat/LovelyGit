@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	decodeGzipBase64,
 	encodeGzipBase64,
 } from "@/components/CommitFileDiff/compactPayloadCompression";
 import { sendRequestWithResponse } from "@/lib/commands";
+import { toast } from "@/lib/toast";
 import { useSparseCheckoutManager } from "./useSparseCheckoutManager";
 
 vi.mock("@/lib/commands", () => ({ sendRequestWithResponse: vi.fn() }));
@@ -15,7 +15,7 @@ vi.mock("@/components/CommitFileDiff/compactPayloadCompression", () => ({
 	decodeGzipBase64: vi.fn(),
 	encodeGzipBase64: vi.fn(),
 }));
-vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 describe("useSparseCheckoutManager", () => {
 	beforeEach(() => vi.clearAllMocks());

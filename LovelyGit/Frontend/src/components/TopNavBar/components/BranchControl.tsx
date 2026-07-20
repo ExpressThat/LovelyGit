@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { toast } from "sonner";
 import {
 	ChevronDown,
 	GitBranch,
@@ -18,6 +17,7 @@ import {
 import { sendRequestWithResponse } from "@/lib/commands";
 import { gitMutationTimeoutMs } from "@/lib/gitMutationTimeout";
 import { NativeMessageType } from "@/lib/nativeMessaging";
+import { toast } from "@/lib/toast";
 import { waitForBrowserPaint } from "@/lib/waitForBrowserPaint";
 import type { BranchIntegrationMode } from "./BranchIntegrationDialog";
 import { BranchMenuContent } from "./BranchMenuContent";

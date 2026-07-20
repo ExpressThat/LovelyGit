@@ -23,7 +23,7 @@ const waitForPaint = vi.hoisted(() =>
 	vi.fn<() => Promise<void>>(async () => undefined),
 );
 
-vi.mock("sonner", () => ({ toast }));
+vi.mock("@/lib/toast", () => ({ toast }));
 vi.mock("@/lib/commands", () => ({ sendRequestWithResponse: vi.fn() }));
 vi.mock("@/lib/waitForBrowserPaint", () => ({
 	waitForBrowserPaint: waitForPaint,

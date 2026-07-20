@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 import type { GitRemote } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
 import { gitMutationTimeoutMs } from "@/lib/gitMutationTimeout";
 import { expandRemotePayload } from "@/lib/remotePayload";
+import { toast } from "@/lib/toast";
 
 export type RemoteDraft = {
 	name: string;
