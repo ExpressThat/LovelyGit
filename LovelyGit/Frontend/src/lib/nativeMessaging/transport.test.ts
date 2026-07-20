@@ -3,10 +3,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	hasNativeMessaging,
-	registerNativeMessageHandlers,
+	registerNativeMessageHandler,
 	sendNativeMessage,
 } from "./transport";
-import { NativeMessageType } from "./types";
 
 describe("native messaging transport", () => {
 	beforeEach(() => {
@@ -34,15 +33,12 @@ describe("native messaging transport", () => {
 		};
 		const request = { body: { repositoryId: "repo" }, messageId: "id" };
 
-		sendNativeMessage(NativeMessageType.FetchRepository, request);
+		sendNativeMessage("FetchRepository", request);
 
-		expect(sendMessageToHost).toHaveBeenCalledWith(
-			NativeMessageType.FetchRepository,
-			request,
-		);
+		expect(sendMessageToHost).toHaveBeenCalledWith("FetchRepository", request);
 	});
 
-	it("registers every native message and retains its message type", () => {
+	it("registers only the requested native message and retains its type", () => {
 		const handlers = new Map<string, (payload?: string) => void>();
 		window.infiniframe = {
 			messaging: {
@@ -53,16 +49,17 @@ describe("native messaging transport", () => {
 		};
 		const callback = vi.fn();
 
-		expect(registerNativeMessageHandlers(callback)).toBe(true);
-		expect(handlers.size).toBe(Object.values(NativeMessageType).length);
-		handlers.get(NativeMessageType.WorkingTreeChanged)?.("payload");
-		expect(callback).toHaveBeenCalledWith(
-			NativeMessageType.WorkingTreeChanged,
-			"payload",
+		expect(registerNativeMessageHandler("WorkingTreeChanged", callback)).toBe(
+			true,
 		);
+		expect(handlers.size).toBe(1);
+		handlers.get("WorkingTreeChanged")?.("payload");
+		expect(callback).toHaveBeenCalledWith("WorkingTreeChanged", "payload");
 	});
 
 	it("returns false when the host cannot register handlers", () => {
-		expect(registerNativeMessageHandlers(vi.fn())).toBe(false);
+		expect(registerNativeMessageHandler("WorkingTreeChanged", vi.fn())).toBe(
+			false,
+		);
 	});
 });

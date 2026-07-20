@@ -1,8 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-	isNativeMessageTypeWithResponse,
-	NativeMessageType,
-} from "@/generated/native-message-contracts";
+import { isNativeMessageTypeWithResponse } from "@/generated/native-message-contracts";
 import type {
 	WorkingTreeChangedFile,
 	WorkingTreeChangesResponse,
@@ -22,12 +19,12 @@ describe("working changes index commands", () => {
 
 	it("waits for native stage and unstage outcomes before reconciliation", () => {
 		for (const command of [
-			NativeMessageType.StageWorkingTreeFiles,
-			NativeMessageType.UnstageWorkingTreeFiles,
-			NativeMessageType.StageWorkingTreeLine,
-			NativeMessageType.UnstageWorkingTreeLine,
-			NativeMessageType.StageWorkingTreeHunk,
-			NativeMessageType.UnstageWorkingTreeHunk,
+			"StageWorkingTreeFiles",
+			"UnstageWorkingTreeFiles",
+			"StageWorkingTreeLine",
+			"UnstageWorkingTreeLine",
+			"StageWorkingTreeHunk",
+			"UnstageWorkingTreeHunk",
 		]) {
 			expect(isNativeMessageTypeWithResponse(command)).toBe(true);
 		}

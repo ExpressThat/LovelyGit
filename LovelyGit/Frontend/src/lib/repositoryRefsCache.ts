@@ -1,6 +1,5 @@
 import type { RepositoryRefsResponse } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
-import { NativeMessageType } from "@/lib/nativeMessaging";
 import {
 	MAX_CACHED_REFERENCE_ITEMS,
 	MAX_CACHED_REPOSITORIES,
@@ -25,7 +24,7 @@ export function loadRepositoryRefs(
 		: {};
 	const pending = sendRequestWithResponse({
 		arguments: { knownRepositoryId: repositoryId },
-		commandType: NativeMessageType.GetRepositoryRefs,
+		commandType: "GetRepositoryRefs",
 	})
 		.then(expandRepositoryRefsPayload)
 		.then((response) => {

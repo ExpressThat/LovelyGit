@@ -15,7 +15,6 @@ import { Button } from "@/components/ui/button";
 import type { GitRepositoryOperationKind } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
 import { gitMutationTimeoutMs } from "@/lib/gitMutationTimeout";
-import { NativeMessageType } from "@/lib/nativeMessaging";
 import { toast } from "@/lib/toast";
 import {
 	RepositoryOperationIcon,
@@ -45,7 +44,7 @@ export function RepositoryOperationBanner({
 		try {
 			const response = await sendRequestWithResponse({
 				arguments: { repositoryId },
-				commandType: NativeMessageType.GetRepositoryOperationState,
+				commandType: "GetRepositoryOperationState",
 			});
 			setOperation(response.operation);
 			setError(null);
@@ -87,7 +86,7 @@ export function RepositoryOperationBanner({
 			const response = await sendRequestWithResponse(
 				{
 					arguments: { operation, repositoryId },
-					commandType: NativeMessageType.ContinueRepositoryOperation,
+					commandType: "ContinueRepositoryOperation",
 				},
 				{ timeoutMs: gitMutationTimeoutMs },
 			);
@@ -123,7 +122,7 @@ export function RepositoryOperationBanner({
 			await sendRequestWithResponse(
 				{
 					arguments: { operation, repositoryId },
-					commandType: NativeMessageType.AbortRepositoryOperation,
+					commandType: "AbortRepositoryOperation",
 				},
 				{ timeoutMs: gitMutationTimeoutMs },
 			);

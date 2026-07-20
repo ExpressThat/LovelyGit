@@ -5,7 +5,6 @@ import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GitCommitIdentity } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
-import { NativeMessageType } from "@/lib/nativeMessaging";
 import { CommitIdentityControl } from "./CommitIdentityControl";
 
 vi.mock("@/lib/commands", () => ({
@@ -31,7 +30,7 @@ describe("CommitIdentityControl", () => {
 		).toBeInTheDocument();
 		expect(screen.getByText("Git defaults")).toBeInTheDocument();
 		expect(send).toHaveBeenCalledWith({
-			commandType: NativeMessageType.GetCommitIdentity,
+			commandType: "GetCommitIdentity",
 			arguments: { repositoryId: "repo-1" },
 		});
 	});
@@ -63,7 +62,7 @@ describe("CommitIdentityControl", () => {
 
 		await waitFor(() =>
 			expect(send).toHaveBeenLastCalledWith({
-				commandType: NativeMessageType.ManageCommitIdentity,
+				commandType: "ManageCommitIdentity",
 				arguments: {
 					clearRepositoryOverride: false,
 					email: "grace@example.test",
@@ -103,7 +102,7 @@ describe("CommitIdentityControl", () => {
 
 		await waitFor(() =>
 			expect(send).toHaveBeenLastCalledWith({
-				commandType: NativeMessageType.ManageCommitIdentity,
+				commandType: "ManageCommitIdentity",
 				arguments: {
 					clearRepositoryOverride: true,
 					email: null,

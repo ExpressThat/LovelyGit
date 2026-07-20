@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import type { BranchComparisonResponse } from "@/generated/types";
 import { expandBranchComparisonPayload } from "@/lib/branchComparisonPayload";
 import { sendRequestWithResponse } from "@/lib/commands";
-import { NativeMessageType } from "@/lib/nativeMessaging";
 
 export function useBranchComparison(
 	repositoryId: string | null,
@@ -27,7 +26,7 @@ export function useBranchComparison(
 				targetBranchName,
 				targetCommitHash: null,
 			},
-			commandType: NativeMessageType.GetBranchComparison,
+			commandType: "GetBranchComparison",
 		})
 			.then(expandBranchComparisonPayload)
 			.then((result) => {

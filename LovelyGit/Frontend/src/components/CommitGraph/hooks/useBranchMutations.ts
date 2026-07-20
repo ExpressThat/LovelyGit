@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { invalidateRemoteSyncStatus } from "@/components/TopNavBar/components/remoteSyncStatusCache";
-import { NativeMessageType } from "@/lib/nativeMessaging";
 import type { BranchAction } from "../components/BranchContextMenu";
 import { useBranchMutationRunner } from "./useBranchMutationRunner";
 import { useRemoteBranchMutations } from "./useRemoteBranchMutations";
@@ -46,7 +45,7 @@ export function useBranchMutations({
 			`Switched to ${branchName}`,
 			{
 				arguments: { branchName, repositoryId: repositoryId ?? "" },
-				commandType: NativeMessageType.CheckoutBranch,
+				commandType: "CheckoutBranch",
 			},
 			() => {
 				onCurrentBranchNameChange(branchName);
@@ -66,7 +65,7 @@ export function useBranchMutations({
 					remoteName,
 					repositoryId: repositoryId ?? "",
 				},
-				commandType: NativeMessageType.PushBranch,
+				commandType: "PushBranch",
 			},
 			onRepositoryChanged,
 		);
@@ -101,7 +100,7 @@ export function useBranchMutations({
 					repositoryId: repositoryId ?? "",
 					upstreamName,
 				},
-				commandType: NativeMessageType.ManageBranchUpstream,
+				commandType: "ManageBranchUpstream",
 			},
 			() => {
 				onUpstreamChanged(branchName, upstreamName);
@@ -125,7 +124,7 @@ export function useBranchMutations({
 					newBranchName,
 					repositoryId: repositoryId ?? "",
 				},
-				commandType: NativeMessageType.RenameBranch,
+				commandType: "RenameBranch",
 			},
 			() => {
 				setRenameBranchName(null);
@@ -145,7 +144,7 @@ export function useBranchMutations({
 			`Deleted local branch ${branchName}`,
 			{
 				arguments: { branchName, force, repositoryId: repositoryId ?? "" },
-				commandType: NativeMessageType.DeleteBranch,
+				commandType: "DeleteBranch",
 			},
 			() => {
 				setDeleteBranchName(null);

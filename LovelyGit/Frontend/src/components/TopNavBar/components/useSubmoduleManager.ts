@@ -1,7 +1,6 @@
 import { useState } from "react";
 import type { GitSubmodule, SubmoduleAction } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
-import { NativeMessageType } from "@/lib/nativeMessaging";
 import { toast } from "@/lib/toast";
 
 export function useSubmoduleManager(repositoryId: string | null) {
@@ -16,7 +15,7 @@ export function useSubmoduleManager(repositoryId: string | null) {
 		setError(null);
 		try {
 			const response = await sendRequestWithResponse({
-				commandType: NativeMessageType.GetSubmodules,
+				commandType: "GetSubmodules",
 				arguments: { repositoryId },
 			});
 			setSubmodules(response ?? []);
@@ -33,7 +32,7 @@ export function useSubmoduleManager(repositoryId: string | null) {
 		try {
 			await sendRequestWithResponse(
 				{
-					commandType: NativeMessageType.ManageSubmodule,
+					commandType: "ManageSubmodule",
 					arguments: { action, path, repositoryId },
 				},
 				{ timeoutMs: 120_000 },
@@ -57,7 +56,7 @@ async function loadAfterMutation(
 	setSubmodules: (value: GitSubmodule[]) => void,
 ) {
 	const response = await sendRequestWithResponse({
-		commandType: NativeMessageType.GetSubmodules,
+		commandType: "GetSubmodules",
 		arguments: { repositoryId },
 	});
 	setSubmodules(response ?? []);

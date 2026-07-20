@@ -6,7 +6,6 @@ import {
 } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
 import { gitMutationTimeoutMs } from "@/lib/gitMutationTimeout";
-import { NativeMessageType } from "@/lib/nativeMessaging";
 import {
 	invalidateRepositoryRefs,
 	loadRepositoryRefs,
@@ -107,7 +106,7 @@ export function useStashDialog(
 						selectedOnly: action === StashAction.Create && createSelectedOnly,
 						selector: stash?.selector ?? null,
 					},
-					commandType: NativeMessageType.ManageStash,
+					commandType: "ManageStash",
 				},
 				{ timeoutMs: gitMutationTimeoutMs },
 			);

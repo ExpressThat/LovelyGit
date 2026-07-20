@@ -18,7 +18,6 @@ import {
 import { sendRequestWithResponse } from "@/lib/commands";
 import { gitMutationTimeoutMs } from "@/lib/gitMutationTimeout";
 import { AnimatePresence, motion, useReducedMotion } from "@/lib/motion";
-import { NativeMessageType } from "@/lib/nativeMessaging";
 import { toast } from "@/lib/toast";
 import { shortHash } from "../utils/format";
 import { ResetModeOption, resetOptions } from "./ResetModeOption";
@@ -80,7 +79,7 @@ function ResetCommitDialogContent({
 						repositoryId,
 						resetMode: mode,
 					},
-					commandType: NativeMessageType.ResetCurrentBranchToCommit,
+					commandType: "ResetCurrentBranchToCommit",
 				},
 				{ timeoutMs: gitMutationTimeoutMs },
 			);

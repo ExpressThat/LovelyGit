@@ -9,7 +9,6 @@ import type {
 } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
 import { gitMutationTimeoutMs } from "@/lib/gitMutationTimeout";
-import { NativeMessageType } from "@/lib/nativeMessaging";
 import { toast } from "@/lib/toast";
 
 export function useSparseCheckoutManager(repositoryId: string) {
@@ -28,7 +27,7 @@ export function useSparseCheckoutManager(repositoryId: string) {
 			setState(
 				await decodeState(
 					await sendRequestWithResponse({
-						commandType: NativeMessageType.GetSparseCheckoutState,
+						commandType: "GetSparseCheckoutState",
 						arguments: { repositoryId },
 					}),
 				),
@@ -55,7 +54,7 @@ export function useSparseCheckoutManager(repositoryId: string) {
 			const nextState = await decodeState(
 				await sendRequestWithResponse(
 					{
-						commandType: NativeMessageType.ManageSparseCheckout,
+						commandType: "ManageSparseCheckout",
 						arguments: {
 							action,
 							coneMode,

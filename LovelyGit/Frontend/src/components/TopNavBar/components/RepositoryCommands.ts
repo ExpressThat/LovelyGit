@@ -1,6 +1,5 @@
 import type { RemoteWebResourceKind } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
-import { NativeMessageType } from "@/lib/nativeMessaging";
 import { toast } from "@/lib/toast";
 
 export async function openRepositoryTerminal(repositoryId: string) {
@@ -9,7 +8,7 @@ export async function openRepositoryTerminal(repositoryId: string) {
 		await sendRequestWithResponse(
 			{
 				arguments: { knownRepositoryId: repositoryId },
-				commandType: NativeMessageType.OpenRepositoryTerminal,
+				commandType: "OpenRepositoryTerminal",
 			},
 			{ timeoutMs: 2_000 },
 		);
@@ -48,7 +47,7 @@ export async function openRemoteWebResource(
 	try {
 		await sendRequestWithResponse({
 			arguments: { knownRepositoryId: repositoryId, kind, targetValue, value },
-			commandType: NativeMessageType.OpenRemoteWebResource,
+			commandType: "OpenRemoteWebResource",
 		});
 	} catch (error) {
 		toast.error(

@@ -3,7 +3,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { NativeMessageType } from "@/lib/nativeMessaging";
 import { CreateBranchDialog } from "./CreateBranchDialog";
 
 const mocks = vi.hoisted(() => ({ sendRequestWithResponse: vi.fn() }));
@@ -44,7 +43,7 @@ describe("CreateBranchDialog", () => {
 					repositoryId: "repository-id",
 					startPoint: "1111111111111111111111111111111111111111",
 				},
-				commandType: NativeMessageType.CreateBranch,
+				commandType: "CreateBranch",
 			},
 			expect.any(Object),
 		);

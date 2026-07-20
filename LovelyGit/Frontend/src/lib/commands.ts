@@ -1,5 +1,4 @@
 import {
-	NativeMessageType,
 	type NativeMessageTypesWithRequest,
 	type NativeMessageTypesWithResponseWithoutRequest,
 	type NativeRequestBodies,
@@ -14,15 +13,15 @@ type CommandInput<TCommand extends NativeMessageTypesWithRequest> = {
 };
 
 type SetSettingInput = {
-	commandType: typeof NativeMessageType.SetSetting;
+	commandType: "SetSetting";
 	arguments: {
-		setting: NativeRequestBodies[typeof NativeMessageType.SetSetting]["setting"];
+		setting: NativeRequestBodies["SetSetting"]["setting"];
 		value: unknown;
 	};
 };
 
 type SetMultipleSettingsInput = {
-	commandType: typeof NativeMessageType.SetMultipleSettings;
+	commandType: "SetMultipleSettings";
 	arguments: {
 		settingValues: Record<string, unknown>;
 	};
@@ -114,7 +113,7 @@ function isSetSettingInput(command: unknown): command is SetSettingInput {
 		typeof command === "object" &&
 		command !== null &&
 		"commandType" in command &&
-		command.commandType === NativeMessageType.SetSetting
+		command.commandType === "SetSetting"
 	);
 }
 
@@ -125,6 +124,6 @@ function isSetMultipleSettingsInput(
 		typeof command === "object" &&
 		command !== null &&
 		"commandType" in command &&
-		command.commandType === NativeMessageType.SetMultipleSettings
+		command.commandType === "SetMultipleSettings"
 	);
 }

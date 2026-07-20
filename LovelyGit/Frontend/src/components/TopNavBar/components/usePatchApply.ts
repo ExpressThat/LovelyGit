@@ -3,7 +3,6 @@ import type { PatchPreviewResponse } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
 import { gitMutationTimeoutMs } from "@/lib/gitMutationTimeout";
 import { nativeDialogTimeoutMs } from "@/lib/nativeDialogTimeout";
-import { NativeMessageType } from "@/lib/nativeMessaging";
 import { toast } from "@/lib/toast";
 import { waitForBrowserPaint } from "@/lib/waitForBrowserPaint";
 
@@ -22,7 +21,7 @@ export function usePatchApply(
 		setIsSelecting(true);
 		try {
 			const response = await sendRequestWithResponse(
-				{ commandType: NativeMessageType.ChoosePatchFile },
+				{ commandType: "ChoosePatchFile" },
 				{ timeoutMs: nativeDialogTimeoutMs },
 			);
 			if (response?.selected) {
@@ -44,7 +43,7 @@ export function usePatchApply(
 			await waitForBrowserPaint();
 			await sendRequestWithResponse(
 				{
-					commandType: NativeMessageType.ApplyPatch,
+					commandType: "ApplyPatch",
 					arguments: {
 						patchPath: preview.path,
 						repositoryId,

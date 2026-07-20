@@ -17,7 +17,6 @@ import {
 import type { RepositoryRefItem } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
 import { gitMutationTimeoutMs } from "@/lib/gitMutationTimeout";
-import { NativeMessageType } from "@/lib/nativeMessaging";
 import { toast } from "@/lib/toast";
 
 export type BranchIntegrationMode = "merge" | "rebase";
@@ -87,8 +86,8 @@ export function BranchIntegrationDialog({
 						repositoryId,
 					},
 					commandType: isMerge
-						? NativeMessageType.MergeBranchIntoCurrent
-						: NativeMessageType.RebaseCurrentBranchOntoBranch,
+						? "MergeBranchIntoCurrent"
+						: "RebaseCurrentBranchOntoBranch",
 				},
 				{ timeoutMs: gitMutationTimeoutMs },
 			);

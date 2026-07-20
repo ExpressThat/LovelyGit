@@ -16,7 +16,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { sendRequestWithResponse } from "@/lib/commands";
 import { gitMutationTimeoutMs } from "@/lib/gitMutationTimeout";
-import { NativeMessageType } from "@/lib/nativeMessaging";
 import { toast } from "@/lib/toast";
 import { waitForBrowserPaint } from "@/lib/waitForBrowserPaint";
 import type { BranchIntegrationMode } from "./BranchIntegrationDialog";
@@ -93,7 +92,7 @@ export function BranchControl({
 			await sendRequestWithResponse(
 				{
 					arguments: { branchName, repositoryId },
-					commandType: NativeMessageType.CheckoutBranch,
+					commandType: "CheckoutBranch",
 				},
 				{ timeoutMs: gitMutationTimeoutMs },
 			);

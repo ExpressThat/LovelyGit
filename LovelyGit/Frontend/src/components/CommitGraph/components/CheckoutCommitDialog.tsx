@@ -16,7 +16,6 @@ import type { CommitGraphRow } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
 import { gitMutationTimeoutMs } from "@/lib/gitMutationTimeout";
 import { motion, useReducedMotion } from "@/lib/motion";
-import { NativeMessageType } from "@/lib/nativeMessaging";
 import { toast } from "@/lib/toast";
 import { shortHash } from "../utils/format";
 
@@ -43,7 +42,7 @@ export function CheckoutCommitDialog({
 			await sendRequestWithResponse(
 				{
 					arguments: { commitHash: commit.commit.hash, repositoryId },
-					commandType: NativeMessageType.CheckoutCommit,
+					commandType: "CheckoutCommit",
 				},
 				{ timeoutMs: gitMutationTimeoutMs },
 			);

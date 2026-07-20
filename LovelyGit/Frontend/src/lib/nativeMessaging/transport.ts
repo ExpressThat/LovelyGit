@@ -1,7 +1,4 @@
-import {
-	NativeMessageType,
-	type NativeMessageType as NativeMessageTypeValue,
-} from "./types";
+import type { NativeMessageType as NativeMessageTypeValue } from "./types";
 
 type NativeMessageHandler = (payload?: string) => void;
 
@@ -32,7 +29,8 @@ export function sendNativeMessage(
 	window.infiniframe?.messaging?.sendMessageToHost(messageType, request);
 }
 
-export function registerNativeMessageHandlers(
+export function registerNativeMessageHandler(
+	messageType: NativeMessageTypeValue,
 	callback: (messageType: NativeMessageTypeValue, payload?: string) => void,
 ) {
 	const messaging = window.infiniframe?.messaging;
@@ -40,11 +38,9 @@ export function registerNativeMessageHandlers(
 		return false;
 	}
 
-	for (const messageType of Object.values(NativeMessageType)) {
-		messaging.assignMessageReceivedHandler(messageType, (payload) => {
-			callback(messageType, payload);
-		});
-	}
+	messaging.assignMessageReceivedHandler(messageType, (payload) => {
+		callback(messageType, payload);
+	});
 
 	return true;
 }

@@ -14,7 +14,6 @@ import { Switch } from "@/components/ui/switch";
 import { sendRequestWithResponse } from "@/lib/commands";
 import { gitMutationTimeoutMs } from "@/lib/gitMutationTimeout";
 import { AnimatePresence, motion, useReducedMotion } from "@/lib/motion";
-import { NativeMessageType } from "@/lib/nativeMessaging";
 import { toast } from "@/lib/toast";
 
 export function CreateBranchDialog({
@@ -70,7 +69,7 @@ export function CreateBranchDialog({
 						repositoryId,
 						startPoint,
 					},
-					commandType: NativeMessageType.CreateBranch,
+					commandType: "CreateBranch",
 				},
 				{ timeoutMs: gitMutationTimeoutMs },
 			);

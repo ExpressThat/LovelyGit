@@ -4,7 +4,6 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type CommitGraphRow, GitResetMode } from "@/generated/types";
-import { NativeMessageType } from "@/lib/nativeMessaging";
 import { ResetCommitDialog } from "./ResetCommitDialog";
 
 const mocks = vi.hoisted(() => ({
@@ -66,7 +65,7 @@ describe("ResetCommitDialog", () => {
 					repositoryId: "repository-id",
 					resetMode: GitResetMode.Mixed,
 				},
-				commandType: NativeMessageType.ResetCurrentBranchToCommit,
+				commandType: "ResetCurrentBranchToCommit",
 			},
 			expect.any(Object),
 		);

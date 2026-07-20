@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { NativeMessageType } from "@/lib/nativeMessaging";
 import type { BranchMutate } from "./useBranchMutationRunner";
 
 export function useRemoteBranchMutations({
@@ -33,7 +32,7 @@ export function useRemoteBranchMutations({
 					remoteBranchName,
 					repositoryId: repositoryId ?? "",
 				},
-				commandType: NativeMessageType.CheckoutRemoteBranch,
+				commandType: "CheckoutRemoteBranch",
 			},
 			() => {
 				setCheckoutRemoteBranchName(null);
@@ -55,7 +54,7 @@ export function useRemoteBranchMutations({
 					remoteBranchName,
 					repositoryId: repositoryId ?? "",
 				},
-				commandType: NativeMessageType.DeleteRemoteBranch,
+				commandType: "DeleteRemoteBranch",
 			},
 			() => {
 				setDeleteRemoteBranchName(null);

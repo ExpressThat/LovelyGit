@@ -8,7 +8,7 @@ vi.mock("./performance", () => ({
 }));
 vi.mock("./transport", () => ({
 	hasNativeMessaging: vi.fn(),
-	registerNativeMessageHandlers: vi.fn(),
+	registerNativeMessageHandler: vi.fn(),
 	sendNativeMessage: vi.fn(),
 }));
 
@@ -20,14 +20,11 @@ describe("native messaging client", () => {
 
 	it("correlates a successful response and records its duration", async () => {
 		const harness = await createHarness();
-		const response = harness.client.requestNativeMessage(
-			harness.types.NativeMessageType.GetAllSettings,
-			{},
-		);
+		const response = harness.client.requestNativeMessage("GetAllSettings", {});
 		const request = harness.sentRequest();
 
 		harness.receive(
-			harness.types.NativeMessageType.GetAllSettings,
+			"GetAllSettings",
 			JSON.stringify({
 				body: { Theme: "Dark" },
 				messageId: request.messageId,
@@ -39,7 +36,7 @@ describe("native messaging client", () => {
 		expect(
 			harness.performance.recordNativeMessagePerformance,
 		).toHaveBeenCalledWith(
-			harness.types.NativeMessageType.GetAllSettings,
+			"GetAllSettings",
 			expect.objectContaining({ messageId: request.messageId, success: true }),
 			expect.any(Number),
 		);
@@ -47,14 +44,11 @@ describe("native messaging client", () => {
 
 	it("rejects a correlated native failure", async () => {
 		const harness = await createHarness();
-		const response = harness.client.requestNativeMessage(
-			harness.types.NativeMessageType.GetAllSettings,
-			{},
-		);
+		const response = harness.client.requestNativeMessage("GetAllSettings", {});
 		const request = harness.sentRequest();
 
 		harness.receive(
-			harness.types.NativeMessageType.GetAllSettings,
+			"GetAllSettings",
 			JSON.stringify({
 				error: "settings unavailable",
 				messageId: request.messageId,
@@ -70,7 +64,7 @@ describe("native messaging client", () => {
 		try {
 			const harness = await createHarness();
 			const response = harness.client.requestNativeMessage(
-				harness.types.NativeMessageType.GetAllSettings,
+				"GetAllSettings",
 				{},
 				25,
 			);
@@ -80,7 +74,7 @@ describe("native messaging client", () => {
 			await vi.advanceTimersByTimeAsync(25);
 			await rejection;
 			harness.receive(
-				harness.types.NativeMessageType.GetAllSettings,
+				"GetAllSettings",
 				JSON.stringify({
 					body: {},
 					messageId: request.messageId,
@@ -97,29 +91,61 @@ describe("native messaging client", () => {
 
 	it("sends fire-and-forget commands without creating a promise", async () => {
 		const harness = await createHarness();
-		const result = harness.client.requestNativeMessage(
-			harness.types.NativeMessageType.SetSetting,
-			{ setting: null, valueJson: null },
-		);
+		const result = harness.client.requestNativeMessage("SetSetting", {
+			setting: null,
+			valueJson: null,
+		});
 
 		expect(result).toBeUndefined();
 		expect(harness.transport.sendNativeMessage).toHaveBeenCalledOnce();
+		expect(
+			harness.transport.registerNativeMessageHandler,
+		).not.toHaveBeenCalled();
+	});
+
+	it("registers response handlers lazily and once per used message type", async () => {
+		const harness = await createHarness();
+
+		harness.client.subscribeNativeMessage("WorkingTreeChanged", vi.fn());
+		harness.client.subscribeNativeMessage("WorkingTreeChanged", vi.fn());
+		harness.client.subscribeNativeMessage("CommitGraphChanged", vi.fn());
+
+		expect(
+			harness.transport.registerNativeMessageHandler,
+		).toHaveBeenCalledTimes(2);
+		expect(
+			harness.transport.registerNativeMessageHandler,
+		).toHaveBeenNthCalledWith(1, "WorkingTreeChanged", expect.any(Function));
+		expect(
+			harness.transport.registerNativeMessageHandler,
+		).toHaveBeenNthCalledWith(2, "CommitGraphChanged", expect.any(Function));
+	});
+
+	it("retries handler registration after the native receiver is unavailable", async () => {
+		const harness = await createHarness();
+		vi.mocked(harness.transport.registerNativeMessageHandler)
+			.mockReturnValueOnce(false)
+			.mockReturnValueOnce(true);
+
+		harness.client.subscribeNativeMessage("WorkingTreeChanged", vi.fn());
+		harness.client.subscribeNativeMessage("WorkingTreeChanged", vi.fn());
+
+		expect(
+			harness.transport.registerNativeMessageHandler,
+		).toHaveBeenCalledTimes(2);
 	});
 
 	it("rejects or throws when the native host is unavailable", async () => {
 		const harness = await createHarness(false);
 
 		await expect(
-			harness.client.requestNativeMessage(
-				harness.types.NativeMessageType.GetAllSettings,
-				{},
-			),
+			harness.client.requestNativeMessage("GetAllSettings", {}),
 		).rejects.toThrow("Native messaging is unavailable");
 		expect(() =>
-			harness.client.requestNativeMessage(
-				harness.types.NativeMessageType.SetSetting,
-				{ setting: null, valueJson: null },
-			),
+			harness.client.requestNativeMessage("SetSetting", {
+				setting: null,
+				valueJson: null,
+			}),
 		).toThrow("Native messaging is unavailable");
 	});
 
@@ -134,7 +160,7 @@ describe("native messaging client", () => {
 			);
 
 			const response = harness.client.requestNativeMessage(
-				harness.types.NativeMessageType.GetAllSettings,
+				"GetAllSettings",
 				{},
 			);
 			const request = harness.sentRequest();
@@ -142,7 +168,7 @@ describe("native messaging client", () => {
 			await expect(response).rejects.toThrow("host disconnected");
 			expect(vi.getTimerCount()).toBe(0);
 			harness.receive(
-				harness.types.NativeMessageType.GetAllSettings,
+				"GetAllSettings",
 				JSON.stringify({
 					body: {},
 					messageId: request.messageId,
@@ -161,7 +187,7 @@ describe("native messaging client", () => {
 		const harness = await createHarness();
 		const subscriber = vi.fn();
 		const unsubscribe = harness.client.subscribeNativeMessage(
-			harness.types.NativeMessageType.WorkingTreeChanged,
+			"WorkingTreeChanged",
 			subscriber,
 		);
 		const response = JSON.stringify({
@@ -170,16 +196,10 @@ describe("native messaging client", () => {
 			success: true,
 		});
 
-		harness.receive(harness.types.NativeMessageType.WorkingTreeChanged, "bad");
-		harness.receive(
-			harness.types.NativeMessageType.WorkingTreeChanged,
-			response,
-		);
+		harness.receive("WorkingTreeChanged", "bad");
+		harness.receive("WorkingTreeChanged", response);
 		unsubscribe();
-		harness.receive(
-			harness.types.NativeMessageType.WorkingTreeChanged,
-			response,
-		);
+		harness.receive("WorkingTreeChanged", response);
 
 		expect(subscriber).toHaveBeenCalledOnce();
 		expect(subscriber).toHaveBeenCalledWith(
@@ -191,14 +211,14 @@ describe("native messaging client", () => {
 async function createHarness(nativeAvailable = true) {
 	const transport = await import("./transport");
 	const performance = await import("./performance");
-	const types = await import("./types");
-	let receiver:
-		| ((messageType: NativeMessageTypeValue, payload?: string) => void)
-		| undefined;
+	const receivers = new Map<
+		NativeMessageTypeValue,
+		(payload?: string) => void
+	>();
 	vi.mocked(transport.hasNativeMessaging).mockReturnValue(nativeAvailable);
-	vi.mocked(transport.registerNativeMessageHandlers).mockImplementation(
-		(callback) => {
-			receiver = callback;
+	vi.mocked(transport.registerNativeMessageHandler).mockImplementation(
+		(messageType, callback) => {
+			receivers.set(messageType, (payload) => callback(messageType, payload));
 			return true;
 		},
 	);
@@ -207,12 +227,11 @@ async function createHarness(nativeAvailable = true) {
 		client,
 		performance,
 		receive: (messageType: NativeMessageTypeValue, payload?: string) =>
-			receiver?.(messageType, payload),
+			receivers.get(messageType)?.(payload),
 		sentRequest: () =>
 			vi.mocked(transport.sendNativeMessage).mock.calls.at(-1)?.[1] as {
 				messageId: string;
 			},
 		transport,
-		types,
 	};
 }

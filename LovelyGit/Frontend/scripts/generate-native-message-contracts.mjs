@@ -1,23 +1,34 @@
 import { watch } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { parseContracts } from "./native-message-contract-parser.mjs";
 
 const repoRoot = path.resolve(import.meta.dirname, "../..");
-const enumPath = path.join(repoRoot, "Services/NativeMessaging/NativeMessageType.cs");
-const outputPath = path.resolve(import.meta.dirname, "../src/generated/native-message-contracts.ts");
+const enumPath = path.join(
+	repoRoot,
+	"Services/NativeMessaging/NativeMessageType.cs",
+);
+const outputPath = path.resolve(
+	import.meta.dirname,
+	"../src/generated/native-message-contracts.ts",
+);
 const watchMode = process.argv.includes("--watch");
 
 await generate();
 
 if (watchMode) {
-	console.log(`[native-contracts] Watching ${path.relative(repoRoot, enumPath)}`);
+	console.log(
+		`[native-contracts] Watching ${path.relative(repoRoot, enumPath)}`,
+	);
 	let timeout;
 	const watcher = watch(enumPath, () => {
 		clearTimeout(timeout);
 		timeout = setTimeout(() => {
 			generate().catch((error) => {
 				console.error(
-					error instanceof Error ? error.message : "Native contract generation failed.",
+					error instanceof Error
+						? error.message
+						: "Native contract generation failed.",
 				);
 			});
 		}, 100);
@@ -35,7 +46,9 @@ async function generate() {
 	const source = await readFile(enumPath, "utf8");
 	const contracts = parseContracts(source);
 	const withoutRequest = contracts.filter((contract) => !contract.requestType);
-	const withoutResponse = contracts.filter((contract) => !contract.responseType);
+	const withoutResponse = contracts.filter(
+		(contract) => !contract.responseType,
+	);
 
 	if (contracts.length === 0) {
 		throw new Error(`No NativeMessageContract entries found in ${enumPath}`);
@@ -67,16 +80,17 @@ async function generate() {
 	}
 
 	lines.push(
-		"export const NativeMessageType = {",
-		...contracts.map(
-			(contract) => `  ${contract.messageType}: '${contract.messageType}',`,
-		),
-		"} as const;",
-		"",
-		"export type NativeMessageType = typeof NativeMessageType[keyof typeof NativeMessageType];",
+		"export type NativeMessageType =",
+		...contracts.map((contract) => `  | '${contract.messageType}'`),
+		";",
 		"",
 		"export function isNativeMessageType(value: string): value is NativeMessageType {",
-		"  return Object.hasOwn(NativeMessageType, value);",
+		"  return (",
+		...contracts.map(
+			(contract, index) =>
+				`    ${index === 0 ? "" : "|| "}value === '${contract.messageType}'`,
+		),
+		"  );",
 		"}",
 		"",
 		"export function isNativeMessageTypeWithRequest(value: string): value is NativeMessageTypesWithRequest {",
@@ -94,23 +108,29 @@ async function generate() {
 		"export type NativeMessageTypesWithResponseWithoutRequest = Exclude<NativeMessageTypesWithResponse, NativeMessageTypesWithRequest>;",
 		"",
 		"export type NativeRequestBodies = {",
-		...contracts.filter((contract) => contract.requestType).map(
-			(contract) =>
-				`  [NativeMessageType.${contract.messageType}]: ${toTypeScriptType(contract.requestType)};`,
-		),
+		...contracts
+			.filter((contract) => contract.requestType)
+			.map(
+				(contract) =>
+					`  ${contract.messageType}: ${toTypeScriptType(contract.requestType)};`,
+			),
 		"};",
 		"",
 		"export type NativeResponseBodies = {",
-		...contracts.filter((contract) => contract.responseType).map(
-			(contract) =>
-				`  [NativeMessageType.${contract.messageType}]: ${toTypeScriptType(contract.responseType)};`,
-		),
+		...contracts
+			.filter((contract) => contract.responseType)
+			.map(
+				(contract) =>
+					`  ${contract.messageType}: ${toTypeScriptType(contract.responseType)};`,
+			),
 		"};",
 		"",
 	);
 
 	await writeFile(outputPath, `${lines.join("\n")}\n`, "utf8");
-	console.log(`[native-contracts] Generated ${path.relative(repoRoot, outputPath)}`);
+	console.log(
+		`[native-contracts] Generated ${path.relative(repoRoot, outputPath)}`,
+	);
 }
 
 function predicateBody(excludedContracts) {
@@ -118,51 +138,10 @@ function predicateBody(excludedContracts) {
 		"  return (",
 		"    isNativeMessageType(value)",
 		...excludedContracts.map(
-			(contract) => `    && value !== NativeMessageType.${contract.messageType}`,
+			(contract) => `    && value !== '${contract.messageType}'`,
 		),
 		"  );",
 	];
-}
-
-function parseContracts(content) {
-	const pattern =
-		/\[NativeMessageContract\s*\((?<args>[^\]]*)\)\s*\]\s*(?<messageType>[A-Za-z_][A-Za-z0-9_]*)/g;
-
-	return [...content.matchAll(pattern)].map((match) => {
-		const contract = parseContractArgs(match.groups.args);
-		if (!contract.requestType && !contract.responseType) {
-			throw new Error(
-				`NativeMessageContract for '${match.groups.messageType}' must specify a request type, response type, or both.`,
-			);
-		}
-
-		return {
-			messageType: match.groups.messageType.trim(),
-			...contract,
-		};
-	});
-}
-
-function parseContractArgs(args) {
-	const namedRequest = args.match(
-		/RequestType\s*=\s*typeof\s*\(\s*(?<type>[^)]+?)\s*\)/,
-	);
-	const namedResponse = args.match(
-		/ResponseType\s*=\s*typeof\s*\(\s*(?<type>[^)]+?)\s*\)/,
-	);
-
-	if (namedRequest || namedResponse) {
-		return {
-			requestType: namedRequest?.groups.type.trim() ?? null,
-			responseType: namedResponse?.groups.type.trim() ?? null,
-		};
-	}
-
-	const typeMatches = [...args.matchAll(/typeof\s*\(\s*(?<type>[^)]+?)\s*\)/g)];
-	return {
-		requestType: typeMatches[0]?.groups.type.trim() ?? null,
-		responseType: typeMatches[1]?.groups.type.trim() ?? null,
-	};
 }
 
 function addImport(importNames, csharpType) {
@@ -173,7 +152,9 @@ function addImport(importNames, csharpType) {
 
 function getImportNames(csharpType) {
 	const trimmed = csharpType.replace(/^global::/, "").trim();
-	if (["object", "JsonElement", "System.Text.Json.JsonElement"].includes(trimmed)) {
+	if (
+		["object", "JsonElement", "System.Text.Json.JsonElement"].includes(trimmed)
+	) {
 		return [];
 	}
 

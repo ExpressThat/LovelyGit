@@ -16,7 +16,6 @@ import {
 import type { CommitGraphRow } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
 import { gitMutationTimeoutMs } from "@/lib/gitMutationTimeout";
-import { NativeMessageType } from "@/lib/nativeMessaging";
 import { toast } from "@/lib/toast";
 import { shortHash } from "../utils/format";
 import { CommitOperationCommitList } from "./CommitOperationCommitList";
@@ -62,9 +61,7 @@ export function CommitOperationDialog({
 						commitHashes: commits.map((commit) => commit.commit.hash),
 						repositoryId,
 					},
-					commandType: isRevert
-						? NativeMessageType.RevertCommit
-						: NativeMessageType.CherryPickCommit,
+					commandType: isRevert ? "RevertCommit" : "CherryPickCommit",
 				},
 				{ timeoutMs: gitMutationTimeoutMs },
 			);

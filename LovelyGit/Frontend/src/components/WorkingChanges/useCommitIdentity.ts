@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { GitCommitIdentity } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
-import { NativeMessageType } from "@/lib/nativeMessaging";
 import { toast } from "@/lib/toast";
 
 export function useCommitIdentity(repositoryId: string) {
@@ -17,7 +16,7 @@ export function useCommitIdentity(repositoryId: string) {
 		setError(null);
 		try {
 			const response = await sendRequestWithResponse({
-				commandType: NativeMessageType.GetCommitIdentity,
+				commandType: "GetCommitIdentity",
 				arguments: { repositoryId },
 			});
 			if (currentRequest === requestId.current) setIdentity(response);
@@ -56,7 +55,7 @@ export function useCommitIdentity(repositoryId: string) {
 		setError(null);
 		try {
 			const response = await sendRequestWithResponse({
-				commandType: NativeMessageType.ManageCommitIdentity,
+				commandType: "ManageCommitIdentity",
 				arguments: {
 					clearRepositoryOverride,
 					email,

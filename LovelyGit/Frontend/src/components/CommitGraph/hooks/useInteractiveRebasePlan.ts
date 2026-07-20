@@ -6,7 +6,6 @@ import type {
 } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
 import { gitMutationTimeoutMs } from "@/lib/gitMutationTimeout";
-import { NativeMessageType } from "@/lib/nativeMessaging";
 import { waitForBrowserPaint } from "@/lib/waitForBrowserPaint";
 
 export function useInteractiveRebasePlan(
@@ -27,7 +26,7 @@ export function useInteractiveRebasePlan(
 		setError(null);
 		void sendRequestWithResponse({
 			arguments: { baseCommitHash, repositoryId },
-			commandType: NativeMessageType.GetInteractiveRebasePlan,
+			commandType: "GetInteractiveRebasePlan",
 		})
 			.then((result) => {
 				if (!active) return;
@@ -71,7 +70,7 @@ export function useInteractiveRebasePlan(
 			return await sendRequestWithResponse(
 				{
 					arguments: { baseCommitHash, plan, repositoryId },
-					commandType: NativeMessageType.StartInteractiveRebase,
+					commandType: "StartInteractiveRebase",
 				},
 				{ timeoutMs: gitMutationTimeoutMs },
 			);

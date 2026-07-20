@@ -4,7 +4,6 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { sendRequestWithResponse } from "@/lib/commands";
-import { NativeMessageType } from "@/lib/nativeMessaging";
 import { CheckoutTagDialog } from "./CheckoutTagDialog";
 
 vi.mock("@/lib/commands", () => ({ sendRequestWithResponse: vi.fn() }));
@@ -32,7 +31,7 @@ describe("CheckoutTagDialog", () => {
 		expect(sendRequestWithResponse).toHaveBeenCalledWith(
 			{
 				arguments: { repositoryId: "repo", tagName: "v2.0.0" },
-				commandType: NativeMessageType.CheckoutTag,
+				commandType: "CheckoutTag",
 			},
 			expect.any(Object),
 		);

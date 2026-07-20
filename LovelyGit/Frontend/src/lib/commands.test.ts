@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Setting } from "@/generated/types";
 import {
-	NativeMessageType,
 	requestNativeMessage,
 	subscribeNativeMessage,
 } from "@/lib/nativeMessaging";
@@ -26,13 +25,13 @@ describe("commands", () => {
 		);
 
 		const response = await sendRequestWithResponse(
-			{ commandType: NativeMessageType.GetAllSettings },
+			{ commandType: "GetAllSettings" },
 			{ timeoutMs: 321 },
 		);
 
 		expect(response).toEqual({ Theme: "Dark" });
 		expect(requestNativeMessage).toHaveBeenCalledWith(
-			NativeMessageType.GetAllSettings,
+			"GetAllSettings",
 			{},
 			321,
 		);
@@ -41,11 +40,11 @@ describe("commands", () => {
 	it("serializes a single setting value for the native contract", async () => {
 		await sendRequestWithResponse({
 			arguments: { setting: Setting.CommitDiffContextLines, value: 7 },
-			commandType: NativeMessageType.SetSetting,
+			commandType: "SetSetting",
 		});
 
 		expect(requestNativeMessage).toHaveBeenCalledWith(
-			NativeMessageType.SetSetting,
+			"SetSetting",
 			{ setting: Setting.CommitDiffContextLines, valueJson: "7" },
 			undefined,
 		);
@@ -59,18 +58,15 @@ describe("commands", () => {
 					[Setting.Theme]: "System",
 				},
 			},
-			commandType: NativeMessageType.SetMultipleSettings,
+			commandType: "SetMultipleSettings",
 		});
 
-		expect(requestNativeMessage).toHaveBeenCalledWith(
-			NativeMessageType.SetMultipleSettings,
-			{
-				settingValueJsons: {
-					[Setting.CommitDiffWrapLines]: "true",
-					[Setting.Theme]: '"System"',
-				},
+		expect(requestNativeMessage).toHaveBeenCalledWith("SetMultipleSettings", {
+			settingValueJsons: {
+				[Setting.CommitDiffWrapLines]: "true",
+				[Setting.Theme]: '"System"',
 			},
-		);
+		});
 	});
 
 	it("only delivers successful server events with bodies", () => {
@@ -82,7 +78,7 @@ describe("commands", () => {
 			},
 		);
 		const listener = vi.fn();
-		subscribeToServerEvent(NativeMessageType.CommitGraphChanged, listener);
+		subscribeToServerEvent("CommitGraphChanged", listener);
 
 		nativeListener?.({ body: { repositoryId: "repo" }, success: true });
 		nativeListener?.({ body: null, success: true });

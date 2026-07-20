@@ -13,7 +13,6 @@ import { Input } from "@/components/ui/input";
 import type { CommitGraphRow } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
 import { gitMutationTimeoutMs } from "@/lib/gitMutationTimeout";
-import { NativeMessageType } from "@/lib/nativeMessaging";
 import { toast } from "@/lib/toast";
 import { shortHash } from "../utils/format";
 import { CreateTagAnnotationOptions } from "./CreateTagAnnotationOptions";
@@ -63,7 +62,7 @@ export function CreateTagDialog({
 						sign: isSigned,
 						tagName: normalizedName,
 					},
-					commandType: NativeMessageType.CreateTagAtCommit,
+					commandType: "CreateTagAtCommit",
 				},
 				{ timeoutMs: gitMutationTimeoutMs },
 			);
@@ -72,7 +71,7 @@ export function CreateTagDialog({
 					await sendRequestWithResponse(
 						{
 							arguments: { remoteName, repositoryId, tagName: normalizedName },
-							commandType: NativeMessageType.PushTag,
+							commandType: "PushTag",
 						},
 						{ timeoutMs: gitMutationTimeoutMs },
 					);

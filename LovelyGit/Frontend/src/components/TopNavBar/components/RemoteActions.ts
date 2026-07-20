@@ -5,10 +5,7 @@ import {
 	Upload,
 } from "@/components/icons/lovelyIcons";
 import type { GitPullMode, RemotePrimaryAction } from "@/generated/types";
-import {
-	NativeMessageType,
-	type NativeMessageTypesWithRequest,
-} from "@/lib/nativeMessaging";
+import type { NativeMessageTypesWithRequest } from "@/lib/nativeMessaging";
 
 export type RemoteAction = {
 	commandType: NativeMessageTypesWithRequest;
@@ -22,9 +19,9 @@ export type RemoteAction = {
 };
 
 export const defaultableRemoteActions: RemoteAction[] = [
-	remoteAction(NativeMessageType.FetchRepository, Download, "Fetch", "Fetch"),
+	remoteAction("FetchRepository", Download, "Fetch", "Fetch"),
 	remoteAction(
-		NativeMessageType.FetchRepository,
+		"FetchRepository",
 		Download,
 		"Fetch and prune",
 		"FetchPrune",
@@ -33,14 +30,9 @@ export const defaultableRemoteActions: RemoteAction[] = [
 		"Fetch & prune",
 		true,
 	),
+	remoteAction("PullRepository", GitPullRequestArrow, "Pull", "Pull"),
 	remoteAction(
-		NativeMessageType.PullRepository,
-		GitPullRequestArrow,
-		"Pull",
-		"Pull",
-	),
-	remoteAction(
-		NativeMessageType.PullRepository,
+		"PullRepository",
 		GitPullRequestArrow,
 		"Pull",
 		"PullFastForwardOnly",
@@ -49,7 +41,7 @@ export const defaultableRemoteActions: RemoteAction[] = [
 		"Pull ff-only",
 	),
 	remoteAction(
-		NativeMessageType.PullRepository,
+		"PullRepository",
 		GitPullRequestArrow,
 		"Pull",
 		"PullRebase",
@@ -60,7 +52,7 @@ export const defaultableRemoteActions: RemoteAction[] = [
 ];
 
 export const pushRemoteAction: RemoteAction = remoteAction(
-	NativeMessageType.PushRepository,
+	"PushRepository",
 	Upload,
 	"Push",
 	"Push",

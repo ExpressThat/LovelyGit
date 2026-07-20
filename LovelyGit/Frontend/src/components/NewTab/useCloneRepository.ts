@@ -5,7 +5,6 @@ import {
 	subscribeToServerEvent,
 } from "@/lib/commands";
 import { nativeDialogTimeoutMs } from "@/lib/nativeDialogTimeout";
-import { NativeMessageType } from "@/lib/nativeMessaging";
 import { useRepositoryContext } from "@/lib/repositoryContext";
 import { toast } from "@/lib/toast";
 import { inferCloneDirectoryName } from "./CloneRepositoryHelpers";
@@ -53,7 +52,7 @@ export function useCloneRepository() {
 	const chooseDestination = async () => {
 		try {
 			const result = await sendRequestWithResponse(
-				{ commandType: NativeMessageType.ChooseCloneDestination },
+				{ commandType: "ChooseCloneDestination" },
 				{ timeoutMs: nativeDialogTimeoutMs },
 			);
 			if (result?.parentPath) setParentPath(result.parentPath);
@@ -100,7 +99,7 @@ export function useCloneRepository() {
 						remoteUrl: remoteUrl.trim(),
 						shallow,
 					},
-					commandType: NativeMessageType.CloneRepository,
+					commandType: "CloneRepository",
 				},
 				{ timeoutMs: cloneTimeoutMs },
 			);
@@ -137,7 +136,7 @@ export function useCloneRepository() {
 		try {
 			await sendRequestWithResponse({
 				arguments: { operationId },
-				commandType: NativeMessageType.CancelCloneRepository,
+				commandType: "CancelCloneRepository",
 			});
 		} catch (error) {
 			cancelRequestedRef.current = false;

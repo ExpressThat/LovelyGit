@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { sendRequestWithResponse } from "@/lib/commands";
 import { nativeDialogTimeoutMs } from "@/lib/nativeDialogTimeout";
-import { NativeMessageType } from "@/lib/nativeMessaging";
 import { useRepositoryContext } from "@/lib/repositoryContext";
 import { toast } from "@/lib/toast";
 
@@ -22,7 +21,7 @@ export function useInitializeRepository() {
 	const chooseDestination = async () => {
 		try {
 			const result = await sendRequestWithResponse(
-				{ commandType: NativeMessageType.ChooseRepositoryDestination },
+				{ commandType: "ChooseRepositoryDestination" },
 				{ timeoutMs: nativeDialogTimeoutMs },
 			);
 			if (result?.parentPath) setParentPath(result.parentPath);
@@ -42,7 +41,7 @@ export function useInitializeRepository() {
 					initialBranchName: initialBranchName.trim(),
 					parentPath: parentPath.trim(),
 				},
-				commandType: NativeMessageType.InitializeRepository,
+				commandType: "InitializeRepository",
 			});
 			repositories.reconcileRepository(repository);
 			await repositories.setCurrentRepositoryId(repository.id);

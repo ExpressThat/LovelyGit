@@ -1,7 +1,7 @@
 import { recordNativeMessagePerformance } from "./performance";
 import {
 	hasNativeMessaging,
-	registerNativeMessageHandlers,
+	registerNativeMessageHandler,
 	sendNativeMessage,
 } from "./transport";
 import {
@@ -9,7 +9,6 @@ import {
 	isNativeMessageTypeWithResponse,
 	type NativeMessageRequest,
 	type NativeMessageResponse,
-	NativeMessageType,
 	type NativeMessageTypesWithRequestAndResponse,
 	type NativeMessageTypesWithRequest as NativeMessageTypesWithRequestValue,
 	type NativeMessageTypesWithRequestWithoutResponse,
@@ -33,7 +32,7 @@ const subscribers = new Map<
 	NativeMessageTypesWithResponseValue,
 	Set<NativeSubscriber<NativeMessageTypesWithResponseValue>>
 >();
-let messageHandlersRegistered = false;
+const registeredMessageTypes = new Set<NativeMessageTypesWithResponseValue>();
 
 export function requestNativeMessage<
 	TMessageType extends NativeMessageTypesWithRequestAndResponse,
@@ -56,12 +55,12 @@ export function requestNativeMessage<
 	body: NativeRequestBodies[TMessageType],
 	timeoutMs = defaultTimeoutMs,
 ) {
-	ensureMessageHandlersRegistered();
 	if (!isNativeMessageTypeWithRequest(messageType)) {
 		throw new Error(`'${messageType}' cannot be sent from the frontend.`);
 	}
 
 	const expectsResponse = isNativeMessageTypeWithResponse(messageType);
+	if (expectsResponse) ensureMessageHandlerRegistered(messageType);
 
 	if (!hasNativeMessaging()) {
 		const error = new Error("Native messaging is unavailable.");
@@ -110,7 +109,7 @@ export function requestNativeMessage<
 export function subscribeNativeMessage<
 	TMessageType extends NativeMessageTypesWithResponseValue,
 >(messageType: TMessageType, callback: NativeSubscriber<TMessageType>) {
-	ensureMessageHandlersRegistered();
+	ensureMessageHandlerRegistered(messageType);
 
 	const typedSubscribers = getSubscribers(messageType);
 	typedSubscribers.add(
@@ -124,13 +123,13 @@ export function subscribeNativeMessage<
 	};
 }
 
-function ensureMessageHandlersRegistered() {
-	if (messageHandlersRegistered) {
-		return;
+function ensureMessageHandlerRegistered(
+	messageType: NativeMessageTypesWithResponseValue,
+) {
+	if (registeredMessageTypes.has(messageType)) return;
+	if (registerNativeMessageHandler(messageType, handleNativeResponse)) {
+		registeredMessageTypes.add(messageType);
 	}
-
-	messageHandlersRegistered =
-		registerNativeMessageHandlers(handleNativeResponse);
 }
 
 function handleNativeResponse<TMessageType extends NativeMessageTypeValue>(
@@ -213,4 +212,4 @@ function getPendingKey(messageType: NativeMessageTypeValue, messageId: string) {
 	return `${messageType}:${messageId}`;
 }
 
-export { hasNativeMessaging, NativeMessageType };
+export { hasNativeMessaging };

@@ -1,7 +1,6 @@
 import { useState } from "react";
 import type { GitLfsAction, LfsRepositoryState } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
-import { NativeMessageType } from "@/lib/nativeMessaging";
 import { toast } from "@/lib/toast";
 
 export function useLfsManager(repositoryId: string | null) {
@@ -18,7 +17,7 @@ export function useLfsManager(repositoryId: string | null) {
 		try {
 			setState(
 				await sendRequestWithResponse({
-					commandType: NativeMessageType.GetGitLfsState,
+					commandType: "GetGitLfsState",
 					arguments: { repositoryId },
 				}),
 			);
@@ -36,7 +35,7 @@ export function useLfsManager(repositoryId: string | null) {
 		try {
 			const nextState = await sendRequestWithResponse(
 				{
-					commandType: NativeMessageType.ManageGitLfs,
+					commandType: "ManageGitLfs",
 					arguments: { action, pattern, repositoryId },
 				},
 				{ timeoutMs: 120_000 },

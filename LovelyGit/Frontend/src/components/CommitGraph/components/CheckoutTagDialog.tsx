@@ -16,7 +16,6 @@ import {
 import { sendRequestWithResponse } from "@/lib/commands";
 import { gitMutationTimeoutMs } from "@/lib/gitMutationTimeout";
 import { motion, useReducedMotion } from "@/lib/motion";
-import { NativeMessageType } from "@/lib/nativeMessaging";
 import { toast } from "@/lib/toast";
 
 export function CheckoutTagDialog({
@@ -40,7 +39,7 @@ export function CheckoutTagDialog({
 			await sendRequestWithResponse(
 				{
 					arguments: { repositoryId, tagName },
-					commandType: NativeMessageType.CheckoutTag,
+					commandType: "CheckoutTag",
 				},
 				{ timeoutMs: gitMutationTimeoutMs },
 			);

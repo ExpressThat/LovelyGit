@@ -1,7 +1,6 @@
 import { useState } from "react";
 import type { CommitGraphRow } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
-import { NativeMessageType } from "@/lib/nativeMessaging";
 import { toast } from "@/lib/toast";
 import { expandCommitPatchPayload } from "../commitPatchPayload";
 import { copyToClipboard } from "../utils/clipboard";
@@ -21,7 +20,7 @@ export function useCommitPatchActions(repositoryId: string | null) {
 		setBusyAction("copy");
 		try {
 			const response = await sendRequestWithResponse({
-				commandType: NativeMessageType.GetCommitPatch,
+				commandType: "GetCommitPatch",
 				arguments: { commitHash: row.commit.hash, repositoryId },
 			}).then(expandCommitPatchPayload);
 			if (
@@ -53,7 +52,7 @@ export function useCommitPatchActions(repositoryId: string | null) {
 		setBusyAction("save");
 		try {
 			const response = await sendRequestWithResponse({
-				commandType: NativeMessageType.SaveCommitPatch,
+				commandType: "SaveCommitPatch",
 				arguments: { commitHash: row.commit.hash, repositoryId },
 			});
 			if (response?.saved) toast.success("Commit patch saved");
@@ -74,7 +73,7 @@ export function useCommitPatchActions(repositoryId: string | null) {
 		setBusyAction("archive");
 		try {
 			const response = await sendRequestWithResponse({
-				commandType: NativeMessageType.SaveCommitArchive,
+				commandType: "SaveCommitArchive",
 				arguments: { commitHash: row.commit.hash, repositoryId },
 			});
 			if (response?.saved) toast.success("Commit archive exported");
@@ -96,7 +95,7 @@ export function useCommitPatchActions(repositoryId: string | null) {
 		setBusyAction("copy");
 		try {
 			const response = await sendRequestWithResponse({
-				commandType: NativeMessageType.GetCommitPatchSeries,
+				commandType: "GetCommitPatchSeries",
 				arguments: {
 					commitHashes: rows.map((row) => row.commit.hash),
 					repositoryId,
@@ -134,7 +133,7 @@ export function useCommitPatchActions(repositoryId: string | null) {
 		setBusyAction("save");
 		try {
 			const response = await sendRequestWithResponse({
-				commandType: NativeMessageType.SaveCommitPatchSeries,
+				commandType: "SaveCommitPatchSeries",
 				arguments: {
 					commitHashes: rows.map((row) => row.commit.hash),
 					repositoryId,

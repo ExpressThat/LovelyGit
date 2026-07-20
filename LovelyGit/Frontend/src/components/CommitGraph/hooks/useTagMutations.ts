@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { sendRequestWithResponse } from "@/lib/commands";
 import { gitMutationTimeoutMs } from "@/lib/gitMutationTimeout";
-import { NativeMessageType } from "@/lib/nativeMessaging";
 import { toast } from "@/lib/toast";
 
 export function useTagMutations({
@@ -28,7 +27,7 @@ export function useTagMutations({
 			await sendRequestWithResponse(
 				{
 					arguments: { remoteName, repositoryId, tagName },
-					commandType: NativeMessageType.PushTag,
+					commandType: "PushTag",
 				},
 				{ timeoutMs: gitMutationTimeoutMs },
 			);
@@ -52,7 +51,7 @@ export function useTagMutations({
 			await sendRequestWithResponse(
 				{
 					arguments: { repositoryId, tagName },
-					commandType: NativeMessageType.DeleteTag,
+					commandType: "DeleteTag",
 				},
 				{ timeoutMs: gitMutationTimeoutMs },
 			);
@@ -77,7 +76,7 @@ export function useTagMutations({
 			await sendRequestWithResponse(
 				{
 					arguments: { remoteName, repositoryId, tagName },
-					commandType: NativeMessageType.DeleteRemoteTag,
+					commandType: "DeleteRemoteTag",
 				},
 				{ timeoutMs: gitMutationTimeoutMs },
 			);

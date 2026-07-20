@@ -1,6 +1,5 @@
 export {
 	hasNativeMessaging,
-	NativeMessageType,
 	requestNativeMessage,
 	subscribeNativeMessage,
 } from "./client";
