@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using ExpressThat.LovelyGit.Services.Platform;
 
 namespace LovelyGit.Tests.Platform;
@@ -63,5 +64,65 @@ public sealed class RepositoryTerminalServiceTests
             RepositoryTerminalPlatform.Linux);
 
         Assert.Empty(startInfo.ArgumentList);
+    }
+
+    [Fact]
+    public async Task OpenAsync_ImmediateFailureIsSurfacedAndCanBeRetried()
+    {
+        var attempts = 0;
+        var service = new RepositoryTerminalService(_ =>
+        {
+            attempts++;
+            return null;
+        });
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.OpenAsync(Path.GetTempPath()));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.OpenAsync(Path.GetTempPath()));
+
+        Assert.Equal(2, attempts);
+    }
+
+    [Fact]
+    public async Task OpenAsync_SlowOperatingSystemLaunchReturnsAtObservationBudget()
+    {
+        using var release = new ManualResetEventSlim();
+        using var finished = new ManualResetEventSlim();
+        var service = new RepositoryTerminalService(
+            _ =>
+            {
+                release.Wait();
+                finished.Set();
+                return new Process();
+            });
+        var timer = Stopwatch.StartNew();
+
+        try
+        {
+            await service.OpenAsync(Path.GetTempPath());
+        }
+        finally
+        {
+            release.Set();
+        }
+        timer.Stop();
+
+        Assert.True(finished.Wait(TimeSpan.FromSeconds(1)));
+        Assert.InRange(timer.Elapsed, TimeSpan.FromMilliseconds(50), TimeSpan.FromMilliseconds(500));
+    }
+
+    [Fact]
+    public async Task OpenAsync_InvalidPathDoesNotStartAProcess()
+    {
+        var invoked = false;
+        var missingPath = Path.Combine(Path.GetTempPath(), $"lovelygit-missing-{Guid.NewGuid():N}");
+        var service = new RepositoryTerminalService(_ =>
+        {
+            invoked = true;
+            return new Process();
+        });
+
+        await Assert.ThrowsAsync<DirectoryNotFoundException>(() => service.OpenAsync(missingPath));
+
+        Assert.False(invoked);
     }
 }

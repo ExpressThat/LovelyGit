@@ -11,17 +11,21 @@ internal enum RepositoryTerminalPlatform
 
 internal sealed class RepositoryTerminalService
 {
-    private static readonly TimeSpan StartTimeout = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan DefaultStartTimeout = TimeSpan.FromMilliseconds(100);
     private readonly Func<ProcessStartInfo, Process?> _startProcess;
+    private readonly TimeSpan _startTimeout;
 
     public RepositoryTerminalService()
-        : this(Process.Start)
+        : this(Process.Start, DefaultStartTimeout)
     {
     }
 
-    internal RepositoryTerminalService(Func<ProcessStartInfo, Process?> startProcess)
+    internal RepositoryTerminalService(
+        Func<ProcessStartInfo, Process?> startProcess,
+        TimeSpan? startTimeout = null)
     {
         _startProcess = startProcess;
+        _startTimeout = startTimeout ?? DefaultStartTimeout;
     }
 
     public async Task OpenAsync(string repositoryPath)
@@ -38,17 +42,18 @@ internal sealed class RepositoryTerminalService
         }
 
         var startTask = Task.Run(() => StartTerminal(fullPath));
-        var completedTask = await Task.WhenAny(startTask, Task.Delay(StartTimeout))
-            .ConfigureAwait(false);
-        if (completedTask == startTask)
+        try
         {
-            await startTask.ConfigureAwait(false);
-            return;
+            await startTask.WaitAsync(_startTimeout).ConfigureAwait(false);
         }
-
-        _ = startTask.ContinueWith(
-            task => _ = task.Exception,
-            TaskContinuationOptions.OnlyOnFaulted);
+        catch (TimeoutException)
+        {
+            _ = startTask.ContinueWith(
+                task => _ = task.Exception,
+                CancellationToken.None,
+                TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+        }
     }
 
     private void StartTerminal(string repositoryPath)
