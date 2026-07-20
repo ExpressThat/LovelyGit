@@ -108,24 +108,34 @@ internal sealed class TemporaryRemoteGitRepository : IDisposable
     private static string InitializeTemplate(DirectoryInfo directory)
     {
         var repository = new TemporaryRemoteGitRepository(directory);
-
-        repository.RunGit(directory.FullName, ["init", "--bare", repository.BarePath]);
-        repository.RunGit(directory.FullName, ["init", repository.UpdaterPath]);
-        repository.ConfigureIdentity(repository.UpdaterPath);
-        foreach (var fileName in SeedFileNames)
-        {
-            File.WriteAllText(Path.Combine(repository.UpdaterPath, fileName), "initial");
-        }
-        repository.RunGit(repository.UpdaterPath, ["add", "."]);
-        repository.RunGit(repository.UpdaterPath, ["commit", "-m", "initial"]);
-        var branch = repository.RunGit(repository.UpdaterPath, ["branch", "--show-current"])
-            .StandardOutput.Trim();
-        repository.RunGit(
-            repository.UpdaterPath,
-            ["remote", "add", "origin", repository.BarePath]);
-        repository.RunGit(repository.UpdaterPath, ["push", "-u", "origin", branch]);
-        repository.RunGit(directory.FullName, ["clone", repository.BarePath, repository.ClonePath]);
-        repository.ConfigureIdentity(repository.ClonePath);
+        var updater = Directory.CreateDirectory(repository.UpdaterPath);
+        var baseHash = InitializedRepositoryTemplate.CopyInto(updater, "master");
+        var seedCommits = SeedFileNames.Select((fileName, index) => new GitTestCommit(
+            $"2024-01-01T00:00:{index:00}Z",
+            $"Seed {fileName}",
+            Path: fileName,
+            Content: "initial")).ToArray();
+        GitFastImportFixtureSeeder.SeedLinearCommitsAsync(
+                repository.UpdaterPath,
+                "refs/heads/master",
+                baseHash,
+                seedCommits)
+            .GetAwaiter().GetResult();
+        repository.RunGit(repository.UpdaterPath, ["reset", "--hard"]);
+        CopyDirectory(
+            new DirectoryInfo(Path.Combine(repository.UpdaterPath, ".git")),
+            Directory.CreateDirectory(repository.BarePath));
+        ConvertToBare(repository.BarePath);
+        AppendRemoteConfig(repository.UpdaterPath, repository.BarePath);
+        CopyDirectory(updater, Directory.CreateDirectory(repository.ClonePath));
+        AppendRemoteConfig(repository.ClonePath, repository.BarePath);
+        File.AppendAllText(
+            Path.Combine(repository.ClonePath, ".git", "config"),
+            "[branch \"master\"]\n\tremote = origin\n\tmerge = refs/heads/master\n");
+        WriteRef(
+            Path.Combine(repository.ClonePath, ".git"),
+            "refs/remotes/origin/master",
+            repository.Head(repository.UpdaterPath));
 
         return directory.FullName;
     }
@@ -142,11 +152,19 @@ internal sealed class TemporaryRemoteGitRepository : IDisposable
             .GetResult();
     }
 
-    private void ConfigureIdentity(string path)
+    private static void ConvertToBare(string path)
     {
-        RunGit(path, ["config", "user.name", "LovelyGit Test"]);
-        RunGit(path, ["config", "user.email", "test@example.invalid"]);
+        var configPath = Path.Combine(path, "config");
+        var config = File.ReadAllText(configPath);
+        File.WriteAllText(configPath, config.Replace(
+            "bare = false", "bare = true", StringComparison.Ordinal));
+        File.Delete(Path.Combine(path, "index"));
     }
+
+    private static void AppendRemoteConfig(string path, string remotePath) => File.AppendAllText(
+        Path.Combine(path, ".git", "config"),
+        $"\n[remote \"origin\"]\n\turl = {EscapeConfigValue(remotePath)}\n" +
+        "\tfetch = +refs/heads/*:refs/remotes/origin/*\n");
 
     private static string ReadRef(string gitDirectory, string refName)
     {

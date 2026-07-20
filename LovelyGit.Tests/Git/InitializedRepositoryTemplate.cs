@@ -23,17 +23,23 @@ internal static class InitializedRepositoryTemplate
     {
         var git = new GitCliService();
         Run(git, directory, ["init", "--initial-branch", branchName]);
-        Run(git, directory, ["config", "user.name", "LovelyGit Test"]);
-        Run(git, directory, ["config", "user.email", "test@example.invalid"]);
-        Run(git, directory, ["config", "core.autocrlf", "false"]);
+        File.AppendAllText(
+            Path.Combine(directory.FullName, ".git", "config"),
+            "\n[user]\n\tname = LovelyGit Test\n\temail = test@example.invalid\n" +
+            "[core]\n\tautocrlf = false\n");
         Run(git, directory, ["commit", "--allow-empty", "-m", "Initial"]);
-        return Run(git, directory, ["rev-parse", "HEAD"]).Trim();
+        return File.ReadAllText(Path.Combine(
+            directory.FullName,
+            ".git",
+            "refs",
+            "heads",
+            branchName)).Trim();
     }
 
-    private static string Run(
+    private static void Run(
         GitCliService git,
         DirectoryInfo directory,
         IReadOnlyList<string> arguments) =>
         git.ExecuteBufferedAsync(arguments, directory.FullName)
-            .GetAwaiter().GetResult().StandardOutput;
+            .GetAwaiter().GetResult();
 }

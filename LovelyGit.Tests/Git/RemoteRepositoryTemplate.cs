@@ -11,6 +11,13 @@ internal static class RemoteRepositoryTemplate
             config.Replace(Escape(oldRoot), Escape(newRoot), StringComparison.Ordinal));
     }
 
+    public static void WriteRef(string gitDirectory, string refName, string hash)
+    {
+        var path = Path.Combine(gitDirectory, refName.Replace('/', Path.DirectorySeparatorChar));
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, hash + "\n");
+    }
+
     private static string Escape(string path) =>
         path.Replace("\\", "\\\\", StringComparison.Ordinal);
 }
