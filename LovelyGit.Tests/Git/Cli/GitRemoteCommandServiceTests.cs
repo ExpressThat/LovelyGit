@@ -104,6 +104,7 @@ public sealed class GitRemoteCommandServiceTests
         var service = new GitRemoteCommandService(repository.GitCliService);
         repository.Commit(repository.ClonePath, "local.txt", "local change");
         repository.CommitAndPushFromUpdater("remote.txt", "remote change");
+        var localHead = repository.Head(repository.ClonePath);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             service.PullAsync(
@@ -111,6 +112,8 @@ public sealed class GitRemoteCommandServiceTests
                 GitPullMode.FastForwardOnly,
                 remoteName: null,
                 CancellationToken.None));
+        Assert.Equal(localHead, repository.Head(repository.ClonePath));
+        Assert.Empty(repository.RunGit(repository.ClonePath, ["status", "--porcelain"]).StandardOutput);
     }
 
     [Fact]

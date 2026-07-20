@@ -5,6 +5,7 @@ namespace ExpressThat.LovelyGit.Services.Git.Cli;
 
 internal sealed partial class GitRemoteCommandService
 {
+    private const string PullCheckoutWorkerCount = "checkout.workers=8";
     private readonly GitCliService _gitCliService;
 
     public GitRemoteCommandService(GitCliService gitCliService)
@@ -42,16 +43,23 @@ internal sealed partial class GitRemoteCommandService
         string? remoteName,
         CancellationToken cancellationToken)
     {
-        IReadOnlyList<string> arguments = mode switch
-        {
-            GitPullMode.Rebase => ["pull", "--rebase"],
-            GitPullMode.FastForwardOnly => ["pull", "--ff-only"],
-            _ => ["pull"],
-        };
         return RunRemoteCommandAsync(
             repositoryPath,
-            AddRemote(arguments, remoteName),
+            BuildPullArguments(mode, remoteName),
             cancellationToken);
+    }
+
+    internal static IReadOnlyList<string> BuildPullArguments(
+        GitPullMode mode,
+        string? remoteName)
+    {
+        IReadOnlyList<string> arguments = mode switch
+        {
+            GitPullMode.Rebase => ["-c", PullCheckoutWorkerCount, "pull", "--quiet", "--rebase"],
+            GitPullMode.FastForwardOnly => ["-c", PullCheckoutWorkerCount, "pull", "--quiet", "--ff-only"],
+            _ => ["-c", PullCheckoutWorkerCount, "pull", "--quiet"],
+        };
+        return AddRemote(arguments, remoteName);
     }
 
     public Task PushAsync(

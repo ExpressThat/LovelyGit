@@ -30,7 +30,7 @@ Status meanings:
 | Branch, tag, checkout, reset, cherry-pick, revert, merge, and rebase | Improve | Maximum-ref and 1,001-file operations with exact state, failure and retry | Large checkout/Pull-style worktree transitions remain slower in-app than direct Git |
 | Interactive rebase | Verified | Maximum 100-step plan plus 1,001-file conflict pause, abort and recovery | Git conflict checkout time remains variable |
 | Stash create, inspect, apply, pop, drop, and branch | Verified | 500 stashes, 2,000-file inspection, and 1,001-file apply/pop/drop/branch with a 100,000-line file | Maximum branch audit includes immediate busy paint, stale-target failure/retry, exact Git state, Trace2 attribution, and clean desktop diagnostics |
-| Clone, Fetch, Pull, Push, and authentication | Improve | 64 MiB transfers, progress, cancellation, credential-helper challenge, ref reconciliation | Pull remains roughly 5.0-5.6 s versus 1.49 s direct in the measured fixture |
+| Clone, Fetch, Pull, Push, and authentication | Improve | 64 MiB transfers, progress, cancellation, credential-helper challenge, ref reconciliation | Pull is 8-10.5% faster in-app but its Git-owned checkout phase remains slower than direct execution |
 | Remotes and upstream management | Verified | 10,001 remotes/refs, bounded rendering, targeted reconciliation and failures | None currently identified |
 | Worktrees | Verified | 201 worktrees, create/lock/unlock/remove, virtual list and refresh costs | Native destination-picker latency is OS-owned |
 | Git LFS, sparse checkout, submodules, and bisect | Verified | Maximum manager lists, large mutations, failures, cancellation and exact state | Keep memory/speed worker trade-offs bounded |
