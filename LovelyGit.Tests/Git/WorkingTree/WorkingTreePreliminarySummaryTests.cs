@@ -25,4 +25,19 @@ public sealed class WorkingTreePreliminarySummaryTests
         Assert.False(summary.IsComplete);
         Assert.Equal(expectedPreload, summary.ShouldPreloadChanges);
     }
+
+    [Fact]
+    public async Task GetSummaryAsync_DoesNotPreloadWhenIndexIsMissing()
+    {
+        using var directory = TemporaryDirectory.Create("lovelygit-preload-no-index-");
+        var gitDirectory = Directory.CreateDirectory(Path.Combine(directory.Path, ".git"));
+
+        var summary = await new WorkingTreePreliminarySummaryService().GetSummaryAsync(
+            directory.Path,
+            gitDirectory.FullName,
+            CancellationToken.None);
+
+        Assert.False(summary.IsComplete);
+        Assert.False(summary.ShouldPreloadChanges);
+    }
 }

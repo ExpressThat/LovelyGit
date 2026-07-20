@@ -22,7 +22,7 @@ Status meanings:
 | Commit and working-tree diff modes | Verified | 100,000-line files; Combined, Side-by-Side, Full file, Changes, wrap, whitespace; compiled close/reopen heap and private-working-set audit; idle native-response reclamation | None currently identified |
 | Branch and commit comparison | Verified | 2,001 changed files plus a 100,000-line file, complete transport and diff opening | None currently identified |
 | Search, reflog, file history, and blame | Verified | 50,000-100,000-commit traversals, bounded allocation, virtual lists, cancellation and retry | Native deep search still trails direct `git log --grep` by design |
-| Working Changes hydration | Verified | 20,001 files, stale-bucket repair, watcher bursts, open/close retention | None currently identified |
+| Working Changes hydration | Improve | 20,001 ordinary files plus a 400,000+-path missing-index Chromium fixture; hidden wide refresh is count-only and avoids an 85,181,408-character response / about 1.36 GB private-memory spike | Page and compact the explicit maximum file-list request while preserving access to every path |
 | Stage, unstage, discard, ignore, line, and hunk actions | Verified | 20,001 files, 100,000 CRLF lines, optimistic paint and exact index/worktree state | None currently identified |
 | Commit, amend, and undo | Verified | 2,001-file commits with 100,000-line edits, Git/process memory and reconciliation | Git automatic maintenance remains variable |
 | Patch copy, save, series, archive, and Apply Patch | Partial | Multi-megabyte patches, 1,001-file apply, 20,001-file archive core; pre-cancellation stops before object reads or prompting | Native save/open picker timing requires native-dialog automation |

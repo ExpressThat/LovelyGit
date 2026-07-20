@@ -113,7 +113,7 @@ describe("useWorkingTreeChanges preload", () => {
 		expect(loadSummary).not.toHaveBeenCalled();
 	});
 
-	async function startBackgroundFullScan() {
+	async function finishBackgroundRefresh() {
 		await waitFor(() => expect(loadSummary).toHaveBeenCalled());
 		await act(async () => {
 			await new Promise((resolve) =>
@@ -128,7 +128,7 @@ describe("useWorkingTreeChanges preload", () => {
 			({ enabled }) => useWorkingTreeChanges("repo", enabled),
 			{ initialProps: { enabled: false } },
 		);
-		await startBackgroundFullScan();
+		await finishBackgroundRefresh();
 		await waitFor(() => expect(result.current.status).toBe("loaded"));
 
 		rerender({ enabled: true });
@@ -144,7 +144,7 @@ describe("useWorkingTreeChanges preload", () => {
 			({ enabled }) => useWorkingTreeChanges("repo", enabled),
 			{ initialProps: { enabled: false } },
 		);
-		await startBackgroundFullScan();
+		await finishBackgroundRefresh();
 		await waitFor(() => expect(result.current.isSummaryLoaded).toBe(true));
 		expect(result.current.changes).toBeNull();
 
@@ -152,25 +152,31 @@ describe("useWorkingTreeChanges preload", () => {
 		await waitFor(() => expect(loadChanges).toHaveBeenCalledTimes(2));
 	});
 
-	it("reuses a bounded background result for repositories with wide indexes", async () => {
-		loadSummary.mockResolvedValueOnce({
-			hasChanges: false,
-			isComplete: false,
-			shouldPreloadChanges: false,
-			totalCount: 0,
-		});
-		loadChanges.mockResolvedValue(response(0));
+	it("counts wide repositories without hydrating their file lists", async () => {
+		loadSummary
+			.mockResolvedValueOnce({
+				hasChanges: false,
+				isComplete: false,
+				shouldPreloadChanges: false,
+				totalCount: 0,
+			})
+			.mockResolvedValueOnce({
+				hasChanges: true,
+				isComplete: true,
+				shouldPreloadChanges: false,
+				totalCount: 7,
+			});
 		const { result } = renderHook(() =>
 			useWorkingTreeChanges("wide-repo", false),
 		);
 
-		await startBackgroundFullScan();
-		await waitFor(() => expect(result.current.status).toBe("loaded"));
+		await finishBackgroundRefresh();
+		await waitFor(() => expect(result.current.totalCount).toBe(7));
 
-		expect(loadSummary).toHaveBeenCalledOnce();
-		expect(loadChanges).toHaveBeenCalledOnce();
-		expect(result.current.totalCount).toBe(0);
-		expect(result.current.changes).not.toBeNull();
+		expect(loadSummary).toHaveBeenCalledTimes(2);
+		expect(loadSummary).toHaveBeenLastCalledWith("wide-repo", false);
+		expect(loadChanges).not.toHaveBeenCalled();
+		expect(result.current.changes).toBeNull();
 	});
 
 	it("discards a preload invalidated while its full scan is running", async () => {
@@ -179,7 +185,7 @@ describe("useWorkingTreeChanges preload", () => {
 			.mockReturnValueOnce(new Promise((resolve) => (finishOld = resolve)))
 			.mockResolvedValueOnce(response(2));
 		const { result } = renderHook(() => useWorkingTreeChanges("repo", false));
-		await startBackgroundFullScan();
+		await finishBackgroundRefresh();
 		await waitFor(() => expect(loadChanges).toHaveBeenCalledOnce());
 
 		act(() => notifyWorkingTreeChanged({ generation: 1, observedChanges: [] }));
@@ -219,7 +225,7 @@ describe("useWorkingTreeChanges preload", () => {
 		loadChanges.mockRejectedValue(new Error("status failed"));
 		const { result } = renderHook(() => useWorkingTreeChanges("repo", false));
 
-		await startBackgroundFullScan();
+		await finishBackgroundRefresh();
 		await waitFor(() => expect(result.current.isDirty).toBe(true));
 
 		expect(result.current.isSummaryLoaded).toBe(false);

@@ -76,6 +76,24 @@ export function useWorkingTreePreload({
 						}
 						isLoading = true;
 						try {
+							if (!summary.shouldPreloadChanges) {
+								const completeSummary = await loadWorkingTreeChangeSummary(
+									repositoryId,
+									false,
+								);
+								if (
+									previousRepositoryIdRef.current !== repositoryId ||
+									loadGeneration !== invalidationGeneration
+								) {
+									reloadAgain = true;
+									return;
+								}
+								setSummaryCount(completeSummary.totalCount);
+								setCachedWorkingTreeSummary(repositoryId, completeSummary);
+								setIsDirty(false);
+								setHasSummaryLoaded(true);
+								return;
+							}
 							const changes = await loadWorkingTreeChanges(repositoryId);
 							if (
 								previousRepositoryIdRef.current !== repositoryId ||

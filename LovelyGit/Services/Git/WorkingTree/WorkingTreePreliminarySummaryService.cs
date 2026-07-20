@@ -9,10 +9,12 @@ internal sealed partial class WorkingTreePreliminarySummaryService
         string gitDirectory,
         CancellationToken cancellationToken)
     {
+        var indexPath = Path.Combine(gitDirectory, "index");
         var trackedEntryCount = await GitIndexHeaderReader
             .ReadEntryCountAsync(gitDirectory, cancellationToken)
             .ConfigureAwait(false);
-        var shouldPreloadChanges = trackedEntryCount is not uint trackedCount ||
+        var shouldPreloadChanges = File.Exists(indexPath) &&
+            trackedEntryCount is uint trackedCount &&
             !WorkingTreeStatusScanPolicy.ShouldSkipNativeScanBeforeRootTracking(trackedCount);
         var candidates = Directory.EnumerateFileSystemEntries(workTreeDirectory)
             .Select(Path.GetFileName)
