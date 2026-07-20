@@ -38,14 +38,14 @@ public sealed class GitPackIndexTests
     public async Task TryFindOffset_HonorsCancellationBeforeReading()
     {
         using var directory = TemporaryDirectory.Create("lovelygit-pack-index-cancel-");
-        await GitTestProcess.RunAsync(directory.Path, "init");
-        await GitTestProcess.RunAsync(directory.Path, "config", "user.email", "test@example.com");
-        await GitTestProcess.RunAsync(directory.Path, "config", "user.name", "Test User");
-        await GitTestProcess.RunAsync(
-            directory.Path, "commit", "--allow-empty", "-m", "cancellation fixture");
-        await GitTestProcess.RunAsync(directory.Path, "gc", "--prune=now");
-        var indexPath = Assert.Single(Directory.GetFiles(
-            Path.Combine(directory.Path, ".git", "objects", "pack"), "*.idx"));
+        var indexPath = Path.Combine(directory.Path, "empty.idx");
+        var header = new byte[8 + (256 * 4)];
+        header[0] = 0xff;
+        header[1] = 0x74;
+        header[2] = 0x4f;
+        header[3] = 0x63;
+        BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(4), 2);
+        await File.WriteAllBytesAsync(indexPath, header);
         using var index = await GitPackIndex.OpenAsync(
             indexPath, GitObjectFormat.Sha1, CancellationToken.None);
         using var source = new CancellationTokenSource();

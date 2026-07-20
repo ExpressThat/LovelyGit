@@ -8,6 +8,7 @@ internal static class GitRefSummaryReader
         int maxTags,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var looseRefs = await GitLooseRefFileEnumerator.ReadSummaryRefsAsync(
             gitDirectory,
             objectFormat,

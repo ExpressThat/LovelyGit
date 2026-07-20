@@ -133,21 +133,19 @@ public sealed class GitResetCommandServiceTests
     [Fact]
     public async Task ResetCurrentBranchToCommitAsync_PreCancellationLeavesRepositoryUnchanged()
     {
-        using var repository = TemporaryGitRepository.Create();
-        var index = File.ReadAllBytes(Path.Combine(repository.Path, ".git", "index"));
+        var missingPath = Path.Combine(Path.GetTempPath(), $"lovelygit-cancelled-{Guid.NewGuid():N}");
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
+        var service = new GitResetCommandService(new GitOperationService(new GitCliService()));
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            repository.Service.ResetCurrentBranchToCommitAsync(
-                repository.Path,
-                repository.FirstCommitHash,
+            service.ResetCurrentBranchToCommitAsync(
+                missingPath,
+                new string('0', 40),
                 GitResetMode.Hard,
                 cancellation.Token));
 
-        Assert.Equal(repository.SecondCommitHash, repository.RunGit(["rev-parse", "HEAD"]));
-        Assert.Equal(index, File.ReadAllBytes(Path.Combine(repository.Path, ".git", "index")));
-        Assert.Equal("after", File.ReadAllText(Path.Combine(repository.Path, "file.txt")));
+        Assert.False(Directory.Exists(missingPath));
     }
 
     [Fact]

@@ -21,6 +21,7 @@ internal sealed class UndoLastCommitService
         string expectedHeadHash,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var head = await _headMessages.GetAsync(repositoryPath, cancellationToken)
             .ConfigureAwait(false);
         if (!string.Equals(head.Hash, expectedHeadHash.Trim(), StringComparison.OrdinalIgnoreCase))

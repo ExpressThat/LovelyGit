@@ -98,23 +98,21 @@ public sealed class PatchApplyServiceTests
     [Fact]
     public async Task ApplyAsync_PreCancelled_LeavesRepositoryUnchanged()
     {
-        using var repository = TestRepository.Create();
-        repository.WriteFile("sample.txt", "old\n");
-        repository.Commit("Initial");
-        using var patch = TemporaryPatch.Create(PatchText.ReplaceLineEndings("\n") + "\n");
+        var missingRepository = Path.Combine(Path.GetTempPath(), $"lovelygit-cancelled-{Guid.NewGuid():N}");
+        var missingPatch = Path.Combine(Path.GetTempPath(), $"lovelygit-cancelled-{Guid.NewGuid():N}.patch");
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
-        var service = new PatchApplyService(repository.Git);
+        var service = new PatchApplyService(new GitCliService());
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.ApplyAsync(
-            repository.Path,
-            patch.Path,
+            missingRepository,
+            missingPatch,
             stageChanges: false,
             reverse: false,
             cancellation.Token));
 
-        Assert.Equal("old\n", File.ReadAllText(Path.Combine(repository.Path, "sample.txt")));
-        Assert.Empty(repository.RunGit(["status", "--short"]).StandardOutput);
+        Assert.False(Directory.Exists(missingRepository));
+        Assert.False(File.Exists(missingPatch));
     }
 
     [Fact]

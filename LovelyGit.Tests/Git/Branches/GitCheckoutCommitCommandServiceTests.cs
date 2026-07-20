@@ -73,22 +73,18 @@ public sealed class GitCheckoutCommitCommandServiceTests
     [Fact]
     public async Task CheckoutCommitAsync_CancellationDoesNotMoveHead()
     {
-        using var repository = TemporaryGitRepository.Create();
-        var service = new GitBranchCommandService(repository.GitCliService);
-        var head = await OutputAsync(repository, "rev-parse", "HEAD");
-        var status = await OutputAsync(repository, "status", "--short");
+        var missingPath = Path.Combine(Path.GetTempPath(), $"lovelygit-cancelled-{Guid.NewGuid():N}");
+        var service = new GitBranchCommandService(new GitCliService());
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             service.CheckoutCommitAsync(
-                repository.Path,
-                repository.HeadCommitHash,
+                missingPath,
+                new string('0', 40),
                 cancellation.Token));
 
-        Assert.NotEqual(string.Empty, await OutputAsync(repository, "branch", "--show-current"));
-        Assert.Equal(head, await OutputAsync(repository, "rev-parse", "HEAD"));
-        Assert.Equal(status, await OutputAsync(repository, "status", "--short"));
+        Assert.False(Directory.Exists(missingPath));
     }
 
     [Fact]

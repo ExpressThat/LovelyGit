@@ -30,6 +30,7 @@ internal sealed partial class GitBranchCommandService
         CancellationToken cancellationToken)
     {
         var normalizedHash = NormalizeCommitHash(commitHash);
+        cancellationToken.ThrowIfCancellationRequested();
         await GitCommitExistenceReader.EnsureExistsAsync(
                 repositoryPath, normalizedHash, cancellationToken)
             .ConfigureAwait(false);

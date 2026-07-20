@@ -19,13 +19,13 @@ internal sealed class PatchApplyService
         bool reverse,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var fullPatchPath = Path.GetFullPath(patchPath);
         if (!File.Exists(fullPatchPath))
         {
             throw new FileNotFoundException("The selected patch no longer exists.", fullPatchPath);
         }
 
-        cancellationToken.ThrowIfCancellationRequested();
         var arguments = BuildArguments(fullPatchPath, stageChanges, reverse);
         var errors = new PatchApplyErrorCollector();
         var apply = await _gitCliService

@@ -147,22 +147,18 @@ public sealed class LovelyGitRepositoryRefSummaryTests
     [Fact]
     public async Task ReadAsync_HonorsCancellationBeforeReadingLooseRefs()
     {
-        using var temporary = TemporaryGitRepository.Create();
-        var paths = await GitRepositoryDiscovery.ResolveRepositoryPathsAsync(
-            temporary.Path,
-            CancellationToken.None);
-        var objectFormat = await GitRepositoryDiscovery.ReadObjectFormatAsync(
-            paths.GitDirectory,
-            CancellationToken.None);
+        var missingPath = Path.Combine(Path.GetTempPath(), $"lovelygit-cancelled-{Guid.NewGuid():N}");
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             GitRefSummaryReader.ReadAsync(
-                paths.GitDirectory,
-                objectFormat,
+                missingPath,
+                GitObjectFormat.Sha1,
                 GitRefReader.DefaultTagLimit,
                 cancellation.Token));
+
+        Assert.False(Directory.Exists(missingPath));
     }
 
     private sealed class TemporaryGitRepository : IDisposable

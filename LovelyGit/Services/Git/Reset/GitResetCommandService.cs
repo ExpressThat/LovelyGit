@@ -22,6 +22,7 @@ internal sealed class GitResetCommandService
         CancellationToken cancellationToken)
     {
         var normalizedCommitHash = NormalizeCommitHash(commitHash);
+        cancellationToken.ThrowIfCancellationRequested();
         var paths = await GitRepositoryDiscovery
             .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
             .ConfigureAwait(false);

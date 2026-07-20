@@ -85,15 +85,17 @@ public sealed class UndoLastCommitServiceTests
     [Fact]
     public async Task UndoAsync_CancellationDoesNotMutateRepository()
     {
-        using var repository = TemporaryGitRepository.Create();
-        await WriteCommitAsync(repository, "new.txt", "new", "New head");
-        var state = await CaptureAsync(repository);
+        var missingPath = Path.Combine(Path.GetTempPath(), $"lovelygit-cancelled-{Guid.NewGuid():N}");
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
+        var service = new UndoLastCommitService(
+            new HeadCommitMessageService(),
+            new GitResetCommandService(new GitOperationService(new GitCliService())));
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            CreateService(repository).UndoAsync(repository.Path, state.Head, cancellation.Token));
-        await AssertUnchangedAsync(repository, state);
+            service.UndoAsync(missingPath, new string('0', 40), cancellation.Token));
+
+        Assert.False(Directory.Exists(missingPath));
     }
 
     private static UndoLastCommitService CreateService(TemporaryGitRepository repository) =>

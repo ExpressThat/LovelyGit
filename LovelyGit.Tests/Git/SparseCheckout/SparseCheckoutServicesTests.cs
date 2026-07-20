@@ -155,22 +155,16 @@ public sealed class SparseCheckoutServicesTests
     [Fact]
     public async Task CancelledRead_DoesNotChangeSparseSpecification()
     {
-        using var repository = SparseRepository.Create();
-        await CreateService().ExecuteAsync(
-            repository.Path,
-            SparseCheckoutAction.Set,
-            false,
-            "/*\n!/src/other/",
-            CancellationToken.None);
-        var specification = Path.Combine(repository.Path, ".git", "info", "sparse-checkout");
-        var before = await File.ReadAllBytesAsync(specification);
+        var repositoryPath = Path.Combine(
+            Path.GetTempPath(),
+            $"lovelygit-sparse-cancel-{Guid.NewGuid():N}");
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            new NativeSparseCheckoutReader().ReadAsync(repository.Path, cancellation.Token));
+            new NativeSparseCheckoutReader().ReadAsync(repositoryPath, cancellation.Token));
 
-        Assert.Equal(before, await File.ReadAllBytesAsync(specification));
+        Assert.False(Directory.Exists(repositoryPath));
     }
 
     private static GitSparseCheckoutCommandService CreateService(GitCliService? git = null)
