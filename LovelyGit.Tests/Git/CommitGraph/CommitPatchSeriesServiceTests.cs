@@ -11,17 +11,24 @@ public sealed class CommitPatchSeriesServiceTests
     public async Task GetAsync_EmitsApplicableSeriesWithTrailingBlankContext()
     {
         using var repository = SeriesRepository.Create();
-        repository.Write("story.txt", "base\n\n");
-        repository.Commit("base");
-        repository.Write("story.txt", "base\none\n\n");
-        var first = repository.Commit("chapter one");
-        repository.Write("story.txt", "base\none\ntwo\n\n");
-        var second = repository.Commit("chapter two");
+        var hashes = repository.Seed(
+            new GitTestCommit(
+                "2024-01-01T00:00:01Z", "base", Path: "story.txt", Content: "base\n\n"),
+            new GitTestCommit(
+                "2024-01-01T00:00:02Z",
+                "chapter one",
+                Path: "story.txt",
+                Content: "base\none\n\n"),
+            new GitTestCommit(
+                "2024-01-01T00:00:03Z",
+                "chapter two",
+                Path: "story.txt",
+                Content: "base\none\ntwo\n\n"));
         var service = new CommitPatchSeriesService(new CommitPatchService());
 
         var response = await service.GetAsync(
             repository.Path,
-            [GitObjectId.Parse(first), GitObjectId.Parse(second)],
+            [GitObjectId.Parse(hashes[1]), GitObjectId.Parse(hashes[2])],
             CancellationToken.None);
 
         Assert.Equal(2, response.CommitCount);
@@ -36,8 +43,11 @@ public sealed class CommitPatchSeriesServiceTests
     public async Task GetAsync_BinaryCommitMarksSeriesUnsafe()
     {
         using var repository = SeriesRepository.Create();
-        repository.WriteBytes("image.bin", [0, 1, 2]);
-        var hash = repository.Commit("binary");
+        var hash = Assert.Single(repository.Seed(new GitTestCommit(
+            "2024-01-01T00:00:01Z",
+            "binary",
+            Path: "image.bin",
+            Content: "\0\u0001\u0002")));
 
         var response = await new CommitPatchSeriesService(new CommitPatchService()).GetAsync(
             repository.Path,
@@ -123,10 +133,12 @@ public sealed class CommitPatchSeriesServiceTests
     {
         private readonly DirectoryInfo _directory;
         private readonly GitCliService _git = new();
+        private readonly string _baseHash;
 
-        private SeriesRepository(DirectoryInfo directory)
+        private SeriesRepository(DirectoryInfo directory, string baseHash)
         {
             _directory = directory;
+            _baseHash = baseHash;
             Path = directory.FullName;
         }
 
@@ -134,20 +146,21 @@ public sealed class CommitPatchSeriesServiceTests
 
         public static SeriesRepository Create()
         {
-            var repository = new SeriesRepository(
-                Directory.CreateTempSubdirectory("lovelygit-patch-series-"));
-            repository.Run(["init"]);
-            repository.Run(["config", "user.name", "LovelyGit Test"]);
-            repository.Run(["config", "user.email", "test@example.invalid"]);
-            repository.Run(["config", "core.autocrlf", "false"]);
-            return repository;
+            var directory = Directory.CreateTempSubdirectory("lovelygit-patch-series-");
+            var baseHash = InitializedRepositoryTemplate.CopyInto(directory, "master");
+            return new SeriesRepository(directory, baseHash);
         }
 
-        public string Commit(string message)
+        public IReadOnlyList<string> Seed(params GitTestCommit[] commits)
         {
-            Run(["add", "."]);
-            Run(["commit", "-m", message]);
-            return Run(["rev-parse", "HEAD"]).StandardOutput.Trim();
+            var hashes = GitFastImportFixtureSeeder.SeedLinearCommitsAsync(
+                    Path,
+                    "refs/heads/master",
+                    _baseHash,
+                    commits)
+                .GetAwaiter().GetResult();
+            Run(["reset", "--hard"]);
+            return hashes;
         }
 
         public void AssertSeriesApplies(string patch, string[] expectedSubjects)
@@ -161,8 +174,6 @@ public sealed class CommitPatchSeriesServiceTests
             Assert.Equal(expectedSubjects, subjects);
         }
 
-        public void Write(string name, string value) => File.WriteAllText(System.IO.Path.Combine(Path, name), value);
-        public void WriteBytes(string name, byte[] value) => File.WriteAllBytes(System.IO.Path.Combine(Path, name), value);
         private CliWrap.Buffered.BufferedCommandResult Run(IReadOnlyList<string> args) =>
             _git.ExecuteBufferedAsync(args, Path).GetAwaiter().GetResult();
 
