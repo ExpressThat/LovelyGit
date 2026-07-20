@@ -61,12 +61,13 @@ internal sealed class NativeSparseCheckoutReader
         var byteLength = new FileInfo(path).Length;
         var estimatedCount = (int)Math.Min(byteLength / 32 + 1, 250_000);
         var collector = new PatternTextCollector(coneMode, estimatedCount, byteLength);
-        await PooledTextLineReader.ReadAsync(
-                path,
-                collector,
-                static (line, state) => state.Add(line),
-                cancellationToken)
-            .ConfigureAwait(false);
+        var readTask = coneMode
+            ? PooledTextLineReader.ReadAsync(
+                path, collector, static (line, state) => state.Add(line), cancellationToken)
+            : PooledTextLineReader.ReadOnWorkerAsync(
+                path, collector, static (line, state) => state.Add(line), cancellationToken,
+                bufferSize: 64 * 1024);
+        await readTask.ConfigureAwait(false);
         return collector.Complete();
     }
 

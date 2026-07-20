@@ -2,7 +2,7 @@ using ExpressThat.LovelyGit.Services.Git.Cli;
 
 namespace LovelyGit.Tests.Git.Cli;
 
-internal sealed class TemporaryRemoteGitRepository : IDisposable
+internal sealed partial class TemporaryRemoteGitRepository : IDisposable
 {
     private static readonly string[] SeedFileNames =
     [
@@ -93,17 +93,8 @@ internal sealed class TemporaryRemoteGitRepository : IDisposable
         RunGit(UpdaterPath, ["push", "origin", "HEAD"]);
     }
 
-    public static TemporaryRemoteGitRepository Create()
-    {
-        var (directory, templateRoot) = Template.CreateCopy("lovelygit-remote-");
-        var repository = new TemporaryRemoteGitRepository(directory);
-
-        RemoteRepositoryTemplate.RetargetConfig(
-            repository.ClonePath, templateRoot, directory.FullName);
-        RemoteRepositoryTemplate.RetargetConfig(
-            repository.UpdaterPath, templateRoot, directory.FullName);
-        return repository;
-    }
+    public static TemporaryRemoteGitRepository Create() =>
+        CreateFromTemplate(Template, "lovelygit-remote-");
 
     private static string InitializeTemplate(DirectoryInfo directory)
     {

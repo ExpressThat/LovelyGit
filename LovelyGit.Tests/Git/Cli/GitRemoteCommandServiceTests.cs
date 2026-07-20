@@ -76,10 +76,8 @@ public sealed class GitRemoteCommandServiceTests
     [Fact]
     public async Task PullAsync_Rebase_ReplaysLocalCommitOnRemoteHead()
     {
-        using var repository = TemporaryRemoteGitRepository.Create();
+        using var repository = TemporaryRemoteGitRepository.CreateDiverged();
         var service = new GitRemoteCommandService(repository.GitCliService);
-        repository.Commit(repository.ClonePath, "local.txt", "local change");
-        repository.CommitAndPushFromUpdater("remote.txt", "remote change");
 
         await service.PullAsync(
             repository.ClonePath,
@@ -100,10 +98,8 @@ public sealed class GitRemoteCommandServiceTests
     [Fact]
     public async Task PullAsync_FastForwardOnly_RejectsDivergedBranches()
     {
-        using var repository = TemporaryRemoteGitRepository.Create();
+        using var repository = TemporaryRemoteGitRepository.CreateDiverged();
         var service = new GitRemoteCommandService(repository.GitCliService);
-        repository.Commit(repository.ClonePath, "local.txt", "local change");
-        repository.CommitAndPushFromUpdater("remote.txt", "remote change");
         var localHead = repository.Head(repository.ClonePath);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
@@ -147,10 +143,8 @@ public sealed class GitRemoteCommandServiceTests
     [Fact]
     public async Task PushAsync_ForceWithLease_RejectsRemoteWorkNotSeenLocally()
     {
-        using var repository = TemporaryRemoteGitRepository.Create();
+        using var repository = TemporaryRemoteGitRepository.CreateDiverged();
         var service = new GitRemoteCommandService(repository.GitCliService);
-        repository.CommitAndPushFromUpdater("remote.txt", "remote work");
-        repository.Commit(repository.ClonePath, "local.txt", "diverged local work");
         var remoteHead = repository.Head(repository.BarePath);
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => service.PushAsync(
