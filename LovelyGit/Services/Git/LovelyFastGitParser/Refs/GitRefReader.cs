@@ -31,79 +31,19 @@ internal static partial class GitRefReader
         var packedRefsPath = Path.Combine(gitDirectory, "packed-refs");
         if (File.Exists(packedRefsPath))
         {
-            string? lastRefName = null;
-            var fullyPeeled = false;
-            await foreach (var rawLine in File
-                               .ReadLinesAsync(packedRefsPath, cancellationToken)
-                               .ConfigureAwait(false))
-            {
-                var line = rawLine.AsSpan().Trim();
-                if (line.Length == 0)
-                {
-                    continue;
-                }
-
-                if (line[0] == '#')
-                {
-                    fullyPeeled |= line.Contains("fully-peeled", StringComparison.Ordinal);
-                    continue;
-                }
-
-                if (line[0] == '^')
-                {
-                    if (lastRefName != null && GitObjectId.TryParse(line[1..], objectFormat, out var peeled))
-                    {
-                        var existing = refs[lastRefName];
-                        refs[lastRefName] = existing with
-                        {
-                            PeeledTarget = peeled,
-                            RequiresPeeling = false,
-                        };
-                    }
-
-                    continue;
-                }
-
-                var spaceIndex = line.IndexOf(' ');
-                if (spaceIndex <= 0)
-                {
-                    lastRefName = null;
-                    continue;
-                }
-
-                var hashText = line[..spaceIndex];
-                var name = line[(spaceIndex + 1)..].ToString();
-                if (refs.ContainsKey(name) ||
-                    !GitObjectId.TryParse(hashText, objectFormat, out var id) ||
-                    ShouldSkipTag(name, maxTags, ref tagCount))
-                {
-                    lastRefName = null;
-                    continue;
-                }
-
-                refs.Add(
-                    name,
-                    new GitRawRef(
-                        id,
-                        null,
-                        RequiresPeeling: GetRefKind(name) == GitRefKind.Tag && !fullyPeeled));
-                lastRefName = name;
-            }
+            await GitPackedRefDictionaryReader.ReadAsync(
+                    packedRefsPath,
+                    objectFormat,
+                    refs,
+                    maxTags,
+                    tagCount,
+                    cancellationToken)
+                .ConfigureAwait(false);
         }
 
         await LoadStashReflogRefsAsync(gitDirectory, objectFormat, refs, cancellationToken)
             .ConfigureAwait(false);
         return refs;
-    }
-
-    private static bool ShouldSkipTag(string fullName, int maxTags, ref int tagCount)
-    {
-        if (!fullName.StartsWith("refs/tags/", StringComparison.Ordinal))
-        {
-            return false;
-        }
-
-        return tagCount++ >= Math.Max(0, maxTags);
     }
 
     private static async Task LoadStashReflogRefsAsync(
@@ -185,7 +125,9 @@ internal static partial class GitRefReader
             : null;
     }
 
-    public static GitRefKind GetRefKind(string fullName)
+    public static GitRefKind GetRefKind(string fullName) => GetRefKind(fullName.AsSpan());
+
+    public static GitRefKind GetRefKind(ReadOnlySpan<char> fullName)
     {
         if (fullName.StartsWith("refs/heads/", StringComparison.Ordinal))
         {

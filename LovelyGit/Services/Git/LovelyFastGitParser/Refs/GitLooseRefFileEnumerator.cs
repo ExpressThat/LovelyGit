@@ -14,6 +14,35 @@ internal static class GitLooseRefFileEnumerator
         var paths = EnumeratePaths(refsDirectory, "heads")
             .Concat(EnumeratePaths(refsDirectory, "remotes"))
             .ToArray();
+        var refs = new List<GitLooseRefFile>(paths.Length + Math.Max(0, maxTags));
+        await ReadPathsAsync(refsDirectory, paths, objectFormat, refs, cancellationToken)
+            .ConfigureAwait(false);
+        await ReadTagsAsync(
+                refsDirectory,
+                objectFormat,
+                Math.Max(0, maxTags),
+                refs,
+                cancellationToken)
+            .ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        var stashPath = Path.Combine(refsDirectory, "stash");
+        if (File.Exists(stashPath) &&
+            GitLooseRefReader.TryReadObjectId(stashPath, objectFormat, out var stashTarget))
+        {
+            refs.Add(new GitLooseRefFile(stashPath, "refs/stash", stashTarget));
+        }
+
+        return refs;
+    }
+
+    private static async Task ReadPathsAsync(
+        string refsDirectory,
+        string[] paths,
+        GitObjectFormat objectFormat,
+        List<GitLooseRefFile> refs,
+        CancellationToken cancellationToken)
+    {
+        if (paths.Length == 0) return;
         var parsed = new GitLooseRefFile?[paths.Length];
         var options = new ParallelOptions
         {
@@ -31,28 +60,43 @@ internal static class GitLooseRefFileEnumerator
                 }),
                 cancellationToken)
             .ConfigureAwait(false);
-
-        var refs = new List<GitLooseRefFile>(paths.Length + Math.Max(0, maxTags));
         foreach (var reference in parsed)
         {
             if (reference is { } value) refs.Add(value);
         }
+    }
 
-        refs.AddRange(EnumerateNamespace(
-            refsDirectory,
-            "tags",
-            objectFormat,
-            Math.Max(0, maxTags),
-            cancellationToken));
-        cancellationToken.ThrowIfCancellationRequested();
-        var stashPath = Path.Combine(refsDirectory, "stash");
-        if (File.Exists(stashPath) &&
-            GitLooseRefReader.TryReadObjectId(stashPath, objectFormat, out var stashTarget))
+    private static async Task ReadTagsAsync(
+        string refsDirectory,
+        GitObjectFormat objectFormat,
+        int limit,
+        List<GitLooseRefFile> refs,
+        CancellationToken cancellationToken)
+    {
+        if (limit == 0) return;
+        using var paths = EnumeratePaths(refsDirectory, "tags").GetEnumerator();
+        var validCount = 0;
+        while (validCount < limit)
         {
-            refs.Add(new GitLooseRefFile(stashPath, "refs/stash", stashTarget));
-        }
+            var batchSize = Math.Clamp(limit - validCount, MaxConcurrentReads, 512);
+            var batch = new List<string>(batchSize);
+            while (batch.Count < batchSize && paths.MoveNext()) batch.Add(paths.Current);
+            if (batch.Count == 0) return;
 
-        return refs;
+            var parsed = new List<GitLooseRefFile>(batch.Count);
+            await ReadPathsAsync(
+                    refsDirectory,
+                    batch.ToArray(),
+                    objectFormat,
+                    parsed,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            foreach (var reference in parsed)
+            {
+                if (validCount++ >= limit) return;
+                refs.Add(reference);
+            }
+        }
     }
 
     public static IEnumerable<string> EnumerateFingerprintPaths(
@@ -137,11 +181,23 @@ internal static class GitLooseRefFileEnumerator
     private static GitLooseRefFile CreateRef(
         string refsDirectory,
         string path,
-        GitObjectId target) =>
-        new(
-            path,
-            Path.GetRelativePath(refsDirectory, path).Replace('\\', '/').Insert(0, "refs/"),
-            target);
+        GitObjectId target)
+    {
+        const string Prefix = "refs/";
+        var relativeStart = refsDirectory.Length + 1;
+        var fullName = string.Create(
+            Prefix.Length + path.Length - relativeStart,
+            (path, relativeStart),
+            static (destination, state) =>
+            {
+                Prefix.AsSpan().CopyTo(destination);
+                var source = state.path.AsSpan(state.relativeStart);
+                var name = destination[Prefix.Length..];
+                for (var index = 0; index < source.Length; index++)
+                    name[index] = source[index] == '\\' ? '/' : source[index];
+            });
+        return new GitLooseRefFile(path, fullName, target);
+    }
 }
 
 internal readonly record struct GitLooseRefFile(

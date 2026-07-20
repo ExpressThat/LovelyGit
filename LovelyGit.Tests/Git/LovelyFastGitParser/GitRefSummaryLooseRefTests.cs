@@ -37,6 +37,27 @@ public sealed class GitRefSummaryLooseRefTests
     }
 
     [Fact]
+    public async Task LoadRefsAsync_PreservesPackedPeeledTagWithoutFinalNewline()
+    {
+        const string TagObjectId = "1111111111111111111111111111111111111111";
+        using var directory = new TemporaryGitDirectory();
+        await File.WriteAllTextAsync(
+            Path.Combine(directory.Path, "packed-refs"),
+            $"# pack-refs with: peeled\n{TagObjectId} refs/tags/annotated\n^{ObjectId}");
+
+        var refs = await GitRefReader.LoadRefsAsync(
+            directory.Path,
+            GitObjectFormat.Sha1,
+            GitRefReader.DefaultTagLimit,
+            CancellationToken.None);
+
+        var tag = refs["refs/tags/annotated"];
+        Assert.Equal(TagObjectId, tag.Target.ToString());
+        Assert.Equal(ObjectId, tag.PeeledTarget?.ToString());
+        Assert.False(tag.RequiresPeeling);
+    }
+
+    [Fact]
     public async Task ReadAsync_PreservesLongWhitespaceFallback()
     {
         using var directory = new TemporaryGitDirectory();
@@ -54,11 +75,33 @@ public sealed class GitRefSummaryLooseRefTests
         directory.WriteRef("tags/loose", $"{ObjectId}\n");
         await File.WriteAllTextAsync(
             Path.Combine(directory.Path, "packed-refs"),
-            $"{ObjectId} refs/tags/packed\n");
+            $"{ObjectId} refs/tags/packed");
 
         var summary = await directory.ReadAsync(maxTags: 1);
 
         Assert.Single(summary.Refs, reference => reference.Kind == GitRefKind.Tag);
+    }
+
+    [Fact]
+    public async Task ReadAsync_PackedRefsPreserveLooseOverrideAndSkipMalformedRows()
+    {
+        const string PackedObjectId = "1111111111111111111111111111111111111111";
+        using var directory = new TemporaryGitDirectory();
+        directory.WriteRef("heads/main", $"{ObjectId}\n");
+        await File.WriteAllTextAsync(
+            Path.Combine(directory.Path, "packed-refs"),
+            $"# pack-refs with: peeled fully-peeled\r\n" +
+            $"{PackedObjectId} refs/heads/main\r\n" +
+            "malformed row\r\n" +
+            $"{PackedObjectId} refs/remotes/origin/main\r\n");
+
+        var summary = await directory.ReadAsync(maxTags: 10);
+
+        Assert.Equal(2, summary.Refs.Count);
+        Assert.Equal(ObjectId, summary.Refs.Single(reference => reference.Name == "main").Target.ToString());
+        Assert.Equal(
+            PackedObjectId,
+            summary.Refs.Single(reference => reference.Name == "origin/main").Target.ToString());
     }
 
     [Fact]
@@ -92,6 +135,24 @@ public sealed class GitRefSummaryLooseRefTests
         Assert.Equal(64, summary.Refs.Count);
         Assert.Contains(summary.Refs, reference => reference.Name == "group/branch-63");
         Assert.DoesNotContain(summary.Refs, reference => reference.Name.EndsWith("malformed"));
+    }
+
+    [Fact]
+    public async Task ReadAsync_ReturnsStableOrderAcrossConcurrentNamespaces()
+    {
+        using var directory = new TemporaryGitDirectory();
+        directory.WriteRef("tags/zulu", $"{ObjectId}\n");
+        directory.WriteRef("remotes/upstream/zulu", $"{ObjectId}\n");
+        directory.WriteRef("heads/zulu", $"{ObjectId}\n");
+        directory.WriteRef("tags/alpha", $"{ObjectId}\n");
+        directory.WriteRef("remotes/upstream/alpha", $"{ObjectId}\n");
+        directory.WriteRef("heads/alpha", $"{ObjectId}\n");
+
+        var summary = await directory.ReadAsync(maxTags: 10);
+
+        Assert.Equal(
+            ["alpha", "zulu", "upstream/alpha", "upstream/zulu", "alpha", "zulu"],
+            summary.Refs.Select(reference => reference.Name));
     }
 
     [Fact]

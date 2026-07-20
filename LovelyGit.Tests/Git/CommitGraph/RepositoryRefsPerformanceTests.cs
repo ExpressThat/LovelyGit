@@ -41,7 +41,7 @@ public sealed class RepositoryRefsPerformanceTests(ITestOutputHelper output)
             output.WriteLine($"ElapsedMs={elapsed.TotalMilliseconds:F2}");
             output.WriteLine($"AllocatedBytes={allocated:N0}");
             Assert.True(elapsed < TimeSpan.FromMilliseconds(800), $"Refreshes took {elapsed}.");
-            Assert.True(allocated < 15_000_000, $"Refreshes allocated {allocated:N0} bytes.");
+            Assert.True(allocated < 10_200_000, $"Refreshes allocated {allocated:N0} bytes.");
         }
         finally
         {
