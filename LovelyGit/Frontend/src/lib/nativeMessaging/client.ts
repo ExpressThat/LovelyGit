@@ -5,14 +5,14 @@ import {
 	sendNativeMessage,
 } from "./transport";
 import {
+	isNativeMessageTypeWithRequest,
+	isNativeMessageTypeWithResponse,
 	type NativeMessageRequest,
 	type NativeMessageResponse,
 	NativeMessageType,
-	NativeMessageTypesWithRequest,
 	type NativeMessageTypesWithRequestAndResponse,
 	type NativeMessageTypesWithRequest as NativeMessageTypesWithRequestValue,
 	type NativeMessageTypesWithRequestWithoutResponse,
-	NativeMessageTypesWithResponse,
 	type NativeMessageTypesWithResponse as NativeMessageTypesWithResponseValue,
 	type NativeMessageType as NativeMessageTypeValue,
 	type NativeRequestBodies,
@@ -29,12 +29,6 @@ type PendingRequest = {
 
 const defaultTimeoutMs = 10_000;
 const pendingRequests = new Map<string, PendingRequest>();
-const requestMessageTypes = new Set<NativeMessageTypeValue>(
-	NativeMessageTypesWithRequest,
-);
-const responseMessageTypes = new Set<NativeMessageTypeValue>(
-	NativeMessageTypesWithResponse,
-);
 const subscribers = new Map<
 	NativeMessageTypesWithResponseValue,
 	Set<NativeSubscriber<NativeMessageTypesWithResponseValue>>
@@ -63,11 +57,11 @@ export function requestNativeMessage<
 	timeoutMs = defaultTimeoutMs,
 ) {
 	ensureMessageHandlersRegistered();
-	if (!requestMessageTypes.has(messageType)) {
+	if (!isNativeMessageTypeWithRequest(messageType)) {
 		throw new Error(`'${messageType}' cannot be sent from the frontend.`);
 	}
 
-	const expectsResponse = responseMessageTypes.has(messageType);
+	const expectsResponse = isNativeMessageTypeWithResponse(messageType);
 
 	if (!hasNativeMessaging()) {
 		const error = new Error("Native messaging is unavailable.");
@@ -143,7 +137,7 @@ function handleNativeResponse<TMessageType extends NativeMessageTypeValue>(
 	messageType: TMessageType,
 	payload?: string,
 ) {
-	if (!responseMessageTypes.has(messageType)) {
+	if (!isNativeMessageTypeWithResponse(messageType)) {
 		return;
 	}
 

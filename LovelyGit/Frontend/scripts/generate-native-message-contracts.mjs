@@ -34,6 +34,8 @@ if (watchMode) {
 async function generate() {
 	const source = await readFile(enumPath, "utf8");
 	const contracts = parseContracts(source);
+	const withoutRequest = contracts.filter((contract) => !contract.requestType);
+	const withoutResponse = contracts.filter((contract) => !contract.responseType);
 
 	if (contracts.length === 0) {
 		throw new Error(`No NativeMessageContract entries found in ${enumPath}`);
@@ -73,21 +75,20 @@ async function generate() {
 		"",
 		"export type NativeMessageType = typeof NativeMessageType[keyof typeof NativeMessageType];",
 		"",
-		"export const NativeMessageTypesWithRequest = [",
-		...contracts
-			.filter((contract) => contract.requestType)
-			.map((contract) => `  NativeMessageType.${contract.messageType},`),
-		"] as const;",
+		"export function isNativeMessageType(value: string): value is NativeMessageType {",
+		"  return Object.hasOwn(NativeMessageType, value);",
+		"}",
 		"",
-		"export type NativeMessageTypesWithRequest = typeof NativeMessageTypesWithRequest[number];",
+		"export function isNativeMessageTypeWithRequest(value: string): value is NativeMessageTypesWithRequest {",
+		...predicateBody(withoutRequest),
+		"}",
 		"",
-		"export const NativeMessageTypesWithResponse = [",
-		...contracts
-			.filter((contract) => contract.responseType)
-			.map((contract) => `  NativeMessageType.${contract.messageType},`),
-		"] as const;",
+		"export function isNativeMessageTypeWithResponse(value: string): value is NativeMessageTypesWithResponse {",
+		...predicateBody(withoutResponse),
+		"}",
 		"",
-		"export type NativeMessageTypesWithResponse = typeof NativeMessageTypesWithResponse[number];",
+		"export type NativeMessageTypesWithRequest = keyof NativeRequestBodies;",
+		"export type NativeMessageTypesWithResponse = keyof NativeResponseBodies;",
 		"export type NativeMessageTypesWithRequestAndResponse = Extract<NativeMessageTypesWithRequest, NativeMessageTypesWithResponse>;",
 		"export type NativeMessageTypesWithRequestWithoutResponse = Exclude<NativeMessageTypesWithRequest, NativeMessageTypesWithResponse>;",
 		"export type NativeMessageTypesWithResponseWithoutRequest = Exclude<NativeMessageTypesWithResponse, NativeMessageTypesWithRequest>;",
@@ -110,6 +111,17 @@ async function generate() {
 
 	await writeFile(outputPath, `${lines.join("\n")}\n`, "utf8");
 	console.log(`[native-contracts] Generated ${path.relative(repoRoot, outputPath)}`);
+}
+
+function predicateBody(excludedContracts) {
+	return [
+		"  return (",
+		"    isNativeMessageType(value)",
+		...excludedContracts.map(
+			(contract) => `    && value !== NativeMessageType.${contract.messageType}`,
+		),
+		"  );",
+	];
 }
 
 function parseContracts(content) {

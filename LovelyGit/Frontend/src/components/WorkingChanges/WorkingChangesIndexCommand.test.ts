@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+	isNativeMessageTypeWithResponse,
 	NativeMessageType,
-	NativeMessageTypesWithResponse,
 } from "@/generated/native-message-contracts";
 import type {
 	WorkingTreeChangedFile,
@@ -29,7 +29,7 @@ describe("working changes index commands", () => {
 			NativeMessageType.StageWorkingTreeHunk,
 			NativeMessageType.UnstageWorkingTreeHunk,
 		]) {
-			expect(NativeMessageTypesWithResponse).toContain(command);
+			expect(isNativeMessageTypeWithResponse(command)).toBe(true);
 		}
 	});
 

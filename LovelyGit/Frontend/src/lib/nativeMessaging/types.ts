@@ -1,10 +1,10 @@
 import {
 	NativeMessageType as GeneratedNativeMessageType,
-	NativeMessageTypesWithRequest as GeneratedNativeMessageTypesWithRequest,
 	type NativeMessageTypesWithRequest as GeneratedNativeMessageTypesWithRequestValue,
-	NativeMessageTypesWithResponse as GeneratedNativeMessageTypesWithResponse,
 	type NativeMessageTypesWithResponse as GeneratedNativeMessageTypesWithResponseValue,
 	type NativeMessageType as GeneratedNativeMessageTypeValue,
+	isNativeMessageTypeWithRequest as generatedIsNativeMessageTypeWithRequest,
+	isNativeMessageTypeWithResponse as generatedIsNativeMessageTypeWithResponse,
 	type NativeMessageTypesWithRequestAndResponse,
 	type NativeMessageTypesWithRequestWithoutResponse,
 	type NativeMessageTypesWithResponseWithoutRequest,
@@ -17,10 +17,10 @@ import type {
 } from "@/generated/types";
 
 export const NativeMessageType = GeneratedNativeMessageType;
-export const NativeMessageTypesWithRequest =
-	GeneratedNativeMessageTypesWithRequest;
-export const NativeMessageTypesWithResponse =
-	GeneratedNativeMessageTypesWithResponse;
+export const isNativeMessageTypeWithRequest =
+	generatedIsNativeMessageTypeWithRequest;
+export const isNativeMessageTypeWithResponse =
+	generatedIsNativeMessageTypeWithResponse;
 export type NativeMessageType = GeneratedNativeMessageTypeValue;
 export type NativeMessageTypesWithRequest =
 	GeneratedNativeMessageTypesWithRequestValue;
