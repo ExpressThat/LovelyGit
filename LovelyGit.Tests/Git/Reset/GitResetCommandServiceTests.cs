@@ -44,7 +44,7 @@ public sealed class GitResetCommandServiceTests
             mode,
             CancellationToken.None);
 
-        Assert.Equal(repository.FirstCommitHash, repository.RunGit(["rev-parse", "HEAD"]));
+        Assert.Equal(repository.FirstCommitHash, repository.HeadHash);
         Assert.Equal(expectStagedChange, repository.RunGit(["diff", "--cached", "--name-only"]) != string.Empty);
         Assert.Equal(expectWorkingChange, repository.RunGit(["diff", "--name-only"]) != string.Empty);
         Assert.Equal(expectedContent, File.ReadAllText(Path.Combine(repository.Path, "file.txt")));
@@ -64,7 +64,7 @@ public sealed class GitResetCommandServiceTests
                 CancellationToken.None));
 
         Assert.Contains("local branch", exception.Message, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(repository.SecondCommitHash, repository.RunGit(["rev-parse", "HEAD"]));
+        Assert.Equal(repository.SecondCommitHash, repository.HeadHash);
     }
 
     [Fact]
@@ -109,7 +109,7 @@ public sealed class GitResetCommandServiceTests
                 CancellationToken.None));
 
         Assert.Contains("active merge", exception.Message, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(repository.SecondCommitHash, repository.RunGit(["rev-parse", "HEAD"]));
+        Assert.Equal(repository.SecondCommitHash, repository.HeadHash);
     }
 
     [Fact]
@@ -125,7 +125,7 @@ public sealed class GitResetCommandServiceTests
                 GitResetMode.Mixed,
                 CancellationToken.None));
 
-        Assert.Equal(repository.SecondCommitHash, repository.RunGit(["rev-parse", "HEAD"]));
+        Assert.Equal(repository.SecondCommitHash, repository.HeadHash);
         Assert.Equal(index, File.ReadAllBytes(Path.Combine(repository.Path, ".git", "index")));
         Assert.Equal("after", File.ReadAllText(Path.Combine(repository.Path, "file.txt")));
     }
@@ -161,51 +161,65 @@ public sealed class GitResetCommandServiceTests
                 repository.FirstCommitHash,
                 CancellationToken.None));
 
-        Assert.Equal(repository.SecondCommitHash, repository.RunGit(["rev-parse", "HEAD"]));
+        Assert.Equal(repository.SecondCommitHash, repository.HeadHash);
         Assert.Equal(index, File.ReadAllBytes(Path.Combine(repository.Path, ".git", "index")));
         Assert.Equal("after", File.ReadAllText(Path.Combine(repository.Path, "file.txt")));
     }
 
     private sealed class TemporaryGitRepository : IDisposable
     {
-        private static readonly RepositoryTemplate<bool> Template = new(
+        private static readonly RepositoryTemplate<ResetHashes> Template = new(
             "lovelygit-reset-template-",
             InitializeTemplate);
         private readonly DirectoryInfo _directory;
         private readonly GitCliService _git;
 
-        private TemporaryGitRepository(DirectoryInfo directory, GitCliService git)
+        private TemporaryGitRepository(
+            DirectoryInfo directory,
+            GitCliService git,
+            ResetHashes hashes)
         {
             _directory = directory;
             _git = git;
             Path = directory.FullName;
-            FirstCommitHash = RunGit(["rev-parse", "HEAD~1"]);
-            SecondCommitHash = RunGit(["rev-parse", "HEAD"]);
+            FirstCommitHash = hashes.First;
+            SecondCommitHash = hashes.Second;
             Service = new GitResetCommandService(new GitOperationService(git));
         }
 
         public string FirstCommitHash { get; }
+        public string HeadHash => ReadHeadHash(Path);
         public string Path { get; }
         public GitResetCommandService Service { get; }
         public string SecondCommitHash { get; }
 
         public static TemporaryGitRepository Create()
         {
-            var (directory, _) = Template.CreateCopy("lovelygit-reset-");
+            var (directory, hashes) = Template.CreateCopy("lovelygit-reset-");
             var git = new GitCliService();
-            return new TemporaryGitRepository(directory, git);
+            return new TemporaryGitRepository(directory, git, hashes);
         }
 
-        private static bool InitializeTemplate(DirectoryInfo directory)
+        private static ResetHashes InitializeTemplate(DirectoryInfo directory)
         {
             var git = new GitCliService();
             InitializedRepositoryTemplate.CopyInto(directory);
             File.WriteAllText(System.IO.Path.Combine(directory.FullName, "file.txt"), "before");
             RunGit(git, directory.FullName, ["add", "file.txt"]);
             RunGit(git, directory.FullName, ["commit", "-m", "Before"]);
+            var first = ReadHeadHash(directory.FullName);
             File.WriteAllText(System.IO.Path.Combine(directory.FullName, "file.txt"), "after");
             RunGit(git, directory.FullName, ["commit", "-am", "After"]);
-            return true;
+            return new ResetHashes(first, ReadHeadHash(directory.FullName));
+        }
+
+        private static string ReadHeadHash(string repositoryPath)
+        {
+            var gitDirectory = System.IO.Path.Combine(repositoryPath, ".git");
+            var head = File.ReadAllText(System.IO.Path.Combine(gitDirectory, "HEAD")).Trim();
+            if (!head.StartsWith("ref:", StringComparison.Ordinal)) return head;
+            var reference = head[4..].Trim().Replace('/', System.IO.Path.DirectorySeparatorChar);
+            return File.ReadAllText(System.IO.Path.Combine(gitDirectory, reference)).Trim();
         }
 
         public void Dispose()
@@ -230,4 +244,6 @@ public sealed class GitResetCommandServiceTests
             IReadOnlyList<string> arguments) =>
             git.ExecuteBufferedAsync(arguments, workingDirectory).GetAwaiter().GetResult();
     }
+
+    private readonly record struct ResetHashes(string First, string Second);
 }
