@@ -14,6 +14,8 @@ internal static class LovelyGitTrace
     private static readonly string LogPath = Path.Combine(
         Path.GetTempPath(),
         "LovelyGitNativeTrace.log");
+    private static LovelyGitTraceWriter? writer;
+    private static bool writerUnavailable;
 
     public static bool Enabled => IsEnabled;
 
@@ -39,9 +41,40 @@ internal static class LovelyGitTrace
             : $"{DateTimeOffset.Now:O} {name} {elapsed.Value.TotalMilliseconds:F1}ms {detail}";
         lock (SyncRoot)
         {
-            File.AppendAllText(LogPath, message + Environment.NewLine);
+            if (writerUnavailable)
+            {
+                return;
+            }
+
+            try
+            {
+                writer ??= LovelyGitTraceWriter.Open(LogPath);
+                writer.WriteLine(message);
+            }
+            catch (Exception exception) when (IsTraceIoException(exception))
+            {
+                DisableWriter();
+            }
         }
     }
+
+    private static void DisableWriter()
+    {
+        var failedWriter = writer;
+        writer = null;
+        writerUnavailable = true;
+        try
+        {
+            failedWriter?.Dispose();
+        }
+        catch (Exception exception) when (IsTraceIoException(exception))
+        {
+            // Diagnostics must never break the interaction being measured.
+        }
+    }
+
+    private static bool IsTraceIoException(Exception exception) =>
+        exception is IOException or UnauthorizedAccessException or NotSupportedException;
 
     private sealed class Scope(string name, string? detail) : IDisposable
     {
