@@ -47,6 +47,21 @@ public sealed class NativeCommitSearchSessionTests
     }
 
     [Fact]
+    public async Task ScanAsync_StartsItsBudgetAfterRepositoryOpeningAndCallerDelay()
+    {
+        using var repository = TemporaryGitRepository.Create();
+        await CommitAsync(repository, "first", "second", "third");
+        using var session = await OpenAsync(repository, "missing search text");
+        await Task.Delay(75);
+
+        var response = await session.ScanAsync(
+            100, TimeSpan.FromMilliseconds(50), CancellationToken.None);
+
+        Assert.Equal(4, response.ScannedCommitCount);
+        Assert.False(response.IsPartial);
+    }
+
+    [Fact]
     public async Task Matches_RejectsChangedRepositoryRefs()
     {
         using var repository = TemporaryGitRepository.Create();

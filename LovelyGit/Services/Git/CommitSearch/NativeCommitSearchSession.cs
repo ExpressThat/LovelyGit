@@ -20,14 +20,12 @@ internal sealed partial class NativeCommitSearchSession : IDisposable
     private readonly byte[] _authorUtf8;
     private readonly Stack<GitObjectId> _primaryHistory = [];
     private readonly Queue<GitObjectId> _otherHistory;
-    private readonly HashSet<GitObjectId> _seen = [];
+    private readonly NativeCommitSearchSeenSet _seen;
     private readonly PriorityQueue<CommitSearchResult, NativeCommitSearchReader.SearchResultPriority>
         _newestMatches = new(NativeCommitSearchReader.SearchResultPriorityComparer.Instance);
     private readonly CommitSearchResult? _directResult;
-    private readonly long _openedAt;
     private int _scannedCount;
     private int _matchingCount;
-    private bool _hasScanStarted;
     private bool _disposed;
 
     private NativeCommitSearchSession(
@@ -40,8 +38,7 @@ internal sealed partial class NativeCommitSearchSession : IDisposable
         long? beforeUnixSeconds,
         int resultLimit,
         CommitSearchResult? directResult,
-        IReadOnlyList<GitCommit> startingCommits,
-        long openedAt)
+        IReadOnlyList<GitCommit> startingCommits)
     {
         _repository = repository;
         _repositoryPath = Path.GetFullPath(repositoryPath);
@@ -58,7 +55,7 @@ internal sealed partial class NativeCommitSearchSession : IDisposable
         _queryUtf8 = Encoding.UTF8.GetBytes(query);
         _authorUtf8 = Encoding.UTF8.GetBytes(author);
         _directResult = directResult;
-        _openedAt = openedAt;
+        _seen = new NativeCommitSearchSeenSet(repository.ObjectFormat);
         _otherHistory = new Queue<GitObjectId>(startingCommits.Count);
         foreach (var commit in startingCommits)
         {
@@ -78,7 +75,6 @@ internal sealed partial class NativeCommitSearchSession : IDisposable
         int limit,
         CancellationToken cancellationToken)
     {
-        var openedAt = Stopwatch.GetTimestamp();
         var normalizedQuery = query.Trim();
         var normalizedAuthor = author.Trim();
         var normalizedScope = scope.Trim();
@@ -108,8 +104,7 @@ internal sealed partial class NativeCommitSearchSession : IDisposable
                 beforeUnixSeconds,
                 Math.Clamp(limit, 1, NativeCommitSearchReader.MaximumResultLimit),
                 directResult,
-                startingCommits,
-                openedAt);
+                startingCommits);
         }
         catch
         {
@@ -157,8 +152,7 @@ internal sealed partial class NativeCommitSearchSession : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (_directResult != null) return BuildDirectResponse();
         var scanLimit = Math.Max(1, maximumCommits);
-        var startedAt = _hasScanStarted ? Stopwatch.GetTimestamp() : _openedAt;
-        _hasScanStarted = true;
+        var startedAt = Stopwatch.GetTimestamp();
         var scannedAtStart = _scannedCount;
         var matchesAtStart = _matchingCount;
         while (HasPending && _scannedCount < scanLimit)
