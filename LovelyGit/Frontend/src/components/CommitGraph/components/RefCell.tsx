@@ -1,12 +1,16 @@
 import { PreviewCard } from "@base-ui/react/preview-card";
+import { useState } from "react";
 import type { BranchIntegrationMode } from "@/components/TopNavBar/components/BranchIntegrationDialog";
 import type { CommitGraphRow } from "@/generated/types";
 import { motion, useReducedMotion } from "@/lib/motion";
 import type { BranchAction } from "./BranchContextMenu";
-import { buildRefCellGroupView } from "./RefCellGrouping";
-import { groupRefs, normalizeRefs } from "./RefCellUtils";
+import {
+	buildRefCellGroupView,
+	type RefCellGroupView,
+} from "./RefCellGrouping";
+import { groupRefs, normalizeRefs, type RefGroup } from "./RefCellUtils";
 import { RefGroupHoverList } from "./RefGroupHoverList";
-import { RefGroupPill } from "./RefGroupPill";
+import { RefGroupPill, type RefGroupPillProps } from "./RefGroupPill";
 import type { TagAction } from "./TagContextMenu";
 
 export function RefCell({
@@ -34,7 +38,6 @@ export function RefCell({
 	tagMutationBusy: boolean;
 	tagRemoteName: string | null;
 }) {
-	const reduceMotion = useReducedMotion();
 	if (row.commit.refs.length === 0) {
 		return <div className="h-[17px]" />;
 	}
@@ -45,73 +48,91 @@ export function RefCell({
 	if (groups.length === 0) {
 		return <div className="h-[17px]" />;
 	}
+	const pillProps = {
+		branchMutationBusy,
+		branchRemoteName,
+		commitHash: row.commit.hash,
+		currentBranchName,
+		onBranchAction,
+		onCreateBranchFromTag,
+		onIntegrateBranch,
+		onTagAction,
+		remotePrefixes,
+		tagMutationBusy,
+		tagRemoteName,
+	};
 
 	return (
 		<div className="flex h-full min-w-0 items-center gap-1 leading-none">
 			{groupView.hiddenCount > 0 ? (
-				<>
-					<PreviewCard.Root>
-						<PreviewCard.Trigger
-							aria-label={`Show ${groupView.hiddenCount} grouped references at ${row.commit.hash}`}
-							closeDelay={180}
-							delay={100}
-							onClick={(event) => {
-								event.preventDefault();
-								event.stopPropagation();
-							}}
-							render={
-								<motion.div
-									className="min-w-0 cursor-pointer rounded-[3px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-									whileHover={{ scale: reduceMotion ? 1 : 1.02 }}
-								/>
-							}
-							role="button"
-							tabIndex={0}
-						>
-							<RefGroupPill
-								{...pillProps()}
-								group={groupView.visibleGroups[0]}
-							/>
-						</PreviewCard.Trigger>
-						<PreviewCard.Portal>
-							<PreviewCard.Positioner
-								align="start"
-								className="isolate z-50"
-								side="bottom"
-								sideOffset={4}
-							>
-								<PreviewCard.Popup
-									aria-label={`References at ${row.commit.hash.slice(0, 7)}`}
-									className="w-fit min-w-32 max-w-72 origin-(--transform-origin) rounded-md border bg-popover p-1.5 text-popover-foreground shadow-xl data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95"
-								>
-									<RefGroupHoverList {...pillProps()} groups={groups} />
-								</PreviewCard.Popup>
-							</PreviewCard.Positioner>
-						</PreviewCard.Portal>
-					</PreviewCard.Root>
-					<HiddenRefCount count={groupView.hiddenCount} />
-				</>
+				<RefGroupPreview
+					groups={groups}
+					groupView={groupView}
+					pillProps={pillProps}
+				/>
 			) : (
-				<RefGroupPill {...pillProps()} group={groupView.visibleGroups[0]} />
+				<RefGroupPill {...pillProps} group={groupView.visibleGroups[0]} />
 			)}
 		</div>
 	);
+}
 
-	function pillProps() {
-		return {
-			branchMutationBusy,
-			branchRemoteName,
-			commitHash: row.commit.hash,
-			currentBranchName,
-			onBranchAction,
-			onCreateBranchFromTag,
-			onIntegrateBranch,
-			onTagAction,
-			remotePrefixes,
-			tagMutationBusy,
-			tagRemoteName,
-		};
-	}
+function RefGroupPreview({
+	groups,
+	groupView,
+	pillProps,
+}: {
+	groups: RefGroup[];
+	groupView: RefCellGroupView;
+	pillProps: Omit<RefGroupPillProps, "group">;
+}) {
+	const reduceMotion = useReducedMotion();
+	const [contextMenuOpen, setContextMenuOpen] = useState(false);
+	return (
+		<>
+			<PreviewCard.Root>
+				<PreviewCard.Trigger
+					aria-label={`Show ${groupView.hiddenCount} grouped references at ${pillProps.commitHash}`}
+					closeDelay={180}
+					delay={100}
+					onClick={(event) => {
+						event.preventDefault();
+						event.stopPropagation();
+					}}
+					render={
+						<motion.div
+							className="min-w-0 cursor-pointer rounded-[3px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+							whileHover={{ scale: reduceMotion ? 1 : 1.02 }}
+						/>
+					}
+					role="button"
+					tabIndex={0}
+				>
+					<RefGroupPill {...pillProps} group={groupView.visibleGroups[0]} />
+				</PreviewCard.Trigger>
+				<PreviewCard.Portal keepMounted={contextMenuOpen}>
+					<PreviewCard.Positioner
+						align="start"
+						className="isolate z-50"
+						side="bottom"
+						sideOffset={4}
+					>
+						<PreviewCard.Popup
+							aria-label={`References at ${pillProps.commitHash.slice(0, 7)}`}
+							className="w-fit min-w-32 max-w-[min(32rem,var(--available-width))] origin-(--transform-origin) rounded-md border bg-popover p-1.5 text-popover-foreground shadow-xl data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95"
+						>
+							<RefGroupHoverList
+								{...pillProps}
+								groups={groups}
+								onMenuOpenChange={setContextMenuOpen}
+							/>
+						</PreviewCard.Popup>
+					</PreviewCard.Positioner>
+				</PreviewCard.Portal>
+			</PreviewCard.Root>
+			<HiddenRefCount count={groupView.hiddenCount} />
+		</>
+	);
 }
 
 function HiddenRefCount({ count }: { count: number }) {

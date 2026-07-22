@@ -27,6 +27,7 @@ export function RemoteBranchContextMenu({
 	inline = false,
 	onAction,
 	onIntegrateBranch,
+	onMenuOpenChange,
 	remoteBranchName,
 }: {
 	children: ReactNode;
@@ -35,6 +36,7 @@ export function RemoteBranchContextMenu({
 	inline?: boolean;
 	onAction: (action: BranchAction, branchName: string) => void;
 	onIntegrateBranch: (mode: BranchIntegrationMode, branchName: string) => void;
+	onMenuOpenChange?: (open: boolean) => void;
 	remoteBranchName: string;
 }) {
 	const canIntegrate = !disabled && currentBranchName !== null;
@@ -44,7 +46,7 @@ export function RemoteBranchContextMenu({
 			? remoteBranchName
 			: remoteBranchName.slice(remoteSeparator + 1);
 	return (
-		<ContextMenu>
+		<ContextMenu onOpenChange={onMenuOpenChange}>
 			<ContextMenuTrigger
 				className={inline ? "inline-flex min-w-0" : "w-full"}
 				onContextMenu={(event) => event.stopPropagation()}

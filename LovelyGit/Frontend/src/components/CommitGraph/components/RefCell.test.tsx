@@ -51,10 +51,14 @@ describe("RefCell", () => {
 		const remoteRef = await screen.findByTitle("origin/release");
 		expect(remoteRef).not.toBeNull();
 		if (!remoteRef) throw new Error("Remote ref was not rendered.");
-		expect(remoteRef.closest(".custom-scrollbar")).not.toBeNull();
+		expect(remoteRef.closest("[data-ref-hover-list='static']")).not.toBeNull();
+		expect(remoteRef.closest(".custom-scrollbar")).toBeNull();
 
 		fireEvent.contextMenu(remoteRef);
 		expect(await screen.findByText("Check out as local branch…")).toBeVisible();
+		await user.unhover(visibleRefGroup);
+		await new Promise((resolve) => setTimeout(resolve, 250));
+		expect(screen.getByText("Check out as local branch…")).toBeVisible();
 	});
 
 	it("keeps a maximum grouped-ref hover bounded", async () => {
@@ -71,6 +75,11 @@ describe("RefCell", () => {
 		const popup = await screen.findByLabelText(/^References at/);
 		const virtualList = popup.querySelector("[data-ref-hover-list='virtual']");
 		expect(virtualList).toBeInTheDocument();
+		expect(virtualList).toHaveClass("overflow-x-hidden", "overflow-y-auto");
+		expect(virtualList).toHaveStyle({
+			height: "180000px",
+			maxHeight: "calc(var(--available-height) - 0.75rem)",
+		});
 		expect(virtualList?.querySelectorAll("[title]").length).toBeLessThanOrEqual(
 			12,
 		);

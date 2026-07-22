@@ -18,6 +18,7 @@ export function RefGroupPill({
 	onBranchAction,
 	onCreateBranchFromTag,
 	onIntegrateBranch,
+	onMenuOpenChange,
 	onTagAction,
 	remotePrefixes,
 	tagMutationBusy,
@@ -51,6 +52,7 @@ export function RefGroupPill({
 			inline
 			onAction={onBranchAction}
 			onIntegrateBranch={onIntegrateBranch}
+			onMenuOpenChange={onMenuOpenChange}
 			remoteName={branchRemoteName}
 		>
 			{pill}
@@ -62,6 +64,7 @@ export function RefGroupPill({
 			inline
 			onAction={onBranchAction}
 			onIntegrateBranch={onIntegrateBranch}
+			onMenuOpenChange={onMenuOpenChange}
 			remoteBranchName={remoteBranch.name}
 		>
 			{pill}
@@ -73,6 +76,7 @@ export function RefGroupPill({
 			inline
 			onAction={onTagAction}
 			onCreateBranch={onCreateBranchFromTag}
+			onMenuOpenChange={onMenuOpenChange}
 			remoteName={tagRemoteName}
 			tagName={tag.name}
 		>
@@ -92,6 +96,7 @@ export type RefGroupPillProps = {
 	onIntegrateBranch: (mode: BranchIntegrationMode, branchName: string) => void;
 	onBranchAction: (action: BranchAction, branchName: string) => void;
 	onCreateBranchFromTag: (tagName: string, commitHash: string) => void;
+	onMenuOpenChange?: (open: boolean) => void;
 	onTagAction: (action: TagAction, tagName: string) => void;
 	remotePrefixes: string[];
 	tagMutationBusy: boolean;

@@ -32,6 +32,7 @@ export function BranchContextMenu({
 	inline = false,
 	onAction,
 	onIntegrateBranch,
+	onMenuOpenChange,
 	remoteName,
 }: {
 	branchName: string;
@@ -41,13 +42,14 @@ export function BranchContextMenu({
 	inline?: boolean;
 	onAction: (action: BranchAction, branchName: string) => void;
 	onIntegrateBranch: (mode: BranchIntegrationMode, branchName: string) => void;
+	onMenuOpenChange?: (open: boolean) => void;
 	remoteName: string | null;
 }) {
 	const canIntegrate =
 		!disabled && currentBranchName !== null && branchName !== currentBranchName;
 	const isCurrent = branchName === currentBranchName;
 	return (
-		<ContextMenu>
+		<ContextMenu onOpenChange={onMenuOpenChange}>
 			<ContextMenuTrigger
 				className={inline ? "inline-flex min-w-0" : "w-full"}
 				onContextMenu={(event) => event.stopPropagation()}

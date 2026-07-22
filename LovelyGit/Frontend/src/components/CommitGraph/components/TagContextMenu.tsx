@@ -27,6 +27,7 @@ export function TagContextMenu({
 	inline = false,
 	onAction,
 	onCreateBranch,
+	onMenuOpenChange,
 	remoteName,
 	tagName,
 }: {
@@ -36,11 +37,12 @@ export function TagContextMenu({
 	inline?: boolean;
 	onAction: (action: TagAction, tagName: string) => void;
 	onCreateBranch: (tagName: string, commitHash: string) => void;
+	onMenuOpenChange?: (open: boolean) => void;
 	remoteName: string | null;
 	tagName: string;
 }) {
 	return (
-		<ContextMenu>
+		<ContextMenu onOpenChange={onMenuOpenChange}>
 			<ContextMenuTrigger
 				className={inline ? "inline-flex min-w-0" : "w-full"}
 				onContextMenu={(event) => event.stopPropagation()}
