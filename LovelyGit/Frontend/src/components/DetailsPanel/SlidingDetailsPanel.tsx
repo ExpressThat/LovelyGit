@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { X } from "@/components/icons/lovelyIcons";
 import { HorizontalPanelHandle } from "@/components/layout/HorizontalPanelHandle";
 import { useHorizontalPanelResize } from "@/components/layout/useHorizontalPanelResize";
@@ -19,6 +19,10 @@ export function SlidingDetailsPanel({
 	title: string;
 }) {
 	const savedWidth = useSetting("DetailsPanelWidth");
+	const closeButtonRef = useRef<HTMLButtonElement>(null);
+	const compactOpenRef = useRef(false);
+	const returnFocusRef = useRef<HTMLElement | null>(null);
+	const wasOpenRef = useRef(false);
 	const resize = useHorizontalPanelResize({
 		direction: -1,
 		max: 800,
@@ -26,6 +30,31 @@ export function SlidingDetailsPanel({
 		onCommit: (width) => void setSetting("DetailsPanelWidth", width),
 		width: savedWidth,
 	});
+	useLayoutEffect(() => {
+		if (!isOpen || isCoveredOnCompact) {
+			compactOpenRef.current = false;
+			return;
+		}
+		const compact = window.matchMedia?.("(max-width: 1000px)").matches ?? false;
+		compactOpenRef.current = compact;
+		if (!compact) return;
+		const returnFocus =
+			document.activeElement instanceof HTMLElement
+				? document.activeElement
+				: null;
+		returnFocusRef.current = returnFocus;
+		closeButtonRef.current?.focus();
+	}, [isCoveredOnCompact, isOpen]);
+	useLayoutEffect(() => {
+		const wasOpen = wasOpenRef.current;
+		wasOpenRef.current = isOpen;
+		if (!isOpen && wasOpen) {
+			const returnFocus = returnFocusRef.current;
+			returnFocusRef.current = null;
+			queueMicrotask(() => returnFocus?.focus());
+		}
+	}, [isOpen]);
+
 	return (
 		<AnimatePresence>
 			{isOpen ? (
@@ -38,6 +67,18 @@ export function SlidingDetailsPanel({
 					}`}
 					exit={{ flexBasis: "0px", opacity: 0 }}
 					initial={{ flexBasis: "0px", opacity: 0 }}
+					onKeyDown={(event) => {
+						if (
+							event.key !== "Escape" ||
+							event.defaultPrevented ||
+							!compactOpenRef.current
+						) {
+							return;
+						}
+						event.preventDefault();
+						event.stopPropagation();
+						onClose();
+					}}
 					transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
 				>
 					<div className="max-[1000px]:hidden">
@@ -54,9 +95,11 @@ export function SlidingDetailsPanel({
 								{title}
 							</h2>
 							<button
-								aria-label="Close"
+								aria-label={`Close ${title.toLowerCase()}`}
 								className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground"
 								onClick={onClose}
+								ref={closeButtonRef}
+								title={`Close ${title.toLowerCase()}`}
 								type="button"
 							>
 								<X aria-hidden="true" size={15} />

@@ -163,6 +163,7 @@ internal sealed partial class CommitDetailsCacheRepository
             Subject = response.Subject ?? string.Empty,
             Body = response.Body ?? string.Empty,
             Message = response.Message ?? string.Empty,
+            SignatureKind = response.SignatureKind,
             Stats = new CommitStatsCache
             {
                 Additions = response.Stats?.Additions ?? 0,
@@ -186,6 +187,7 @@ internal sealed partial class CommitDetailsCacheRepository
             Subject = cache.Subject ?? string.Empty,
             Body = cache.Body ?? string.Empty,
             Message = cache.Message ?? string.Empty,
+            SignatureKind = cache.SignatureKind,
             Stats = new CommitStats
             {
                 Additions = ToUInt32(cache.Stats?.Additions ?? 0),

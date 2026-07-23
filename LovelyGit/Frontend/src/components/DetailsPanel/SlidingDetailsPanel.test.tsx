@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { SlidingDetailsPanel } from "./SlidingDetailsPanel";
 
@@ -24,6 +24,9 @@ describe("SlidingDetailsPanel", () => {
 		expect(aside).not.toBeNull();
 		await waitFor(() => expect(aside).toHaveStyle({ flexBasis: "440px" }));
 		expect(screen.getByText("Details")).toBeInTheDocument();
+		const close = screen.getByRole("button", { name: "Close commit details" });
+		expect(close).toHaveAttribute("title", "Close commit details");
+		expect(close).not.toHaveFocus();
 		expect(aside).toHaveClass(
 			"min-w-80",
 			"shrink",
@@ -34,6 +37,59 @@ describe("SlidingDetailsPanel", () => {
 		expect(
 			screen.getByText("Details").parentElement?.parentElement,
 		).toHaveClass("w-full", "min-w-0", "overflow-hidden");
+	});
+
+	it("moves focus into compact details, closes on Escape, and restores focus", async () => {
+		vi.spyOn(window, "matchMedia").mockImplementation(
+			(query) =>
+				({
+					matches: query === "(max-width: 1000px)",
+					media: query,
+				}) as MediaQueryList,
+		);
+		const onClose = vi.fn();
+		const { rerender } = render(
+			<>
+				<button type="button">Commit row</button>
+				<SlidingDetailsPanel
+					isOpen={false}
+					onClose={onClose}
+					title="Commit Details"
+				>
+					<p>Details</p>
+				</SlidingDetailsPanel>
+			</>,
+		);
+		const trigger = screen.getByRole("button", { name: "Commit row" });
+		trigger.focus();
+		rerender(
+			<>
+				<button type="button">Commit row</button>
+				<SlidingDetailsPanel isOpen onClose={onClose} title="Commit Details">
+					<p>Details</p>
+				</SlidingDetailsPanel>
+			</>,
+		);
+
+		const close = screen.getByRole("button", {
+			name: "Close commit details",
+		});
+		expect(close).toHaveFocus();
+		fireEvent.keyDown(close, { key: "Escape" });
+		expect(onClose).toHaveBeenCalledOnce();
+		rerender(
+			<>
+				<button type="button">Commit row</button>
+				<SlidingDetailsPanel
+					isOpen={false}
+					onClose={onClose}
+					title="Commit Details"
+				>
+					<p>Details</p>
+				</SlidingDetailsPanel>
+			</>,
+		);
+		await waitFor(() => expect(trigger).toHaveFocus());
 	});
 
 	it("stays mounted but hidden behind a compact drill-in", () => {

@@ -82,6 +82,38 @@ public sealed class CommitDetailsCacheRepositoryTests(ITestOutputHelper output)
         Assert.Empty(Assert.IsType<CommitDetailsResponse>(loaded).ChangedFiles);
     }
 
+    [Fact]
+    public async Task SaveCommitDetails_PreservesEverySignatureKind()
+    {
+        using var directory = TemporaryDirectory.Create("lovelygit-signature-details-cache-");
+        var databasePath = Path.Combine(directory.Path, "cache.blite");
+        GitRepoCacheDbContext.RegisterBsonKeys(databasePath);
+        using var context = new GitRepoCacheDbContext(databasePath);
+        var repository = new CommitGraphRepository(context);
+        var repositoryId = Guid.NewGuid();
+        var signatureKinds = Enum.GetValues<CommitSignatureKind>();
+
+        for (var index = 0; index < signatureKinds.Length; index++)
+        {
+            var hash = index.ToString("x40");
+            var details = CreateDetails(0);
+            details.SignatureKind = signatureKinds[index];
+            await repository.SaveCommitDetailsAsync(
+                repositoryId,
+                hash,
+                details,
+                CancellationToken.None);
+
+            var loaded = await repository.GetCommitDetailsAsync(
+                repositoryId,
+                hash,
+                CancellationToken.None);
+            Assert.Equal(
+                signatureKinds[index],
+                Assert.IsType<CommitDetailsResponse>(loaded).SignatureKind);
+        }
+    }
+
     private static CommitDetailsResponse CreateDetails(int fileCount, bool hasLineStats = true)
     {
         var files = new List<CommitChangedFile>(fileCount);

@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using ExpressThat.LovelyGit.Services.Git.CommitGraph.Models;
 
 namespace ExpressThat.LovelyGit.Services.Data.Models.Git.CommitGraph
 {
@@ -108,6 +109,9 @@ namespace ExpressThat.LovelyGit.Services.Data.Models.Git.CommitGraph
 
         [Column("message")]
         public string Message { get; set; } = string.Empty;
+
+        [Column("signaturekind")]
+        public CommitSignatureKind SignatureKind { get; set; }
 
         [Column("stats")]
         public CommitStatsCache Stats { get; set; } = new();
