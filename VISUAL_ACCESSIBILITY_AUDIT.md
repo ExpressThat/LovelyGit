@@ -38,7 +38,8 @@ matrix above.
 | Branch and tag context menus | Pending | Pending | Pending | Pending | Not started |
 | Commit details panel | Complete | Complete | Complete | Complete | Audited |
 | Working changes panel | Complete | Complete | Complete | Complete | Audited |
-| Commit and working-tree diffs | Pending | Pending | Pending | Pending | Not started |
+| Commit file diffs | Complete | Complete | Complete | Complete | Audited |
+| Working-tree diffs | Pending | Pending | Pending | Pending | Not started |
 | Conflict resolution | Pending | Pending | Pending | Pending | Not started |
 | Stash workflows | Pending | Pending | Pending | Pending | Not started |
 | Branch comparison | Pending | Pending | Pending | Pending | Not started |
@@ -113,6 +114,27 @@ matrix above.
 - Verified clean CMG page-error and error-console gates.
 - Commit: this audit iteration.
 
+### Commit File Diffs
+
+- Verified the commit-details drill-in at 1440×900, 900×720, and the
+  short-height 900×520 details panel.
+- Covered a 12,000-character modified line, added and deleted text, binary
+  content, a missing-final-newline edit, Unicode paths, a deeply nested long
+  filename, a long branch, and a tag.
+- Confirmed compact drill-ins take the complete workspace while desktop keeps
+  commit context beside the diff. Long content stays scrollable or wraps on
+  demand without clipping the header or toolbar.
+- Removed text-only display controls from binary diffs. The binary state now
+  presents only its filename, status, close action, and explanatory content
+  instead of controls that cannot affect it.
+- Confirmed the changed-file list remains usable at short heights, every
+  visible control retains an accessible name, and CMG reports no page or
+  error-console failures.
+- Recorded two data-model follow-ups rather than hiding them in a visual patch:
+  exact renames currently appear as delete plus add, and the textual diff does
+  not yet call out a missing final newline.
+- Commit: this audit iteration.
+
 ## Decision Log
 
 ### Responsive Toolbar
@@ -180,7 +202,16 @@ matrix above.
   718.71 kB / 229.76 kB gzip; the working-changes lazy chunk moved from
   50.76 kB / 16.04 kB gzip to 50.84 kB / 16.07 kB gzip.
 
+### Binary Commit Diffs
+
+- Do not render text-layout, context, wrapping, or whitespace controls for a
+  binary payload. They imply capabilities that the content surface explicitly
+  says are unavailable.
+- Keep the binary explanation inside the same semantic card treatment as other
+  non-textual diff states, with the normal header and Close action intact.
+
 ## Active Iteration
 
-Commit details and Working Changes compact-height follow-up complete. Awaiting
-the next commit-details direction.
+Commit details and committed-file diff audit complete. Exact rename
+recognition and missing-final-newline annotation are recorded follow-ups;
+working-tree diff auditing remains deliberately out of this iteration.

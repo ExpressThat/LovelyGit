@@ -39,7 +39,7 @@ export function CommitFileDiffHeader({
 					<X aria-hidden="true" size={16} />
 				</Button>
 			</div>
-			<DiffToolbarControls />
+			{file.isBinary ? null : <DiffToolbarControls />}
 		</header>
 	);
 }

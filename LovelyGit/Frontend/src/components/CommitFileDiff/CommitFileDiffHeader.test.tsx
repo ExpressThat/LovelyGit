@@ -24,3 +24,15 @@ it("keeps known line statistics for ordinary commit diffs", () => {
 	render(<CommitFileDiffHeader file={file} onClose={vi.fn()} />);
 	expect(screen.getByText("+0 -0")).toBeVisible();
 });
+
+it("omits text display controls for binary files", () => {
+	render(
+		<CommitFileDiffHeader
+			file={{ ...file, isBinary: true }}
+			onClose={vi.fn()}
+		/>,
+	);
+	expect(
+		screen.queryByRole("toolbar", { name: "Diff display controls" }),
+	).not.toBeInTheDocument();
+});
