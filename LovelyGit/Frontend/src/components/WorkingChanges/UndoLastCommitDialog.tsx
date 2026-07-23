@@ -72,7 +72,10 @@ export function UndoLastCommitDialog({
 						>
 							<div className="flex min-w-0 items-center gap-2">
 								<GitCommitHorizontal className="size-4 shrink-0 text-primary" />
-								<span className="truncate font-medium text-sm">
+								<span
+									className="truncate font-medium text-sm"
+									title={preview.title}
+								>
 									{preview.title}
 								</span>
 								<code className="ml-auto text-[10px] text-muted-foreground">
@@ -80,7 +83,10 @@ export function UndoLastCommitDialog({
 								</code>
 							</div>
 							{preview.body ? (
-								<p className="line-clamp-3 whitespace-pre-wrap text-xs text-muted-foreground">
+								<p
+									className="line-clamp-3 whitespace-pre-wrap text-xs text-muted-foreground"
+									title={preview.body}
+								>
 									{preview.body}
 								</p>
 							) : null}

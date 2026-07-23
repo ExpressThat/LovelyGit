@@ -230,6 +230,7 @@ export function WorkingChangesPanel({
 					onUndo={() => void undo.open()}
 					repositoryId={repositoryId}
 					stagedCount={paging?.stagedCount ?? stagedFiles.length}
+					undoButtonRef={undo.triggerRef}
 				/>
 			) : null}
 			<WorkingChangesPanelDialogs

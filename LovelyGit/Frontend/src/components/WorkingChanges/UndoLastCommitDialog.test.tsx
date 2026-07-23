@@ -13,7 +13,15 @@ describe("UndoLastCommitDialog", () => {
 		renderDialog({ onConfirm, preview: head() });
 
 		expect(screen.getByText("Original title")).toBeVisible();
+		expect(screen.getByText("Original title")).toHaveAttribute(
+			"title",
+			"Original title",
+		);
 		expect(screen.getByText("Original body")).toBeVisible();
+		expect(screen.getByText("Original body")).toHaveAttribute(
+			"title",
+			"Original body",
+		);
 		expect(screen.getByText(/files stay staged/i)).toBeVisible();
 		expect(screen.getByText(/local branch will diverge/i)).toBeVisible();
 		await user.click(screen.getByRole("button", { name: "Undo commit" }));

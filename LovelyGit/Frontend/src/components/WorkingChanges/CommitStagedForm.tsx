@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import {
 	ChevronDown,
 	ChevronUp,
@@ -32,6 +33,7 @@ export function CommitStagedForm({
 	onUndo,
 	repositoryId,
 	stagedCount = 0,
+	undoButtonRef,
 }: {
 	canCommit: boolean;
 	commitBody: string;
@@ -51,6 +53,7 @@ export function CommitStagedForm({
 	onUndo: () => void;
 	repositoryId: string;
 	stagedCount?: number;
+	undoButtonRef?: Ref<HTMLButtonElement>;
 }) {
 	const reduceMotion = useReducedMotion();
 	if (!isExpanded) {
@@ -183,6 +186,7 @@ export function CommitStagedForm({
 			</label>
 			<div className="flex justify-between gap-2">
 				<ActionButton
+					buttonRef={undoButtonRef}
 					disabled={isBusy}
 					icon={<Undo2 aria-hidden="true" size={14} />}
 					label="Undo last commit"

@@ -47,6 +47,20 @@ describe("useUndoLastCommit", () => {
 		expect(result.current.isOpen).toBe(true);
 	});
 
+	it("restores focus to the action that opened a cancelled dialog", async () => {
+		const trigger = document.createElement("button");
+		document.body.append(trigger);
+		trigger.focus();
+		send.mockResolvedValueOnce(head());
+		const { result } = renderUndo(vi.fn());
+
+		await act(() => result.current.open());
+		act(() => result.current.close());
+
+		await waitFor(() => expect(trigger).toHaveFocus());
+		trigger.remove();
+	});
+
 	it("closes after Git succeeds while reconciliation remains protected", async () => {
 		const message = head();
 		let finishRefresh: (() => void) | undefined;
@@ -68,6 +82,28 @@ describe("useUndoLastCommit", () => {
 		await act(async () => finishRefresh?.());
 		await act(async () => confirmation);
 		expect(result.current.isUndoing).toBe(false);
+	});
+
+	it("restores opener focus after reconciliation temporarily takes it", async () => {
+		const trigger = document.createElement("button");
+		document.body.append(trigger);
+		const replacement = document.createElement("button");
+		const message = head();
+		send.mockResolvedValueOnce(message).mockResolvedValueOnce(message);
+		const { result } = renderUndo(async () => {
+			await Promise.resolve();
+			trigger.remove();
+			document.body.append(replacement);
+			result.current.triggerRef.current = replacement;
+		});
+		result.current.triggerRef.current = trigger;
+		trigger.focus();
+
+		await act(() => result.current.open());
+		await act(() => result.current.confirm());
+
+		await waitFor(() => expect(replacement).toHaveFocus());
+		replacement.remove();
 	});
 
 	it("does not turn a completed undo into a refresh failure", async () => {
