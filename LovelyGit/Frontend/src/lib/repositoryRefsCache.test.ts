@@ -155,6 +155,7 @@ function refs(branch: string, refCount = 0): RepositoryRefsResponse {
 		branchUpstreams: [],
 		compactRefsGzipBase64: null,
 		currentBranchName: branch,
+		isTagLimitReached: false,
 		refs: Array.from({ length: refCount }, (_, index) => ({
 			commitHash: `${index}`,
 			kind: "Local",
@@ -163,6 +164,7 @@ function refs(branch: string, refCount = 0): RepositoryRefsResponse {
 		})),
 		remotePrefixes: [],
 		stashes: [],
+		tagLimit: 500,
 		worktrees: [],
 	};
 }

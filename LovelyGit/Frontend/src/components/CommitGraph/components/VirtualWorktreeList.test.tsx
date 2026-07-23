@@ -42,6 +42,9 @@ describe("VirtualWorktreeList", () => {
 			8,
 		);
 		expect(screen.queryByText("wt-499")).not.toBeInTheDocument();
+		expect(
+			document.querySelector("[data-worktree-list='virtual']"),
+		).toHaveClass("overflow-x-hidden", "overflow-y-auto");
 	});
 });
 

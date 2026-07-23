@@ -23,7 +23,7 @@ export function VirtualWorktreeList({
 
 	return (
 		<div
-			className="custom-scrollbar h-full overflow-y-auto"
+			className="custom-scrollbar h-full overflow-x-hidden overflow-y-auto"
 			data-worktree-list="virtual"
 			ref={scrollRef}
 		>

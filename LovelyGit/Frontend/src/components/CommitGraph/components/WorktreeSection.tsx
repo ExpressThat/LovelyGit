@@ -89,9 +89,16 @@ export function WorktreeRow({
 
 	const row = (
 		<button
-			aria-label={`${label} worktree at ${worktree.path}`}
+			aria-label={[
+				`${label} worktree at ${worktree.path}`,
+				worktree.isLocked
+					? `Locked${worktree.lockReason ? `: ${worktree.lockReason}` : ""}`
+					: null,
+			]
+				.filter(Boolean)
+				.join(". ")}
 			aria-current={worktree.isCurrent ? "true" : undefined}
-			className={`flex min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-sm ${
+			className={`flex min-w-0 w-full items-center gap-2 rounded-lg px-2 py-1.5 text-sm ${
 				worktree.isCurrent
 					? "bg-secondary text-secondary-foreground"
 					: "text-sidebar-foreground"
@@ -122,7 +129,7 @@ export function WorktreeRow({
 			</span>
 			{worktree.isLocked ? (
 				<LockKeyhole
-					aria-label="Locked worktree"
+					aria-hidden="true"
 					className="size-3.5 shrink-0 text-amber-500"
 				/>
 			) : null}

@@ -76,6 +76,25 @@ describe("WorktreeSection", () => {
 			screen.getByRole("button", { name: "Create worktree" }),
 		).toBeDisabled();
 	});
+
+	it("includes lock state and reason in the worktree action name", () => {
+		render(
+			createElement(WorktreeSection, {
+				controller: {
+					busyPath: null,
+				} as unknown as WorktreeMutationController,
+				query: "",
+				worktrees: [worktree("C:/locked", "feature/locked", "USB drive")],
+			}),
+		);
+
+		expect(
+			screen.getByRole("button", {
+				name: "feature/locked worktree at C:/locked. Locked: USB drive",
+			}),
+		).toBeInTheDocument();
+		expect(screen.queryByLabelText("Locked worktree")).not.toBeInTheDocument();
+	});
 });
 
 function worktree(

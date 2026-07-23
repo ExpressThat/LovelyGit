@@ -21,6 +21,9 @@ export type RefPanelSection = {
 	items: RefPanelItem[];
 	kind: CommitRefKind;
 	label: string;
+	limit: number | null;
+	limitReached: boolean;
+	loadedCount: number;
 };
 
 const sectionLabels: Record<CommitRefKind, string> = {
@@ -38,12 +41,16 @@ export function buildRefPanelSections({
 	remotePrefixes,
 	refRowsByHash,
 	rows,
+	tagLimit = 0,
+	tagLimitReached = false,
 }: {
 	currentBranchName: string | null;
 	refs?: RepositoryRefItem[] | null;
 	remotePrefixes: string[];
 	refRowsByHash?: ReadonlyMap<string, CommitGraphRow>;
 	rows: Array<CommitGraphRow | null>;
+	tagLimit?: number;
+	tagLimitReached?: boolean;
 }): RefPanelSection[] {
 	const itemsByKey = new Map<string, RefPanelItem>();
 	let rowsByHash = refRowsByHash;
@@ -104,13 +111,29 @@ export function buildRefPanelSections({
 
 	const byKind = groupItemsByKind(itemsByKey.values());
 	return sectionOrder
-		.map((kind) => ({
-			count: byKind.get(kind)?.length ?? 0,
-			items: sortItems(byKind.get(kind) ?? []),
-			kind,
-			label: sectionLabels[kind],
-		}))
+		.map((kind) =>
+			createSection(kind, byKind.get(kind) ?? [], tagLimit, tagLimitReached),
+		)
 		.filter((section) => section.count > 0);
+}
+
+function createSection(
+	kind: CommitRefKind,
+	items: RefPanelItem[],
+	tagLimit: number,
+	tagLimitReached: boolean,
+): RefPanelSection {
+	const loadedCount = items.length;
+	const isLimitedTagSection = kind === "Tag" && tagLimitReached && tagLimit > 0;
+	return {
+		count: loadedCount,
+		items: sortItems(items),
+		kind,
+		label: sectionLabels[kind],
+		limit: isLimitedTagSection ? tagLimit : null,
+		limitReached: isLimitedTagSection,
+		loadedCount,
+	};
 }
 
 function createReferencedHashSet(refs?: RepositoryRefItem[] | null) {
@@ -143,6 +166,15 @@ export function filterRefPanelSections(
 			};
 		})
 		.filter((section) => section.count > 0);
+}
+
+export function refSectionCountLabel(section: RefPanelSection) {
+	if (!section.limitReached || section.limit === null) {
+		return section.count.toLocaleString();
+	}
+	return section.count === section.loadedCount
+		? `${section.limit.toLocaleString()} max`
+		: `${section.count.toLocaleString()}/${section.limit.toLocaleString()} max`;
 }
 
 export function refPanelItemToRefInfo(item: RefPanelItem): CommitRefInfo {

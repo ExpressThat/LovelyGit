@@ -27,9 +27,11 @@ describe("CreateWorktreeDialog", () => {
 					branchUpstreams: [],
 					compactRefsGzipBase64: null,
 					currentBranchName: "main",
+					isTagLimitReached: false,
 					refs: [localRef("main")],
 					remotePrefixes: [],
 					stashes: [],
+					tagLimit: 500,
 					worktrees: [linkedWorktree()],
 				}}
 			/>,

@@ -186,9 +186,11 @@ function refs(branch: string): RepositoryRefsResponse {
 		branchUpstreams: [],
 		compactRefsGzipBase64: null,
 		currentBranchName: branch,
+		isTagLimitReached: false,
 		refs: [],
 		remotePrefixes: [],
 		stashes: [],
+		tagLimit: 500,
 		worktrees: [],
 	};
 }

@@ -64,12 +64,15 @@ internal sealed class RepositoryRefsService
         var stashes = await stashesTask.ConfigureAwait(false);
         var upstreams = await upstreamsTask.ConfigureAwait(false);
         var currentBranchName = worktrees.First(worktree => worktree.IsCurrent).BranchName;
+        var loadedTagCount = summary.Refs.Count(reference => reference.Kind == GitRefKind.Tag);
 
         return new RepositoryRefsResponse
         {
             CurrentBranchName = currentBranchName,
             RemotePrefixes = summary.RemotePrefixes.ToList(),
             Refs = summary.Refs.Select(reference => ToItem(reference, remoteUrl)).ToList(),
+            TagLimit = GitRefReader.DefaultTagLimit,
+            IsTagLimitReached = loadedTagCount >= GitRefReader.DefaultTagLimit,
             Worktrees = worktrees.Select(ToItem).ToList(),
             Stashes = stashes.Select(ToItem).ToList(),
             BranchUpstreams = upstreams

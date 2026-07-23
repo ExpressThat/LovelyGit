@@ -17,9 +17,11 @@ describe("expandRepositoryRefsPayload", () => {
 			branchUpstreams: [],
 			compactRefsGzipBase64: await encodeGzipBase64(JSON.stringify(refs)),
 			currentBranchName: "main",
+			isTagLimitReached: false,
 			refs: [],
 			remotePrefixes: [],
 			stashes: [],
+			tagLimit: 500,
 			worktrees: [],
 		};
 

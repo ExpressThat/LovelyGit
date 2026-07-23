@@ -71,6 +71,8 @@ export function RefsPanel({
 				remotePrefixes: repositoryRefs?.remotePrefixes ?? remotePrefixes,
 				refRowsByHash,
 				rows,
+				tagLimit: repositoryRefs?.tagLimit,
+				tagLimitReached: repositoryRefs?.isTagLimitReached,
 			}),
 		[currentBranchName, refRowsByHash, remotePrefixes, repositoryRefs, rows],
 	);

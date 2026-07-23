@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { RefsAccordionPane, RefsPaneSplitter } from "./RefsAccordionPane";
 
 describe("RefsAccordionPane", () => {
-	it("renders expanded content in its own scroll region", () => {
+	it("uses one accessible toggle and leaves scrolling to its virtual list", () => {
 		const { container } = render(
 			<RefsAccordionPane
 				count={2}
@@ -19,10 +19,12 @@ describe("RefsAccordionPane", () => {
 		);
 
 		expect(screen.getByText("main")).toBeInTheDocument();
-		expect(container.querySelector(".overflow-y-auto")).not.toBeNull();
-		expect(
-			screen.getByRole("button", { name: "Collapse Branches" }),
-		).toHaveAttribute("aria-expanded", "true");
+		expect(container.querySelector(".overflow-hidden")).not.toBeNull();
+		expect(screen.getAllByRole("button", { name: "Branches" })).toHaveLength(1);
+		expect(screen.getByRole("button", { name: "Branches" })).toHaveAttribute(
+			"aria-expanded",
+			"true",
+		);
 	});
 
 	it("keeps collapsed state independent from other panes", () => {
@@ -40,7 +42,7 @@ describe("RefsAccordionPane", () => {
 		);
 
 		expect(screen.queryByText("v1.0")).not.toBeInTheDocument();
-		fireEvent.click(screen.getByRole("button", { name: "Expand Tags" }));
+		fireEvent.click(screen.getByRole("button", { name: "Tags" }));
 		expect(onToggle).toHaveBeenCalledOnce();
 	});
 });
@@ -49,10 +51,14 @@ describe("RefsPaneSplitter", () => {
 	it("resizes adjacent panes from the keyboard", () => {
 		const onResizeBy = vi.fn();
 		render(
-			<RefsPaneSplitter onPointerDown={vi.fn()} onResizeBy={onResizeBy} />,
+			<RefsPaneSplitter
+				label="Resize Branches and Tags"
+				onPointerDown={vi.fn()}
+				onResizeBy={onResizeBy}
+			/>,
 		);
 		const splitter = screen.getByRole("button", {
-			name: "Resize reference sections",
+			name: "Resize Branches and Tags",
 		});
 		fireEvent.keyDown(splitter, { key: "ArrowUp" });
 		fireEvent.keyDown(splitter, { key: "ArrowDown" });

@@ -30,6 +30,8 @@ public sealed class RepositoryRefsPayloadCompactorTests
 
         Assert.Empty(compact.Refs);
         Assert.Equal(response.Refs, refs);
+        Assert.Equal(response.TagLimit, compact.TagLimit);
+        Assert.Equal(response.IsTagLimitReached, compact.IsTagLimitReached);
         Assert.True(compact.CompactRefsGzipBase64!.Length < 200_000);
     }
 
@@ -57,6 +59,8 @@ public sealed class RepositoryRefsPayloadCompactorTests
         new()
         {
             CurrentBranchName = "main",
+            TagLimit = 500,
+            IsTagLimitReached = true,
             Refs = Enumerable.Range(0, count)
                 .Select(index => new RepositoryRefItem
                 {

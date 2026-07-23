@@ -5,7 +5,7 @@ import type { CommitGraphRow, RepositoryWorktreeItem } from "@/generated/types";
 import type { WorktreeMutationController } from "../hooks/useWorktreeMutations";
 import type { BranchAction } from "./BranchContextMenu";
 import { RefsAccordionPane, RefsPaneSplitter } from "./RefsAccordionPane";
-import type { RefPanelSection } from "./RefsPanelData";
+import { type RefPanelSection, refSectionCountLabel } from "./RefsPanelData";
 import type { TagAction } from "./TagContextMenu";
 import { useRefsAccordionLayout } from "./useRefsAccordionLayout";
 import { VirtualRefSection } from "./VirtualRefSection";
@@ -38,9 +38,17 @@ export function RefsAccordion({
 	const containerRef = useRef<HTMLDivElement>(null);
 	const startPointerDrag = useWindowPointerDrag();
 	const entries = [
-		{ count: worktrees.length, id: "Worktrees", type: "worktrees" as const },
+		...(worktrees.length > 0
+			? [
+					{
+						count: worktrees.length.toLocaleString(),
+						id: "Worktrees",
+						type: "worktrees" as const,
+					},
+				]
+			: []),
 		...sections.map((section) => ({
-			count: section.count,
+			count: refSectionCountLabel(section),
 			id: section.label,
 			section,
 			type: "refs" as const,
@@ -82,6 +90,7 @@ export function RefsAccordion({
 						</RefsAccordionPane>
 						{isOpen && nextOpen ? (
 							<RefsPaneSplitter
+								label={`Resize ${entry.id} and ${nextOpen.id}`}
 								onPointerDown={(event) =>
 									startVerticalResize(
 										event,

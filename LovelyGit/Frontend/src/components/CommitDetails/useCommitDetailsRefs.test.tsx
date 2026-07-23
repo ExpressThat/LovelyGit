@@ -77,9 +77,11 @@ function response(refs: ReturnType<typeof ref>[]): RepositoryRefsResponse {
 		branchUpstreams: [],
 		compactRefsGzipBase64: null,
 		currentBranchName: "main",
+		isTagLimitReached: false,
 		refs,
 		remotePrefixes: ["origin"],
 		stashes: [],
+		tagLimit: 500,
 		worktrees: [],
 	};
 }

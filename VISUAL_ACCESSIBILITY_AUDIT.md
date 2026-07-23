@@ -32,7 +32,7 @@ matrix above.
 | New tab and recent repositories | Pending | Pending | Pending | Pending | Not started |
 | Clone repository flow | Pending | Pending | Pending | Pending | Not started |
 | Initialize repository flow | Pending | Pending | Pending | Pending | Not started |
-| Refs sidebar and worktrees | Pending | Pending | Pending | Pending | Not started |
+| Refs sidebar and worktrees | Complete | Complete | Complete | Complete | Audited |
 | Commit graph and grouped refs | Pending | Pending | Pending | Pending | Not started |
 | Commit context menus | Pending | Pending | Pending | Pending | Not started |
 | Branch and tag context menus | Pending | Pending | Pending | Pending | Not started |
@@ -238,6 +238,5 @@ matrix above.
 
 ## Active Iteration
 
-Commit details, committed-file diffs, and Working Changes drill-ins are
-complete. The working-tree evidence and decisions are recorded in
-[`docs/audits/commit-details-working-tree.md`](docs/audits/commit-details-working-tree.md).
+Refs and worktrees are complete. Evidence and decisions are recorded in
+[`docs/audits/refs-sidebar-worktrees.md`](docs/audits/refs-sidebar-worktrees.md).

@@ -90,7 +90,7 @@ export function RefPanelRow({
 	const branchButton = (
 		<Button
 			aria-disabled={!row}
-			className="h-7 min-w-0 justify-start gap-2 px-2 font-normal"
+			className="h-7 min-w-0 w-full justify-start gap-2 px-2 font-normal"
 			onClick={() => {
 				if (row) onSelectCommit(row);
 			}}

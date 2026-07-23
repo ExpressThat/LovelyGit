@@ -44,6 +44,22 @@ describe("WorktreeContextMenu", () => {
 			"aria-disabled",
 		);
 	});
+
+	it("names detached worktree menus with their path", async () => {
+		renderMenu(
+			{ ...linkedWorktree(), branchName: null, path: "C:/detached-copy" },
+			vi.fn(),
+		);
+
+		fireEvent.contextMenu(screen.getByRole("button", { name: "worktree row" }));
+
+		expect(
+			await screen.findByRole("menu", {
+				name: "Detached HEAD worktree at C:/detached-copy",
+			}),
+		).toBeInTheDocument();
+		expect(screen.getByTitle("C:/detached-copy")).toBeInTheDocument();
+	});
 });
 
 function renderMenu(

@@ -41,10 +41,16 @@ export function WorktreeContextMenu({
 			<ContextMenuTrigger onContextMenu={(event) => event.stopPropagation()}>
 				{children}
 			</ContextMenuTrigger>
-			<ContextMenuContent>
+			<ContextMenuContent aria-label={`${label} worktree at ${worktree.path}`}>
 				<ContextMenuGroup>
-					<ContextMenuLabel className="max-w-72 truncate font-mono">
-						{label}
+					<ContextMenuLabel className="grid max-w-72 gap-0.5">
+						<span className="truncate font-medium">{label}</span>
+						<span
+							className="truncate font-mono font-normal text-[10px] text-muted-foreground"
+							title={worktree.path}
+						>
+							{worktree.path}
+						</span>
 					</ContextMenuLabel>
 				</ContextMenuGroup>
 				<ContextMenuSeparator />

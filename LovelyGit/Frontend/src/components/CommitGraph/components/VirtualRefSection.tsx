@@ -19,7 +19,10 @@ export function VirtualRefSection({
 		overscan: 6,
 	});
 	return (
-		<div className="custom-scrollbar h-full overflow-y-auto" ref={scrollRef}>
+		<div
+			className="custom-scrollbar h-full overflow-x-hidden overflow-y-auto"
+			ref={scrollRef}
+		>
 			<div className="relative" style={{ height: virtualizer.getTotalSize() }}>
 				{virtualizer.getVirtualItems().map((virtualRow) => {
 					const item = section.items[virtualRow.index];

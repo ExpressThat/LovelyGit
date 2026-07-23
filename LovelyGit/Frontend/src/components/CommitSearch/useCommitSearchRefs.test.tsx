@@ -41,6 +41,7 @@ function response() {
 		branchUpstreams: [],
 		compactRefsGzipBase64: null,
 		currentBranchName: "main",
+		isTagLimitReached: false,
 		refs: [
 			{
 				commitHash: "a".repeat(40),
@@ -51,6 +52,7 @@ function response() {
 		],
 		remotePrefixes: [],
 		stashes: [],
+		tagLimit: 500,
 		worktrees: [],
 	};
 }

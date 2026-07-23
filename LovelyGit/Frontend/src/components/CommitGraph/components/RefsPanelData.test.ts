@@ -9,6 +9,7 @@ import {
 	buildRefPanelSections,
 	filterRefPanelSections,
 	refPanelItemToRefInfo,
+	refSectionCountLabel,
 } from "./RefsPanelData";
 
 describe("buildRefPanelSections", () => {
@@ -154,6 +155,25 @@ describe("buildRefPanelSections", () => {
 		expect(sections[0]?.items[0]?.name).toBe("branch/127");
 		expect(sections[0]?.items[0]?.row).toBe(refRowsByHash.get("hash-127"));
 		expect(elapsed).toBeLessThan(18);
+	});
+
+	it("labels a bounded tag set honestly before and after filtering", () => {
+		const sections = buildRefPanelSections({
+			currentBranchName: "main",
+			refs: [
+				repositoryRef("Tag", "release/one", "abc"),
+				repositoryRef("Tag", "release/two", "def"),
+			],
+			remotePrefixes: [],
+			rows: [],
+			tagLimit: 2,
+			tagLimitReached: true,
+		});
+
+		expect(refSectionCountLabel(sections[0])).toBe("2 max");
+		expect(
+			refSectionCountLabel(filterRefPanelSections(sections, "one")[0]),
+		).toBe("1/2 max");
 	});
 });
 
