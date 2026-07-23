@@ -12,7 +12,12 @@ vi.mock("@/lib/settings/settingsStore", () => ({
 describe("SlidingDetailsPanel", () => {
 	it("opens at the persisted pixel width with an accessible splitter", async () => {
 		render(
-			<SlidingDetailsPanel isOpen onClose={vi.fn()} title="Commit details">
+			<SlidingDetailsPanel
+				contentKey="commit:a"
+				isOpen
+				onClose={vi.fn()}
+				title="Commit details"
+			>
 				<p>Details</p>
 			</SlidingDetailsPanel>,
 		);
@@ -52,6 +57,7 @@ describe("SlidingDetailsPanel", () => {
 			<>
 				<button type="button">Commit row</button>
 				<SlidingDetailsPanel
+					contentKey="commit:a"
 					isOpen={false}
 					onClose={onClose}
 					title="Commit Details"
@@ -65,7 +71,12 @@ describe("SlidingDetailsPanel", () => {
 		rerender(
 			<>
 				<button type="button">Commit row</button>
-				<SlidingDetailsPanel isOpen onClose={onClose} title="Commit Details">
+				<SlidingDetailsPanel
+					contentKey="commit:a"
+					isOpen
+					onClose={onClose}
+					title="Commit Details"
+				>
 					<p>Details</p>
 				</SlidingDetailsPanel>
 			</>,
@@ -81,6 +92,7 @@ describe("SlidingDetailsPanel", () => {
 			<>
 				<button type="button">Commit row</button>
 				<SlidingDetailsPanel
+					contentKey="commit:a"
 					isOpen={false}
 					onClose={onClose}
 					title="Commit Details"
@@ -95,6 +107,7 @@ describe("SlidingDetailsPanel", () => {
 	it("stays mounted but hidden behind a compact drill-in", () => {
 		render(
 			<SlidingDetailsPanel
+				contentKey="workingChanges"
 				isCoveredOnCompact
 				isOpen
 				onClose={vi.fn()}
@@ -109,5 +122,65 @@ describe("SlidingDetailsPanel", () => {
 			"max-[1000px]:invisible",
 			"max-[1000px]:pointer-events-none",
 		);
+	});
+
+	it("starts a newly selected commit at the top", () => {
+		const { rerender } = render(
+			<SlidingDetailsPanel
+				contentKey="commit:a"
+				isOpen
+				onClose={vi.fn()}
+				title="Commit Details"
+			>
+				<p>First commit</p>
+			</SlidingDetailsPanel>,
+		);
+		const scrollRegion = document.querySelector("[data-details-panel-scroll]");
+		expect(scrollRegion).toBeInstanceOf(HTMLElement);
+		if (!(scrollRegion instanceof HTMLElement)) return;
+		scrollRegion.scrollTop = 120;
+
+		rerender(
+			<SlidingDetailsPanel
+				contentKey="commit:b"
+				isOpen
+				onClose={vi.fn()}
+				title="Commit Details"
+			>
+				<p>Second commit</p>
+			</SlidingDetailsPanel>,
+		);
+
+		expect(scrollRegion.scrollTop).toBe(0);
+	});
+
+	it("preserves scroll when the same details content updates", () => {
+		const { rerender } = render(
+			<SlidingDetailsPanel
+				contentKey="commit:a"
+				isOpen
+				onClose={vi.fn()}
+				title="Commit Details"
+			>
+				<p>Initial details</p>
+			</SlidingDetailsPanel>,
+		);
+		const scrollRegion = document.querySelector("[data-details-panel-scroll]");
+		expect(scrollRegion).toBeInstanceOf(HTMLElement);
+		if (!(scrollRegion instanceof HTMLElement)) return;
+		scrollRegion.scrollTop = 120;
+
+		rerender(
+			<SlidingDetailsPanel
+				contentKey="commit:a"
+				isOpen
+				onClose={vi.fn()}
+				title="Commit Details"
+			>
+				<p>Refreshed details</p>
+			</SlidingDetailsPanel>,
+		);
+
+		expect(scrollRegion.scrollTop).toBe(120);
 	});
 });

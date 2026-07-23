@@ -26,6 +26,11 @@ export function AppDetailsPanel({
 }) {
 	return (
 		<SlidingDetailsPanel
+			contentKey={
+				panel?.kind === "commit"
+					? `commit:${panel.commitHash}`
+					: (panel?.kind ?? "closed")
+			}
 			isCoveredOnCompact={Boolean(panel?.selectedFile)}
 			isOpen={Boolean(panel && repositoryId)}
 			onClose={() => onPanelChange(null)}

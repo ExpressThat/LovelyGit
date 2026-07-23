@@ -7,12 +7,14 @@ import { setSetting, useSetting } from "@/lib/settings/settingsStore";
 
 export function SlidingDetailsPanel({
 	children,
+	contentKey,
 	isCoveredOnCompact = false,
 	isOpen,
 	onClose,
 	title,
 }: {
 	children: ReactNode;
+	contentKey: string;
 	isCoveredOnCompact?: boolean;
 	isOpen: boolean;
 	onClose: () => void;
@@ -21,6 +23,7 @@ export function SlidingDetailsPanel({
 	const savedWidth = useSetting("DetailsPanelWidth");
 	const closeButtonRef = useRef<HTMLButtonElement>(null);
 	const compactOpenRef = useRef(false);
+	const contentScrollRef = useRef<HTMLDivElement>(null);
 	const returnFocusRef = useRef<HTMLElement | null>(null);
 	const wasOpenRef = useRef(false);
 	const resize = useHorizontalPanelResize({
@@ -54,6 +57,12 @@ export function SlidingDetailsPanel({
 			queueMicrotask(() => returnFocus?.focus());
 		}
 	}, [isOpen]);
+	useLayoutEffect(() => {
+		void contentKey;
+		if (isOpen && contentScrollRef.current) {
+			contentScrollRef.current.scrollTop = 0;
+		}
+	}, [contentKey, isOpen]);
 
 	return (
 		<AnimatePresence>
@@ -105,7 +114,11 @@ export function SlidingDetailsPanel({
 								<X aria-hidden="true" size={15} />
 							</button>
 						</header>
-						<div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto">
+						<div
+							className="custom-scrollbar min-h-0 flex-1 overflow-y-auto"
+							data-details-panel-scroll
+							ref={contentScrollRef}
+						>
 							{children}
 						</div>
 					</div>
