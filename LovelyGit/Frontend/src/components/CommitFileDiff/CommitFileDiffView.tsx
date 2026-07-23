@@ -1,4 +1,6 @@
-import { useLayoutEffect, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { RefreshCw } from "@/components/icons/lovelyIcons";
+import { Button } from "@/components/ui/button";
 import type {
 	CommitChangedFile,
 	CommitFileDiffResponse,
@@ -42,6 +44,10 @@ export function CommitFileDiffView({
 	const wrapLines = useSetting("CommitDiffWrapLines");
 	const ignoreWhitespace = useSetting("CommitDiffIgnoreWhitespace");
 	const [state, setState] = useState<DiffState>({ status: "loading" });
+	const [retryToken, setRetryToken] = useState(0);
+	const closeButtonRef = useRef<HTMLButtonElement>(null);
+	const retryRequestKeyRef = useRef<string | null>(null);
+	const titleId = useId();
 	const requestKey = commitFileDiffCacheKey({
 		commitHash,
 		comparisonCommitHash,
@@ -65,7 +71,11 @@ export function CommitFileDiffView({
 
 	useLayoutEffect(() => {
 		let isActive = true;
-		const cached = getCachedCommitFileDiff(requestKey);
+		const isExplicitRetry =
+			retryToken > 0 && retryRequestKeyRef.current === requestKey;
+		const cached = isExplicitRetry
+			? undefined
+			: getCachedCommitFileDiff(requestKey);
 		if (cached) {
 			setState({ status: "loaded", diff: cached });
 			return () => {
@@ -98,6 +108,7 @@ export function CommitFileDiffView({
 				}
 
 				cacheCommitFileDiffViews(requestKey, alternateViewKey, diff);
+				retryRequestKeyRef.current = null;
 				setState({ status: "loaded", diff });
 			})
 			.catch((error: unknown) => {
@@ -128,14 +139,41 @@ export function CommitFileDiffView({
 		repositoryId,
 		requestKey,
 		viewMode,
+		retryToken,
 	]);
 
+	useLayoutEffect(() => {
+		const returnFocus =
+			document.activeElement instanceof HTMLElement
+				? document.activeElement
+				: null;
+		closeButtonRef.current?.focus();
+		return () => returnFocus?.focus();
+	}, []);
+
+	useEffect(() => {
+		const closeOnEscape = (event: KeyboardEvent) => {
+			if (event.key !== "Escape" || event.defaultPrevented) {
+				return;
+			}
+			event.preventDefault();
+			onClose();
+		};
+		window.addEventListener("keydown", closeOnEscape);
+		return () => window.removeEventListener("keydown", closeOnEscape);
+	}, [onClose]);
+
 	return (
-		<section className="flex h-full min-w-0 flex-1 flex-col overflow-hidden border-l bg-background text-foreground">
+		<section
+			aria-labelledby={titleId}
+			className="flex h-full min-w-0 flex-1 flex-col overflow-hidden border-l bg-background text-foreground"
+		>
 			<CommitFileDiffHeader
+				closeButtonRef={closeButtonRef}
 				file={file}
 				onClose={onClose}
 				showStats={showFileStats}
+				titleId={titleId}
 			/>
 			{state.status === "loaded" ? (
 				<FinalNewlineNotice diff={state.diff} />
@@ -143,8 +181,24 @@ export function CommitFileDiffView({
 			<div className="min-h-0 flex-1 overflow-hidden bg-background">
 				{state.status === "loading" ? <LoadingDiff /> : null}
 				{state.status === "error" ? (
-					<div className="m-4 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-						{state.message}
+					<div
+						className="m-4 flex items-center justify-between gap-3 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
+						role="alert"
+					>
+						<span>{state.message}</span>
+						<Button
+							className="shrink-0"
+							onClick={() => {
+								retryRequestKeyRef.current = requestKey;
+								setRetryToken((token) => token + 1);
+							}}
+							size="sm"
+							type="button"
+							variant="outline"
+						>
+							<RefreshCw aria-hidden="true" className="size-4" />
+							Retry
+						</Button>
 					</div>
 				) : null}
 				{state.status === "loaded" ? (

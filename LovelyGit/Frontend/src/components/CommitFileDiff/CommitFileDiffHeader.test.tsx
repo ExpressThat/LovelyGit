@@ -26,6 +26,27 @@ it("keeps known line statistics for ordinary commit diffs", () => {
 	expect(screen.getByText("+0 -0")).toBeVisible();
 });
 
+it("keeps the filename independently visible from a long folder prefix", () => {
+	render(
+		<CommitFileDiffHeader
+			file={{
+				...file,
+				path: "a/very/long/folder/important-configuration.ts",
+			}}
+			onClose={vi.fn()}
+		/>,
+	);
+
+	expect(screen.getByText("a/very/long/folder/")).toHaveClass(
+		"min-w-0",
+		"truncate",
+	);
+	expect(screen.getByText("important-configuration.ts")).toHaveClass(
+		"shrink-0",
+		"truncate",
+	);
+});
+
 it("omits text display controls for binary files", () => {
 	render(
 		<CommitFileDiffHeader

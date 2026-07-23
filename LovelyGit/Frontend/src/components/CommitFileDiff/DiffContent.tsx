@@ -18,7 +18,7 @@ const LOADING_DIFF_ROWS = Array.from({ length: 16 }, (_, index) => ({
 
 export function LoadingDiff() {
 	return (
-		<div className="space-y-2 p-4">
+		<div aria-label="Loading file diff" className="space-y-2 p-4" role="status">
 			{LOADING_DIFF_ROWS.map((row) => (
 				<div
 					className="h-5 animate-pulse rounded bg-muted"
