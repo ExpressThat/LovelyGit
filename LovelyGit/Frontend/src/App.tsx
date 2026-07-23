@@ -1,13 +1,12 @@
 import "./App.css";
 import { useState } from "react";
 import { AnimatePresence, motion } from "@/lib/motion";
-import { AppCommitDetailsPanel } from "./AppCommitDetailsPanel";
+import { AppDetailsPanel } from "./AppDetailsPanel";
 import * as LazySurfaces from "./AppLazySurfaces";
 import { AppOverlaysContainer } from "./AppOverlaysContainer";
-import { commitDetailsPanel, panelTitle } from "./AppPanelState";
+import { commitDetailsPanel } from "./AppPanelState";
 import { preloadPrimarySettingsDialog } from "./AppPrimaryOverlays";
 import { CommitGraphLayer } from "./components/CommitGraph/CommitGraphLayer";
-import { SlidingDetailsPanel } from "./components/DetailsPanel/SlidingDetailsPanel";
 import { workspaceDrillInLayerClassName } from "./components/layout/workspaceLayering";
 import { TopNavBar } from "./components/TopNavBar/TopNavBar";
 import { useWorkingTreeChanges } from "./components/WorkingChanges/useWorkingTreeChanges";
@@ -168,69 +167,15 @@ function App() {
 							</motion.div>
 						)}
 					</div>
-					<SlidingDetailsPanel
-						isOpen={Boolean(scopedDetailsPanel && currentGitRepositoryId)}
-						onClose={() => setDetailsPanel(null)}
-						title={panelTitle(scopedDetailsPanel)}
-					>
-						{scopedDetailsPanel?.kind === "commit" && currentGitRepositoryId ? (
-							<AppCommitDetailsPanel
-								onOpenFileBlame={(file) =>
-									fileDiscovery.openBlame(
-										file.path,
-										scopedDetailsPanel.commitHash,
-									)
-								}
-								onOpenFileHistory={(file) =>
-									fileDiscovery.openHistory(
-										file.path,
-										scopedDetailsPanel.commitHash,
-									)
-								}
-								onPanelChange={setDetailsPanel}
-								panel={scopedDetailsPanel}
-								refreshToken={commitGraphRefreshToken}
-								repositoryId={currentGitRepositoryId}
-							/>
-						) : null}
-						{scopedDetailsPanel?.kind === "workingChanges" &&
-						currentGitRepositoryId ? (
-							<LazySurfaces.WorkingChangesSurface
-								changes={workingTreeChanges.changes}
-								paging={workingTreeChanges.paging}
-								error={
-									workingTreeChanges.status === "error"
-										? workingTreeChanges.message
-										: null
-								}
-								isLoading={
-									workingTreeChanges.status === "loading" ||
-									workingTreeChanges.isReloading
-								}
-								onRefresh={() => {
-									return workingTreeChanges.reload();
-								}}
-								onCommitSuccess={() => {
-									setCommitGraphRefreshToken((token) => token + 1);
-									return workingTreeChanges.reload();
-								}}
-								onOpenFileHistory={(file) =>
-									fileDiscovery.openHistory(file.path, null)
-								}
-								onOpenFileBlame={(file) =>
-									fileDiscovery.openBlame(file.path, null)
-								}
-								onSelectFile={(file) =>
-									setDetailsPanel({
-										kind: "workingChanges",
-										selectedFile: file,
-									})
-								}
-								repositoryId={currentGitRepositoryId}
-								totalCount={workingTreeChanges.totalCount}
-							/>
-						) : null}
-					</SlidingDetailsPanel>
+					<AppDetailsPanel
+						commitGraphRefreshToken={commitGraphRefreshToken}
+						fileDiscovery={fileDiscovery}
+						onCommitGraphRefreshTokenChange={setCommitGraphRefreshToken}
+						onPanelChange={setDetailsPanel}
+						panel={scopedDetailsPanel}
+						repositoryId={currentGitRepositoryId}
+						workingTreeChanges={workingTreeChanges}
+					/>
 				</div>
 			</main>
 			<AppOverlaysContainer

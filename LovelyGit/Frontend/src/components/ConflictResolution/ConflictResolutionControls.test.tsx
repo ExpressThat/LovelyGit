@@ -32,7 +32,7 @@ describe("ConflictResolutionView display controls", () => {
 		setSetting.mockReset();
 	});
 
-	it("requests the selected comparison and exposes a scrollable toolbar", async () => {
+	it("requests the selected comparison and exposes a wrapping toolbar", async () => {
 		send.mockResolvedValueOnce(response());
 		renderConflictView(vi.fn(), vi.fn());
 
@@ -48,7 +48,7 @@ describe("ConflictResolutionView display controls", () => {
 		});
 		expect(
 			screen.getByRole("toolbar", { name: "Diff display controls" }),
-		).toHaveClass("overflow-x-auto");
+		).toHaveClass("flex-wrap", "overflow-x-hidden");
 	});
 
 	it("routes full-file, wrapping, and whitespace controls to settings", async () => {

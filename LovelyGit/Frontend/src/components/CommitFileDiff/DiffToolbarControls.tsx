@@ -31,7 +31,7 @@ export function DiffToolbarControls({
 	return (
 		<div
 			className={cn(
-				"diff-toolbar custom-scrollbar flex h-10 items-center justify-start overflow-x-auto overflow-y-hidden border-t bg-card/60 px-3 lg:justify-center",
+				"diff-toolbar flex min-h-10 flex-wrap items-center justify-start gap-1.5 overflow-x-hidden border-t bg-card/60 px-3 py-1 lg:justify-center",
 				className,
 			)}
 			role="toolbar"
@@ -116,7 +116,7 @@ function ContextLinesControl({
 	};
 
 	return (
-		<div className="diff-toolbar-control ml-2 inline-flex h-8 shrink-0 items-center gap-1 rounded-md border bg-background px-2 text-xs text-muted-foreground">
+		<div className="diff-toolbar-control inline-flex h-8 shrink-0 items-center gap-1 rounded-md border bg-background px-2 text-xs text-muted-foreground">
 			<span className="diff-toolbar-context-label">Context</span>
 			<div className="ml-1 inline-flex h-6 overflow-hidden rounded border bg-card text-foreground">
 				<Button
@@ -149,7 +149,7 @@ function ContextLinesControl({
 
 function ToolbarGroup({ children }: { children: ReactNode }) {
 	return (
-		<div className="diff-toolbar-control ml-2 first:ml-0 inline-flex shrink-0 rounded-md border bg-background p-0.5">
+		<div className="diff-toolbar-control inline-flex shrink-0 rounded-md border bg-background p-0.5">
 			{children}
 		</div>
 	);

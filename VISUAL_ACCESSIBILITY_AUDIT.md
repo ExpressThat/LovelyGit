@@ -87,6 +87,12 @@ matrix above.
   independent scrolling.
 - Confirmed every visible interactive node has a non-empty accessible name at
   compact and full desktop sizes.
+- Verified the expanded commit composer with 40 staged and 70 working files at
+  900×650 and 600×400. Its file-list minimum now prevents virtual rows from
+  painting beneath the composer, while panel scrolling keeps Commit reachable.
+- Verified the working-file diff drill-in and Back flow at 1440×900 and
+  900×650. Compact drill-ins hide the full-screen details panel while keeping
+  it mounted, so returning preserves the panel state.
 - Verified clean CMG page-error and error-console gates.
 - Commits: `f09bacf3` and this compact-height follow-up.
 
@@ -156,6 +162,23 @@ matrix above.
   clipping a complete section below the viewport. This fallback appears only
   when the compact section minimums cannot fit and does not add observers or
   viewport-driven React state.
+- While the commit composer is expanded, retain enough list height for both
+  section minimums. This prevents virtual content from escaping its region;
+  the existing outer fallback scroll handles the additional height.
+
+### Compact Diff Drill-ins
+
+- Keep the details panel mounted beneath a commit or working-file drill-in so
+  list scroll, selection, and composer state survive Back.
+- At compact widths, hide that panel with responsive CSS while the drill-in is
+  active. The diff then receives the whole workspace without stale details
+  chrome covering it; desktop continues to show both surfaces side by side.
+- Let diff-toolbar groups wrap rather than introducing horizontal scrolling.
+  Every existing control and accessible label remains available, and the
+  behavior is CSS-only with no resize observers or viewport state.
+- The production root bundle moved from 718.05 kB / 229.48 kB gzip to
+  718.71 kB / 229.76 kB gzip; the working-changes lazy chunk moved from
+  50.76 kB / 16.04 kB gzip to 50.84 kB / 16.07 kB gzip.
 
 ## Active Iteration
 

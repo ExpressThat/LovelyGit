@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { render } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import type {
 	WorkingTreeChangedFile,
@@ -32,6 +32,32 @@ it("keeps every section reachable when the panel is shorter than its minimum lay
 	expect(container.querySelector("[data-working-changes-panel]")).toHaveClass(
 		"overflow-y-auto",
 	);
+});
+
+it("keeps file sections out of the expanded commit composer", () => {
+	const changes = response();
+	changes.unmerged = [];
+	const { container } = render(
+		<WorkingChangesPanel
+			changes={changes}
+			error={null}
+			isLoading={false}
+			onCommitSuccess={vi.fn()}
+			onOpenFileBlame={vi.fn()}
+			onOpenFileHistory={vi.fn()}
+			onRefresh={vi.fn()}
+			onSelectFile={vi.fn()}
+			repositoryId="repo"
+			totalCount={2}
+		/>,
+	);
+
+	fireEvent.click(
+		screen.getByRole("button", { name: /Commit staged changes/ }),
+	);
+	expect(
+		container.querySelector("[data-working-changes-list-region]"),
+	).toHaveClass("min-h-[168px]", "overflow-hidden");
 });
 
 function response(): WorkingTreeChangesResponse {

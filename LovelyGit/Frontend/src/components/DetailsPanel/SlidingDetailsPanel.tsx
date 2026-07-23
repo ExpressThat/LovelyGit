@@ -7,11 +7,13 @@ import { setSetting, useSetting } from "@/lib/settings/settingsStore";
 
 export function SlidingDetailsPanel({
 	children,
+	isCoveredOnCompact = false,
 	isOpen,
 	onClose,
 	title,
 }: {
 	children: ReactNode;
+	isCoveredOnCompact?: boolean;
 	isOpen: boolean;
 	onClose: () => void;
 	title: string;
@@ -29,7 +31,11 @@ export function SlidingDetailsPanel({
 			{isOpen ? (
 				<motion.aside
 					animate={{ flexBasis: `${resize.width}px`, opacity: 1 }}
-					className="relative z-10 flex h-full shrink-0 overflow-hidden border-l bg-popover text-popover-foreground shadow-xl max-[1000px]:absolute max-[1000px]:inset-0 max-[1000px]:z-40 max-[1000px]:border-l-0"
+					className={`relative z-10 flex h-full shrink-0 overflow-hidden border-l bg-popover text-popover-foreground shadow-xl max-[1000px]:absolute max-[1000px]:inset-0 max-[1000px]:z-40 max-[1000px]:border-l-0 ${
+						isCoveredOnCompact
+							? "max-[1000px]:invisible max-[1000px]:pointer-events-none"
+							: ""
+					}`}
 					exit={{ flexBasis: "0px", opacity: 0 }}
 					initial={{ flexBasis: "0px", opacity: 0 }}
 					transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}

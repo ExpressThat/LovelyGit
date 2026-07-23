@@ -26,4 +26,23 @@ describe("SlidingDetailsPanel", () => {
 		expect(screen.getByText("Details")).toBeInTheDocument();
 		expect(aside).toHaveClass("max-[1000px]:absolute", "max-[1000px]:inset-0");
 	});
+
+	it("stays mounted but hidden behind a compact drill-in", () => {
+		render(
+			<SlidingDetailsPanel
+				isCoveredOnCompact
+				isOpen
+				onClose={vi.fn()}
+				title="Working changes"
+			>
+				<p>Preserved panel state</p>
+			</SlidingDetailsPanel>,
+		);
+
+		const aside = screen.getByText("Preserved panel state").closest("aside");
+		expect(aside).toHaveClass(
+			"max-[1000px]:invisible",
+			"max-[1000px]:pointer-events-none",
+		);
+	});
 });

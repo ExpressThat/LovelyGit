@@ -183,7 +183,10 @@ export function WorkingChangesPanel({
 				repositoryId={repositoryId}
 				workingTreeCount={paging?.totalCount ?? visibleChanges.totalCount}
 			/>
-			<div className="min-h-0 flex-1">
+			<div
+				className={`flex-1 overflow-hidden ${isCommitComposerOpen ? "min-h-[168px]" : "min-h-0"}`}
+				data-working-changes-list-region
+			>
 				<WorkingChangesList
 					conflictFiles={conflictFiles}
 					isBusy={controlsBusy}
