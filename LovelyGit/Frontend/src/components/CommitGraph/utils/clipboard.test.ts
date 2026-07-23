@@ -11,6 +11,7 @@ vi.mock("@/lib/toast", () => ({
 describe("copyToClipboard", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		document.body.innerHTML = "";
 		Object.defineProperty(navigator, "clipboard", {
 			configurable: true,
 			value: { writeText: vi.fn() },
@@ -24,6 +25,7 @@ describe("copyToClipboard", () => {
 	});
 
 	it("falls back to a temporary selection when WebView permission fails", async () => {
+		const trigger = focusedButton();
 		vi.mocked(navigator.clipboard.writeText).mockRejectedValueOnce(
 			new Error("Denied"),
 		);
@@ -31,15 +33,41 @@ describe("copyToClipboard", () => {
 		await copyToClipboard("C:/repo", "Repository path");
 		expect(document.execCommand).toHaveBeenCalledWith("copy");
 		expect(document.querySelector("textarea")).toBeNull();
+		expect(trigger).toHaveFocus();
 		expect(toast.success).toHaveBeenCalledWith("Repository path copied");
 	});
 
 	it("surfaces failure when both clipboard paths are unavailable", async () => {
+		const trigger = focusedButton();
 		vi.mocked(navigator.clipboard.writeText).mockRejectedValueOnce(
 			new Error("Denied"),
 		);
 		document.execCommand = vi.fn(() => false);
 		await copyToClipboard("C:/repo", "Repository path");
+		expect(trigger).toHaveFocus();
+		expect(toast.error).toHaveBeenCalledWith("Could not copy repository path");
+	});
+
+	it("removes the fallback and restores focus when execCommand throws", async () => {
+		const trigger = focusedButton();
+		vi.mocked(navigator.clipboard.writeText).mockRejectedValueOnce(
+			new Error("Denied"),
+		);
+		document.execCommand = vi.fn(() => {
+			throw new Error("Copy failed");
+		});
+
+		await copyToClipboard("C:/repo", "Repository path");
+
+		expect(document.querySelector("textarea")).toBeNull();
+		expect(trigger).toHaveFocus();
 		expect(toast.error).toHaveBeenCalledWith("Could not copy repository path");
 	});
 });
+
+function focusedButton() {
+	const button = document.createElement("button");
+	document.body.append(button);
+	button.focus();
+	return button;
+}

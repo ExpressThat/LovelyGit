@@ -18,14 +18,25 @@ export async function copyToClipboard(value: string, label: string) {
 }
 
 function copyWithSelection(value: string) {
+	const returnFocus =
+		document.activeElement instanceof HTMLElement
+			? document.activeElement
+			: null;
 	const textarea = document.createElement("textarea");
 	textarea.value = value;
 	textarea.setAttribute("readonly", "");
 	textarea.style.position = "fixed";
 	textarea.style.opacity = "0";
 	document.body.append(textarea);
-	textarea.select();
-	const copied = document.execCommand?.("copy") ?? false;
-	textarea.remove();
-	return copied;
+	try {
+		textarea.select();
+		return document.execCommand?.("copy") ?? false;
+	} catch {
+		return false;
+	} finally {
+		textarea.remove();
+		if (returnFocus?.isConnected) {
+			returnFocus.focus({ preventScroll: true });
+		}
+	}
 }
