@@ -38,6 +38,57 @@ public sealed class CommitFileDiffPreparationPairTests(ITestOutputHelper output)
         Assert.Same(
             pair.SideBySide.VirtualTextGzipBase64,
             pair.Combined.VirtualTextGzipBase64);
+        Assert.False(pair.SideBySide.OldMissingFinalNewline);
+        Assert.True(pair.SideBySide.NewMissingFinalNewline);
+    }
+
+    [Theory]
+    [InlineData("before\n", "after", false, true)]
+    [InlineData("before", "after\n", true, false)]
+    [InlineData("before", "after", true, true)]
+    [InlineData("", "", false, false)]
+    public void Responses_report_missing_final_newlines_without_scanning_rendered_rows(
+        string oldText,
+        string newText,
+        bool expectedOld,
+        bool expectedNew)
+    {
+        var source = Source(oldText, newText);
+
+        var pair = CommitFileDiffService.BuildResponsePairFromSource(
+            "abc123",
+            "sample.txt",
+            source);
+
+        Assert.Equal(expectedOld, pair.SideBySide.OldMissingFinalNewline);
+        Assert.Equal(expectedNew, pair.SideBySide.NewMissingFinalNewline);
+        Assert.Equal(expectedOld, pair.Combined.OldMissingFinalNewline);
+        Assert.Equal(expectedNew, pair.Combined.NewMissingFinalNewline);
+    }
+
+    [Fact]
+    public void Binary_responses_never_claim_text_newline_state()
+    {
+        var source = Source("before", "after") with { IsBinary = true };
+
+        var response = Build(source, CommitDiffViewMode.SideBySide);
+
+        Assert.False(response.OldMissingFinalNewline);
+        Assert.False(response.NewMissingFinalNewline);
+    }
+
+    [Fact]
+    public void Compact_response_keeps_final_newline_metadata_outside_the_payload()
+    {
+        var source = Source(
+            string.Concat(Enumerable.Repeat("before\n", 800)),
+            string.Concat(Enumerable.Repeat("after\n", 799)) + "after");
+
+        var response = Build(source, CommitDiffViewMode.SideBySide);
+
+        Assert.NotEmpty(response.CompactLinesGzipBase64);
+        Assert.False(response.OldMissingFinalNewline);
+        Assert.True(response.NewMissingFinalNewline);
     }
 
     [Fact]

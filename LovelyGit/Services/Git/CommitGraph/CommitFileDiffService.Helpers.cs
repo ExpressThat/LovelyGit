@@ -47,6 +47,18 @@ internal sealed partial class CommitFileDiffService : IDisposable
         };
     }
 
+    private static CommitFileDiffResponse ApplyFinalNewlineMetadata(
+        CommitFileDiffResponse response,
+        CommitFileDiffSource source)
+    {
+        response.OldMissingFinalNewline = IsMissingFinalNewline(source.OldText);
+        response.NewMissingFinalNewline = IsMissingFinalNewline(source.NewText);
+        return response;
+    }
+
+    private static bool IsMissingFinalNewline(string text) =>
+        text.Length > 0 && text[^1] is not '\r' and not '\n';
+
     private static string MakeDiffGateKey(
         Guid repositoryId,
         string commitHash,

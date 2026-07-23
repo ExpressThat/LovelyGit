@@ -112,6 +112,8 @@ function comparison(base: string, source: string): CommitFileDiffResponse {
 		viewMode: "SideBySide",
 		isBinary: false,
 		hasDifferences: true,
+		newMissingFinalNewline: false,
+		oldMissingFinalNewline: false,
 		isTruncated: false,
 		newLineEnding: null,
 		newLineEndingOverrides: [],

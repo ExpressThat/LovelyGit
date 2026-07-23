@@ -150,15 +150,17 @@ internal sealed partial class CommitFileDiffService : IDisposable
         if (DiffInputGuard.ShouldUseVirtualText(source.OldText, source.NewText)
             || DiffInputGuard.ShouldUseFastDiff(source.OldText, source.NewText))
         {
-            return CompactDiffPayloadBuilder.CompactIfUseful(LargeDiffPayloadBuilder.Build(
-                commitHash,
-                path,
-                source.Status,
-                viewMode,
-                ignoreWhitespace,
-                source.OldText,
-                source.NewText,
-                compressedSourceBundle));
+            return ApplyFinalNewlineMetadata(
+                CompactDiffPayloadBuilder.CompactIfUseful(LargeDiffPayloadBuilder.Build(
+                    commitHash,
+                    path,
+                    source.Status,
+                    viewMode,
+                    ignoreWhitespace,
+                    source.OldText,
+                    source.NewText,
+                    compressedSourceBundle)),
+                source);
         }
 
         var response = viewMode == CommitDiffViewMode.SideBySide
@@ -178,7 +180,9 @@ internal sealed partial class CommitFileDiffService : IDisposable
                 source.NewText,
                 source.Language,
                 ignoreWhitespace);
-        return CompactDiffPayloadBuilder.CompactIfUseful(response);
+        return ApplyFinalNewlineMetadata(
+            CompactDiffPayloadBuilder.CompactIfUseful(response),
+            source);
     }
 
     private static CommitFileDiffResponse BuildSideBySideResponse(

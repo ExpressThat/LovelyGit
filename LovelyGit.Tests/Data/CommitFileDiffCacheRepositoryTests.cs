@@ -56,4 +56,26 @@ public sealed class CommitFileDiffCacheRepositoryTests
         Assert.Equal("Added", response.VirtualChangeType);
         Assert.Equal(5_000, response.VirtualLineCount);
     }
+
+    [Fact]
+    public void ToResponse_PreservesFinalNewlineMetadata()
+    {
+        var cached = CommitFileDiffCacheRepository.CreateCacheEntry(
+            "id",
+            Guid.NewGuid(),
+            "commit",
+            "sample.txt",
+            new CommitFileDiffResponse
+            {
+                ViewMode = CommitDiffViewMode.Combined,
+                OldMissingFinalNewline = true,
+                NewMissingFinalNewline = false,
+            },
+            ignoreWhitespace: false);
+
+        var response = CommitFileDiffCacheRepository.ToResponse(cached, []);
+
+        Assert.True(response.OldMissingFinalNewline);
+        Assert.False(response.NewMissingFinalNewline);
+    }
 }

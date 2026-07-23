@@ -24,6 +24,10 @@ namespace ExpressThat.LovelyGit.Services.Data.Models.Git.CommitGraph
         public bool IsBinary { get; set; }
         [Column("hasdifferences")]
         public bool HasDifferences { get; set; }
+        [Column("oldmissingfinalnewline")]
+        public bool OldMissingFinalNewline { get; set; }
+        [Column("newmissingfinalnewline")]
+        public bool NewMissingFinalNewline { get; set; }
         [Column("linecount")]
         public int LineCount { get; set; }
         [Column("istruncated")]

@@ -130,9 +130,12 @@ matrix above.
 - Confirmed the changed-file list remains usable at short heights, every
   visible control retains an accessible name, and CMG reports no page or
   error-console failures.
-- Recorded two data-model follow-ups rather than hiding them in a visual patch:
-  exact renames currently appear as delete plus add, and the textual diff does
-  not yet call out a missing final newline.
+- Added an explicit, accessible Before/After notice when either committed
+  source lacks its final newline. It remains outside the line model, so line
+  numbers, diff colors, compact payloads, and virtualization stay unchanged.
+- Recorded exact-rename recognition as a separate data-model follow-up rather
+  than hiding it in a visual patch; exact renames currently appear as delete
+  plus add.
 - Commit: this audit iteration.
 
 ## Decision Log
@@ -210,8 +213,21 @@ matrix above.
 - Keep the binary explanation inside the same semantic card treatment as other
   non-textual diff states, with the normal header and Close action intact.
 
+### Missing Final Newlines
+
+- Represent final-newline absence as two explicit response booleans rather
+  than inserting synthetic diff rows or decoding compact payloads in React.
+  The native check examines only the final source character, and cached diffs
+  preserve the result.
+- Label the sides as Before and After in a compact semantic notice above the
+  rows. This is clearer than Git's bare backslash marker, works in both diff
+  layouts, and does not overload red/green change colors.
+- The root bundle remains 718.71 kB / 229.76 kB gzip. The already lazy-loaded
+  committed-file diff chunk moves from 6.70 kB / 2.88 kB gzip to
+  7.61 kB / 3.17 kB gzip.
+
 ## Active Iteration
 
 Commit details and committed-file diff audit complete. Exact rename
-recognition and missing-final-newline annotation are recorded follow-ups;
-working-tree diff auditing remains deliberately out of this iteration.
+recognition remains a recorded follow-up; working-tree diff auditing remains
+deliberately out of this iteration.

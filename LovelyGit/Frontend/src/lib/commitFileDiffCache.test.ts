@@ -17,6 +17,8 @@ const response = (path: string): CommitFileDiffResponse => ({
 	compactSourceBundleGzipBase64: "",
 	hasDifferences: true,
 	isBinary: false,
+	newMissingFinalNewline: false,
+	oldMissingFinalNewline: false,
 	isTruncated: false,
 	lines: [],
 	newLineEnding: null,

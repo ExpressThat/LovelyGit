@@ -12,6 +12,7 @@ import {
 import { useSetting } from "@/lib/settings/settingsStore";
 import { CommitFileDiffHeader } from "./CommitFileDiffHeader";
 import { DiffContent, LoadingDiff } from "./DiffContent";
+import { FinalNewlineNotice } from "./FinalNewlineNotice";
 
 type DiffState =
 	| { status: "loading" }
@@ -132,6 +133,9 @@ export function CommitFileDiffView({
 				onClose={onClose}
 				showStats={showFileStats}
 			/>
+			{state.status === "loaded" ? (
+				<FinalNewlineNotice diff={state.diff} />
+			) : null}
 			<div className="min-h-0 flex-1 overflow-hidden bg-background">
 				{state.status === "loading" ? <LoadingDiff /> : null}
 				{state.status === "error" ? (

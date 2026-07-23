@@ -108,14 +108,16 @@ internal sealed partial class CommitFileDiffService
             return (side, side with { ViewMode = CommitDiffViewMode.Combined });
         }
 
-        var uncompressedSide = BuildSideBySideResponse(
-            commitHash,
-            path,
-            source.Status,
-            source.OldText,
-            source.NewText,
-            source.Language,
-            ignoreWhitespace: false);
+        var uncompressedSide = ApplyFinalNewlineMetadata(
+            BuildSideBySideResponse(
+                commitHash,
+                path,
+                source.Status,
+                source.OldText,
+                source.NewText,
+                source.Language,
+                ignoreWhitespace: false),
+            source);
         var uncompressedCombined = BuildCombinedFromSideBySide(uncompressedSide);
         return (
             CompactDiffPayloadBuilder.CompactIfUseful(uncompressedSide),
