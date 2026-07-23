@@ -1,8 +1,10 @@
+import { useLayoutEffect, useRef } from "react";
 import { CommitSignatureBadge } from "@/components/CommitSignatureBadge";
 import type { CommitChangedFile } from "@/generated/types";
 import { formatDate, shortHash } from "../CommitGraph/utils/format";
 import { CommitDetailsChangedFilesList } from "./CommitDetailsChangedFilesList";
 import { CommitDetailsCopyButtons } from "./CommitDetailsCopyButtons";
+import { CommitDetailsError } from "./CommitDetailsError";
 import { CommitDetailsMessage } from "./CommitDetailsMessage";
 import { CommitDetailsRefs } from "./CommitDetailsRefs";
 import { CommitDetailsStats } from "./CommitDetailsStats";
@@ -37,6 +39,24 @@ export function CommitDetails({
 	);
 	const { state } = detailsState;
 	const refs = useCommitDetailsRefs(repositoryId, commitHash);
+	const loadedHeadingRef = useRef<HTMLHeadingElement>(null);
+	const retryButtonRef = useRef<HTMLButtonElement>(null);
+	const retryFocusPendingRef = useRef(false);
+	useLayoutEffect(() => {
+		if (!retryFocusPendingRef.current || state.status === "loading") return;
+		if (state.status === "error" || state.refreshError) {
+			retryButtonRef.current?.focus();
+		} else if (!state.isRefreshing) {
+			loadedHeadingRef.current?.focus();
+		}
+		if (state.status === "error" || !state.isRefreshing) {
+			retryFocusPendingRef.current = false;
+		}
+	}, [state]);
+	const retry = () => {
+		retryFocusPendingRef.current = true;
+		detailsState.retry();
+	};
 
 	if (state.status === "loading") {
 		return (
@@ -58,19 +78,13 @@ export function CommitDetails({
 
 	if (state.status === "error") {
 		return (
-			<div
-				className="m-4 flex items-center justify-between gap-3 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
-				role="alert"
-			>
-				<span>{state.message}</span>
-				<button
-					className="shrink-0 rounded border border-destructive/40 px-2 py-1 hover:bg-destructive/10"
-					onClick={detailsState.retry}
-					type="button"
-				>
-					Retry
-				</button>
-			</div>
+			<CommitDetailsError
+				className="m-3 min-[1000px]:m-4"
+				message={state.message}
+				onRetry={retry}
+				retryButtonRef={retryButtonRef}
+				title="Couldn’t load commit details"
+			/>
 		);
 	}
 
@@ -85,7 +99,11 @@ export function CommitDetails({
 					<span>{formatDate(details.date)}</span>
 					<CommitSignatureBadge kind={details.signatureKind} />
 				</div>
-				<h3 className="break-words text-base font-semibold leading-snug text-foreground [overflow-wrap:anywhere]">
+				<h3
+					className="break-words text-base font-semibold leading-snug text-foreground outline-none [overflow-wrap:anywhere]"
+					ref={loadedHeadingRef}
+					tabIndex={-1}
+				>
 					{title}
 				</h3>
 				<div className="break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">
@@ -102,19 +120,12 @@ export function CommitDetails({
 			/>
 
 			{state.refreshError ? (
-				<div
-					className="flex items-center justify-between gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-2 text-destructive text-xs"
-					role="alert"
-				>
-					<span>{state.refreshError}</span>
-					<button
-						className="shrink-0 rounded border border-destructive/40 px-2 py-1 hover:bg-destructive/10"
-						onClick={detailsState.retry}
-						type="button"
-					>
-						Retry
-					</button>
-				</div>
+				<CommitDetailsError
+					message={state.refreshError}
+					onRetry={retry}
+					retryButtonRef={retryButtonRef}
+					title="Couldn’t refresh commit details"
+				/>
 			) : null}
 
 			<CommitDetailsMessage message={details.message} />
