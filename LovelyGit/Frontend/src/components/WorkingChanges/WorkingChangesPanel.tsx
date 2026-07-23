@@ -182,6 +182,7 @@ export function WorkingChangesPanel({
 				onRepositoryChanged={onCommitSuccess}
 				repositoryId={repositoryId}
 				workingTreeCount={paging?.totalCount ?? visibleChanges.totalCount}
+				workingTreeRevision={changes}
 			/>
 			<div
 				className={`flex-1 overflow-hidden ${isCommitComposerOpen ? "min-h-[168px]" : "min-h-0"}`}

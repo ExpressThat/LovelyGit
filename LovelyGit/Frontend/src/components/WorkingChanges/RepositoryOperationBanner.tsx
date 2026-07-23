@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { LoaderCircle, Play, X } from "@/components/icons/lovelyIcons";
+import { X } from "@/components/icons/lovelyIcons";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -11,15 +11,15 @@ import {
 	AlertDialogMedia,
 	AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
-import type { GitRepositoryOperationKind } from "@/generated/types";
+import type {
+	GitRepositoryOperationKind,
+	WorkingTreeChangesResponse,
+} from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
 import { gitMutationTimeoutMs } from "@/lib/gitMutationTimeout";
 import { toast } from "@/lib/toast";
-import {
-	RepositoryOperationIcon,
-	repositoryOperationLabel,
-} from "./RepositoryOperationPresentation";
+import { repositoryOperationLabel } from "./RepositoryOperationPresentation";
+import { RepositoryOperationStatus } from "./RepositoryOperationStatus";
 
 export function RepositoryOperationBanner({
 	conflictCount,
@@ -27,12 +27,14 @@ export function RepositoryOperationBanner({
 	onRepositoryChanged,
 	repositoryId,
 	workingTreeCount,
+	workingTreeRevision,
 }: {
 	conflictCount: number;
 	onRefresh: () => Promise<void> | void;
 	onRepositoryChanged: () => Promise<void> | void;
 	repositoryId: string;
 	workingTreeCount: number;
+	workingTreeRevision: WorkingTreeChangesResponse | null;
 }) {
 	const [abortOpen, setAbortOpen] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -58,10 +60,11 @@ export function RepositoryOperationBanner({
 	}, [repositoryId]);
 
 	useEffect(() => {
+		void workingTreeRevision;
 		if (workingTreeCount >= 0) {
 			void loadOperation();
 		}
-	}, [loadOperation, workingTreeCount]);
+	}, [loadOperation, workingTreeCount, workingTreeRevision]);
 
 	if (!operation && !error) {
 		return null;
@@ -143,52 +146,15 @@ export function RepositoryOperationBanner({
 
 	return (
 		<>
-			<div className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2">
-				<div className="flex min-w-0 flex-1 items-center gap-2">
-					{operation ? <RepositoryOperationIcon operation={operation} /> : null}
-					<div className="min-w-0 flex-1">
-						<p className="font-medium text-xs">{label} in progress</p>
-						<p className="truncate text-muted-foreground text-[11px]">
-							{conflictCount > 0
-								? `Resolve and stage ${conflictCount} conflicted ${conflictCount === 1 ? "file" : "files"} before continuing.`
-								: "Continue to apply the staged resolution, or abort to restore the branch."}
-						</p>
-					</div>
-				</div>
-				<div className="ml-auto flex shrink-0 gap-1.5">
-					<Button
-						disabled={isBusy}
-						onClick={() => setAbortOpen(true)}
-						size="sm"
-						type="button"
-						variant="outline"
-					>
-						<X aria-hidden="true" />
-						Abort
-					</Button>
-					<Button
-						disabled={isBusy || conflictCount > 0}
-						onClick={() => void continueOperation()}
-						size="sm"
-						title={
-							conflictCount > 0
-								? "Resolve and stage all conflicts before continuing"
-								: `Continue ${label.toLowerCase()}`
-						}
-						type="button"
-					>
-						{isBusy ? (
-							<LoaderCircle aria-hidden="true" className="animate-spin" />
-						) : (
-							<Play aria-hidden="true" />
-						)}
-						Continue
-					</Button>
-				</div>
-				{error ? (
-					<p className="w-full text-destructive text-xs">{error}</p>
-				) : null}
-			</div>
+			<RepositoryOperationStatus
+				conflictCount={conflictCount}
+				error={error}
+				isBusy={isBusy}
+				label={label}
+				onAbort={() => setAbortOpen(true)}
+				onContinue={() => void continueOperation()}
+				operation={operation}
+			/>
 			<AlertDialog open={abortOpen} onOpenChange={setAbortOpen}>
 				<AlertDialogContent>
 					<AlertDialogHeader>
