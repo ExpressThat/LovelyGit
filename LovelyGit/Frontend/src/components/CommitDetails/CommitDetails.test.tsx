@@ -20,11 +20,15 @@ describe("CommitDetails", () => {
 			state: { status: "loading" },
 		});
 
-		renderDetails();
+		const { container } = renderDetails();
 
 		expect(
 			screen.getByRole("status", { name: "Loading commit details" }),
 		).toHaveAttribute("aria-live", "polite");
+		expect(container.querySelectorAll(".animate-pulse")).toHaveLength(3);
+		for (const skeleton of container.querySelectorAll(".animate-pulse")) {
+			expect(skeleton).toHaveClass("commit-details-loading-skeleton");
+		}
 	});
 
 	it("announces an initial failure and lets the user retry", async () => {

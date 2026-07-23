@@ -120,6 +120,12 @@
 	border-color: var(--popover);
 }
 
+@media (prefers-reduced-motion: reduce) {
+	.commit-details-loading-skeleton {
+		animation: none;
+	}
+}
+
 @layer components {
 	@media (max-width: 900px) {
 		.diff-toolbar-button {

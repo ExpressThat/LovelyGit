@@ -68,9 +68,9 @@ export function CommitDetails({
 			>
 				<span className="sr-only">Loading commit details</span>
 				<div aria-hidden="true" className="space-y-3">
-					<div className="h-4 w-40 animate-pulse rounded bg-muted" />
-					<div className="h-20 animate-pulse rounded bg-muted" />
-					<div className="h-40 animate-pulse rounded bg-muted" />
+					<div className="commit-details-loading-skeleton h-4 w-40 animate-pulse rounded bg-muted" />
+					<div className="commit-details-loading-skeleton h-20 animate-pulse rounded bg-muted" />
+					<div className="commit-details-loading-skeleton h-40 animate-pulse rounded bg-muted" />
 				</div>
 			</div>
 		);
