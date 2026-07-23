@@ -55,6 +55,7 @@ internal sealed class GetWorkingTreeFileDiffCommandResolver : CommandResponder<G
                 .GetFileDiffAsync(
                     foundRepo.Path,
                     command.Arguments.Path,
+                    command.Arguments.OldPath,
                     command.Arguments.Group,
                     command.Arguments.ViewMode,
                     command.Arguments.IgnoreWhitespace,

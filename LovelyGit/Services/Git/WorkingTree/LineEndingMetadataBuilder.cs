@@ -20,6 +20,8 @@ internal static class LineEndingMetadataBuilder
         response.NewLineEnding = newProfile.Default;
         response.OldLineEndingOverrides = oldProfile.Overrides;
         response.NewLineEndingOverrides = newProfile.Overrides;
+        response.OldMissingFinalNewline = IsMissingFinalNewline(oldBytes);
+        response.NewMissingFinalNewline = IsMissingFinalNewline(newBytes);
         return response;
     }
 
@@ -33,6 +35,9 @@ internal static class LineEndingMetadataBuilder
             : BuildOverrides(bytes, defaultKind);
         return new LineEndingProfile(Ending(defaultKind), overrides);
     }
+
+    private static bool IsMissingFinalNewline(ReadOnlySpan<byte> bytes) =>
+        !bytes.IsEmpty && bytes[^1] is not (byte)'\r' and not (byte)'\n';
 
     private static void Count(ReadOnlySpan<byte> bytes, Span<int> counts)
     {

@@ -68,6 +68,26 @@ describe("WorkingChangesList bulk actions", () => {
 				.closest("section"),
 		).not.toHaveAttribute("style");
 	});
+
+	it("constrains long paths to the section instead of creating a browser scrollbar", () => {
+		renderList(
+			[
+				file(
+					"src/a-very-long-directory-name/another-long-directory/日本語-file.txt",
+					"Unstaged",
+				),
+			],
+			[],
+		);
+
+		const section = screen
+			.getByRole("heading", { name: "Unstaged files (1)" })
+			.closest("section");
+		expect(section?.querySelector(".custom-scrollbar")).toHaveClass(
+			"overflow-x-hidden",
+			"overflow-y-auto",
+		);
+	});
 });
 
 function renderList(

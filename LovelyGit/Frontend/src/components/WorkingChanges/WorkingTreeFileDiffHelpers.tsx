@@ -1,4 +1,7 @@
-import type { CommitFileDiffLine } from "@/generated/types";
+import type {
+	CommitFileDiffLine,
+	WorkingTreeChangedFile,
+} from "@/generated/types";
 
 const loadingDiffRows = [
 	{ key: "row-a", width: 72 },
@@ -25,6 +28,16 @@ export function canStageLines(group: string) {
 
 export function canUnstageLines(group: string) {
 	return group === "Staged";
+}
+
+export function canMovePartialLines(file: WorkingTreeChangedFile) {
+	return (
+		!file.oldPath && (canStageLines(file.group) || canUnstageLines(file.group))
+	);
+}
+
+export function workingTreeDisplayPath(file: WorkingTreeChangedFile) {
+	return file.oldPath ? `${file.oldPath} → ${file.path}` : file.path;
 }
 
 export function workingOldText(line: CommitFileDiffLine) {

@@ -165,6 +165,7 @@ public sealed partial class CommandArgumentJsonContextTests
                 """
                 {
                   "repositoryId": "bd3d4c1a-5061-453c-abef-70a2aafa6050",
+                  "oldPath": "docs/README.md",
                   "path": "README.md",
                   "group": "Unstaged",
                   "viewMode": "Combined",
@@ -176,6 +177,7 @@ public sealed partial class CommandArgumentJsonContextTests
                 {
                     var arguments = Assert.IsType<GetWorkingTreeFileDiffArguments>(value);
                     Assert.Equal(RepositoryId, arguments.RepositoryId);
+                    Assert.Equal("docs/README.md", arguments.OldPath);
                     Assert.Equal("README.md", arguments.Path);
                     Assert.Equal(WorkingTreeChangeGroup.Unstaged, arguments.Group);
                     Assert.True(arguments.IgnoreWhitespace);

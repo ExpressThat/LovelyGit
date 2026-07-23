@@ -39,7 +39,7 @@ matrix above.
 | Commit details panel | Complete | Complete | Complete | Complete | Audited |
 | Working changes panel | Complete | Complete | Complete | Complete | Audited |
 | Commit file diffs | Complete | Complete | Complete | Complete | Audited |
-| Working-tree diffs | Pending | Pending | Pending | Pending | Not started |
+| Working-tree diffs | Complete | Complete | Complete | Complete | Audited |
 | Conflict resolution | Pending | Pending | Pending | Pending | Not started |
 | Stash workflows | Pending | Pending | Pending | Pending | Not started |
 | Branch comparison | Pending | Pending | Pending | Pending | Not started |
@@ -238,5 +238,6 @@ matrix above.
 
 ## Active Iteration
 
-Commit details and committed-file diff audit complete. Working-tree diff
-auditing remains deliberately out of this iteration.
+Commit details, committed-file diffs, and Working Changes drill-ins are
+complete. The working-tree evidence and decisions are recorded in
+[`docs/audits/commit-details-working-tree.md`](docs/audits/commit-details-working-tree.md).

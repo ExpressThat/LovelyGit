@@ -8,6 +8,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import type { WorkingTreeChangedFile } from "@/generated/types";
 import { FileHistoryContextMenu } from "../FileHistory/FileHistoryContextMenu";
+import { workingTreeDisplayPath } from "./WorkingTreeFileDiffHelpers";
 
 export function ChangedFileRow({
 	compact = false,
@@ -37,6 +38,7 @@ export function ChangedFileRow({
 	rowActionLabel?: string;
 }) {
 	const Icon = statusIcon(file.status, file.group);
+	const displayPath = workingTreeDisplayPath(file);
 	const handleFileClick = () => {
 		onSelect();
 	};
@@ -48,7 +50,7 @@ export function ChangedFileRow({
 			{onToggleSelected ? (
 				<div className="ml-1 inline-flex size-5 shrink-0 items-center justify-center">
 					<Checkbox
-						aria-label={`Select ${file.path}`}
+						aria-label={`Select ${displayPath}`}
 						checked={isSelected}
 						onClick={(event) => event.stopPropagation()}
 						onCheckedChange={onToggleSelected}
@@ -73,7 +75,7 @@ export function ChangedFileRow({
 				path={file.path}
 			>
 				<button
-					className={`flex min-w-0 flex-1 items-center gap-2 text-left ${compact ? "py-1" : "py-1.5"}`}
+					className={`flex w-full min-w-0 flex-1 items-center gap-2 text-left ${compact ? "py-1" : "py-1.5"}`}
 					onClick={handleFileClick}
 					type="button"
 				>
@@ -91,9 +93,9 @@ export function ChangedFileRow({
 					>
 						<div
 							className="truncate font-mono text-xs text-foreground"
-							title={file.path}
+							title={displayPath}
 						>
-							{file.path}
+							{displayPath}
 						</div>
 						<div
 							className={`${compact ? "shrink-0 rounded bg-muted px-1 py-0.5 text-[9px]" : "text-[10px]"} uppercase text-muted-foreground`}

@@ -96,6 +96,7 @@ public record GetWorkingTreeFileDiffArguments
 {
     public Guid RepositoryId { get; set; }
     public string Path { get; set; } = string.Empty;
+    public string? OldPath { get; set; }
     public WorkingTreeChangeGroup Group { get; set; }
     public CommitDiffViewMode ViewMode { get; set; } = CommitDiffViewMode.SideBySide;
     public bool IgnoreWhitespace { get; set; }

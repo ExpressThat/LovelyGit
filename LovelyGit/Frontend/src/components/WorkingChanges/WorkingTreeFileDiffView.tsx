@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
 import type {
 	CommitFileDiffLine,
 	CommitFileDiffResponse,
@@ -7,10 +8,10 @@ import type {
 import { sendRequestWithResponse } from "@/lib/commands";
 import { useSetting } from "@/lib/settings/settingsStore";
 import { DiffContent } from "../CommitFileDiff/DiffContent";
+import { FinalNewlineNotice } from "../CommitFileDiff/FinalNewlineNotice";
 import { WorkingTreeDiffHeader } from "./WorkingTreeDiffHeader";
 import {
-	canStageLines,
-	canUnstageLines,
+	canMovePartialLines,
 	isChangedLine,
 	isSameDiffLine,
 	LoadingDiff,
@@ -21,7 +22,7 @@ import {
 } from "./WorkingTreePartialStageCommands";
 
 type DiffState =
-	| { status: "loading" }
+	| { status: "loading"; attempt: number }
 	| { status: "error"; message: string }
 	| { status: "loaded"; diff: CommitFileDiffResponse };
 
@@ -41,29 +42,28 @@ export function WorkingTreeFileDiffView({
 	const lineDisplayMode = useSetting("CommitDiffLineDisplayMode");
 	const wrapLines = useSetting("CommitDiffWrapLines");
 	const ignoreWhitespace = useSetting("CommitDiffIgnoreWhitespace");
-	const [state, setState] = useState<DiffState>({ status: "loading" });
+	const [state, setState] = useState<DiffState>({
+		status: "loading",
+		attempt: 0,
+	});
 	const [isLineActionBusy, setIsLineActionBusy] = useState(false);
-
-	const fetchDiff = useCallback(
-		() =>
-			sendRequestWithResponse({
-				commandType: "GetWorkingTreeFileDiff",
-				arguments: {
-					path: file.path,
-					group: file.group,
-					ignoreWhitespace,
-					repositoryId,
-					viewMode,
-				},
-			}),
-		[file.group, file.path, ignoreWhitespace, repositoryId, viewMode],
-	);
+	const [retryNonce, setRetryNonce] = useState(0);
 
 	useEffect(() => {
 		let isActive = true;
-		setState({ status: "loading" });
+		setState({ status: "loading", attempt: retryNonce });
 
-		fetchDiff()
+		sendRequestWithResponse({
+			commandType: "GetWorkingTreeFileDiff",
+			arguments: {
+				path: file.path,
+				oldPath: file.oldPath,
+				group: file.group,
+				ignoreWhitespace,
+				repositoryId,
+				viewMode,
+			},
+		})
 			.then((diff) => {
 				if (!isActive) {
 					return;
@@ -93,7 +93,15 @@ export function WorkingTreeFileDiffView({
 		return () => {
 			isActive = false;
 		};
-	}, [fetchDiff]);
+	}, [
+		file.group,
+		file.oldPath,
+		file.path,
+		ignoreWhitespace,
+		repositoryId,
+		retryNonce,
+		viewMode,
+	]);
 
 	const moveLines = async (
 		kind: "stage" | "unstage",
@@ -157,12 +165,30 @@ export function WorkingTreeFileDiffView({
 
 	return (
 		<section className="flex h-full min-w-0 flex-1 flex-col overflow-hidden border-l bg-background text-foreground">
-			<WorkingTreeDiffHeader file={file} onClose={onClose} />
+			<WorkingTreeDiffHeader
+				file={file}
+				isBinary={
+					state.status === "loaded" ? state.diff.isBinary : file.isBinary
+				}
+				onClose={onClose}
+			/>
+			{state.status === "loaded" ? (
+				<FinalNewlineNotice diff={state.diff} />
+			) : null}
 			<div className="min-h-0 flex-1 overflow-hidden bg-background">
 				{state.status === "loading" ? <LoadingDiff /> : null}
 				{state.status === "error" ? (
 					<div className="m-4 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-						{state.message}
+						<p>{state.message}</p>
+						<Button
+							className="mt-3"
+							onClick={() => setRetryNonce((value) => value + 1)}
+							size="sm"
+							type="button"
+							variant="outline"
+						>
+							Retry
+						</Button>
 					</div>
 				) : null}
 				{state.status === "loaded" ? (
@@ -171,13 +197,25 @@ export function WorkingTreeFileDiffView({
 						diff={state.diff}
 						isLineActionBusy={isLineActionBusy}
 						lineDisplayMode={lineDisplayMode}
-						onStageLine={canStageLines(file.group) ? stageLine : undefined}
-						onStageHunk={canStageLines(file.group) ? stageHunk : undefined}
+						onStageLine={
+							canMovePartialLines(file) && file.group !== "Staged"
+								? stageLine
+								: undefined
+						}
+						onStageHunk={
+							canMovePartialLines(file) && file.group !== "Staged"
+								? stageHunk
+								: undefined
+						}
 						onUnstageLine={
-							canUnstageLines(file.group) ? unstageLine : undefined
+							canMovePartialLines(file) && file.group === "Staged"
+								? unstageLine
+								: undefined
 						}
 						onUnstageHunk={
-							canUnstageLines(file.group) ? unstageHunk : undefined
+							canMovePartialLines(file) && file.group === "Staged"
+								? unstageHunk
+								: undefined
 						}
 						wrapLines={wrapLines}
 					/>

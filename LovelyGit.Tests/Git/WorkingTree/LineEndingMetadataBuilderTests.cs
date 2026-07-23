@@ -57,6 +57,8 @@ public sealed class LineEndingMetadataBuilderTests
         Assert.Equal("\r\n", response.NewLineEnding);
         Assert.Empty(response.OldLineEndingOverrides);
         Assert.Equal([(800 * 4) + 3], response.NewLineEndingOverrides);
+        Assert.False(response.OldMissingFinalNewline);
+        Assert.True(response.NewMissingFinalNewline);
     }
 
     private static LineEndingProfile Analyze(string text) =>

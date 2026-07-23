@@ -82,7 +82,7 @@ export function WorkingChangesSection({
 			</header>
 			{collapsed ? null : (
 				<div
-					className="custom-scrollbar min-h-0 flex-1 overflow-y-auto"
+					className="custom-scrollbar min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
 					key={pageOffset}
 					ref={parentRef}
 				>

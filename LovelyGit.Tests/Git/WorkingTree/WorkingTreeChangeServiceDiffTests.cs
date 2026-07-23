@@ -67,6 +67,28 @@ public sealed class WorkingTreeChangeServiceDiffTests
     }
 
     [Fact]
+    public async Task GetFileDiffAsync_ReportsMissingFinalNewlineFromWorktreeBytes()
+    {
+        using var repository = TemporaryGitRepository.Create();
+        var service = new WorkingTreeChangeService();
+        await File.WriteAllTextAsync(
+            Path.Combine(repository.Path, "tracked.txt"),
+            "changed without newline",
+            CancellationToken.None);
+
+        var diff = await service.GetFileDiffAsync(
+            repository.Path,
+            "tracked.txt",
+            WorkingTreeChangeGroup.Unstaged,
+            CommitDiffViewMode.Combined,
+            ignoreWhitespace: false,
+            CancellationToken.None);
+
+        Assert.False(diff.OldMissingFinalNewline);
+        Assert.True(diff.NewMissingFinalNewline);
+    }
+
+    [Fact]
     public async Task GetFileDiffAsync_TypeScriptSyntaxSpansUseTokenOffsets()
     {
         using var repository = TemporaryGitRepository.Create();
@@ -94,6 +116,31 @@ public sealed class WorkingTreeChangeServiceDiffTests
             line.SyntaxSpans,
             span => span.Scope == "String"
                 && line.Text.Substring(span.Start, span.Length).Contains("LovelyGit syntax", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task GetFileDiffAsync_UsesTheOriginalPathForAStagedRename()
+    {
+        using var repository = TemporaryGitRepository.Create();
+        var git = new GitCliService();
+        await git.ExecuteBufferedAsync(
+            ["mv", "tracked.txt", "renamed-日本語.txt"],
+            repository.Path);
+        var service = new WorkingTreeChangeService();
+
+        var diff = await service.GetFileDiffAsync(
+            repository.Path,
+            "renamed-日本語.txt",
+            "tracked.txt",
+            WorkingTreeChangeGroup.Staged,
+            CommitDiffViewMode.Combined,
+            ignoreWhitespace: false,
+            CancellationToken.None);
+
+        Assert.Equal("Renamed", diff.Status);
+        Assert.False(diff.HasDifferences);
+        Assert.DoesNotContain(diff.Lines, line => line.ChangeType == "Inserted");
+        Assert.DoesNotContain(diff.Lines, line => line.ChangeType == "Deleted");
     }
 
     private sealed class TemporaryGitRepository : IDisposable

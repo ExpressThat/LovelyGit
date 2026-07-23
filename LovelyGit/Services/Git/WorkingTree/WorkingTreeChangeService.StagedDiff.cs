@@ -1,0 +1,74 @@
+using ExpressThat.LovelyGit.Services.Git.CommitGraph.Models;
+using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
+using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser.Refs;
+
+namespace ExpressThat.LovelyGit.Services.Git.WorkingTree;
+
+internal sealed partial class WorkingTreeChangeService
+{
+    private static async Task<CommitFileDiffResponse> BuildStagedFileDiffAsync(
+        string repositoryPath,
+        string path,
+        string? oldPath,
+        CommitDiffViewMode viewMode,
+        bool ignoreWhitespace,
+        CancellationToken cancellationToken)
+    {
+        var paths = await GitRepositoryDiscovery.ResolveRepositoryPathsAsync(
+            repositoryPath, cancellationToken).ConfigureAwait(false);
+        var objectFormat = await GitRepositoryDiscovery.ReadObjectFormatAsync(
+            paths.GitDirectory, cancellationToken).ConfigureAwait(false);
+        var entries = await new GitIndexReader().ReadEntriesForPathAsync(
+            paths.WorktreeGitDirectory, objectFormat, path, cancellationToken).ConfigureAwait(false);
+        var indexEntry = entries.FirstOrDefault(entry => entry.Stage == 0);
+        var head = await GitHeadReader.ReadAsync(
+            paths.WorktreeGitDirectory, paths.GitDirectory, objectFormat, cancellationToken)
+            .ConfigureAwait(false);
+        using var objectStore = new GitObjectStore(paths.GitDirectory, objectFormat);
+        GitTreeFile? headFile = null;
+        if (head.Target is { } headTarget)
+        {
+            var commitData = await objectStore.ReadObjectAsync(headTarget, cancellationToken)
+                .ConfigureAwait(false);
+            if (commitData.Kind != GitObjectKind.Commit)
+            {
+                throw new InvalidDataException($"Object is not a commit: {headTarget}");
+            }
+
+            var treeId = GitObjectParsers
+                .ParseCommitTraversalHeader(headTarget, commitData.Data)
+                .TreeHash;
+            if (treeId is { } value)
+            {
+                headFile = await objectStore.TryGetTreeFileAsync(
+                        value,
+                        oldPath ?? path,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+            }
+        }
+
+        var oldBytes = headFile == null
+            ? Array.Empty<byte>()
+            : await TryReadBlobBytesAsync(
+                objectStore, headFile.ObjectId, headFile.Mode, cancellationToken).ConfigureAwait(false)
+                ?? Array.Empty<byte>();
+        var newBytes = indexEntry == null
+            ? Array.Empty<byte>()
+            : await TryReadBlobBytesAsync(
+                objectStore, indexEntry.ObjectId, indexEntry.Mode, cancellationToken).ConfigureAwait(false)
+                ?? Array.Empty<byte>();
+        var status = headFile != null
+            && indexEntry != null
+            && oldPath != null
+            && !string.Equals(oldPath, path, StringComparison.Ordinal)
+                ? "Renamed"
+                : headFile == null
+                    ? "Added"
+                    : indexEntry == null
+                        ? "Deleted"
+                        : "Modified";
+        return BuildDiffResponse(
+            "WORKTREE", path, status, viewMode, ignoreWhitespace, oldBytes, newBytes);
+    }
+}
