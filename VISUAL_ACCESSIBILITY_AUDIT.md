@@ -33,7 +33,7 @@ matrix above.
 | Clone repository flow | Pending | Pending | Pending | Pending | Not started |
 | Initialize repository flow | Pending | Pending | Pending | Pending | Not started |
 | Refs sidebar and worktrees | Complete | Complete | Complete | Complete | Audited |
-| Commit graph and grouped refs | Pending | Pending | Pending | Pending | Not started |
+| Commit graph and grouped refs | Complete | Complete | Complete | Complete | Audited |
 | Commit context menus | Pending | Pending | Pending | Pending | Not started |
 | Branch and tag context menus | Pending | Pending | Pending | Pending | Not started |
 | Commit details panel | Complete | Complete | Complete | Complete | Audited |
@@ -238,5 +238,6 @@ matrix above.
 
 ## Active Iteration
 
-Refs and worktrees are complete. Evidence and decisions are recorded in
-[`docs/audits/refs-sidebar-worktrees.md`](docs/audits/refs-sidebar-worktrees.md).
+The commit graph and grouped refs are complete. Evidence and decisions are
+recorded in
+[`docs/audits/commit-graph-grouped-refs.md`](docs/audits/commit-graph-grouped-refs.md).

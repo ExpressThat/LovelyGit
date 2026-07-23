@@ -39,12 +39,17 @@ describe("RefCell", () => {
 		render(<Cell row={row()} />);
 
 		const visibleRefGroup = screen.getByRole("button", {
-			name: /Show 3 grouped references/,
+			name: /Show all 4 reference groups/,
 		});
+		expect(visibleRefGroup).toHaveClass("shrink-0");
 		expect(visibleRefGroup).toHaveTextContent("main");
 		expect(visibleRefGroup).not.toHaveTextContent("+3");
 		const hiddenCount = screen.getByText("+3");
 		expect(hiddenCount).toBeVisible();
+		expect(hiddenCount).toHaveAttribute(
+			"title",
+			"3 additional reference groups",
+		);
 		await user.hover(hiddenCount);
 		expect(screen.queryByTitle("origin/release")).not.toBeInTheDocument();
 		await user.hover(visibleRefGroup);
@@ -70,9 +75,15 @@ describe("RefCell", () => {
 		render(<Cell row={value} />);
 
 		await user.hover(
-			screen.getByRole("button", { name: /Show 9999 grouped references/ }),
+			screen.getByRole("button", {
+				name: /Show all 10000 reference groups/,
+			}),
 		);
-		const popup = await screen.findByLabelText(/^References at/);
+		const popup = await screen.findByLabelText(/^Reference groups at/);
+		expect(popup).toHaveClass(
+			"w-80",
+			"max-w-[calc(var(--available-width)-0.5rem)]",
+		);
 		const virtualList = popup.querySelector("[data-ref-hover-list='virtual']");
 		expect(virtualList).toBeInTheDocument();
 		expect(virtualList).toHaveClass("overflow-x-hidden", "overflow-y-auto");

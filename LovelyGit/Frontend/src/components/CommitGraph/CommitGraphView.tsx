@@ -91,6 +91,7 @@ export function CommitGraphView({
 		graphContentWidth,
 		graphScrollerRef,
 		graphScrollLeft,
+		graphViewportWidth,
 		handleResizeStart,
 		scrollRef,
 		setGraphScrollLeft,
@@ -158,6 +159,7 @@ export function CommitGraphView({
 						) : null}
 
 						<div
+							id="commit-graph-history"
 							ref={scrollRef}
 							className="custom-scrollbar relative min-h-0 w-full flex-1 overflow-x-hidden overflow-y-auto bg-[repeating-linear-gradient(to_bottom,var(--background)_0,var(--background)_21px,var(--card)_21px,var(--card)_22px)]"
 						>
@@ -196,7 +198,9 @@ export function CommitGraphView({
 							contentWidth={graphContentWidth}
 							onScrollLeftChange={setGraphScrollLeft}
 							scrollerRef={graphScrollerRef}
+							scrollLeft={graphScrollLeft}
 							templateColumns={templateColumns}
+							viewportWidth={graphViewportWidth}
 						/>
 					</div>
 				</div>

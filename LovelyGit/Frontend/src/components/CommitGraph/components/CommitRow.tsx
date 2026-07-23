@@ -128,14 +128,12 @@ export function CommitRow({
 		);
 	}
 
-	const commitButton = (
-		<button
-			className={`${rowClassName} w-full cursor-pointer border-0 p-0 text-left text-inherit focus-visible:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring`}
-			onClick={(event) => onSelect(row, event)}
+	const commitRow = (
+		<div
+			className={`${rowClassName} w-full`}
 			onPointerEnter={detailsPrefetch.start}
 			onPointerLeave={detailsPrefetch.cancel}
 			style={{ gridTemplateColumns: templateColumns }}
-			type="button"
 		>
 			<Column className="px-[6px] py-[2px]">
 				<RefCell
@@ -152,23 +150,29 @@ export function CommitRow({
 					tagRemoteName={tagRemoteName}
 				/>
 			</Column>
-			<Column className="bg-card/60">
-				<GraphCell
-					graphContentWidth={graph.contentWidth}
-					graphScrollLeft={graph.scrollLeft}
-					row={row}
-				/>
-			</Column>
-			<Column className="px-2">
-				<CommitMessage row={row} />
-			</Column>
-			<Column className="px-2">
-				<HashCell row={row} />
-			</Column>
-			<Column className="px-2" isLast>
-				<AuthorCell row={row} />
-			</Column>
-		</button>
+			<button
+				className="col-span-4 grid h-full min-w-0 cursor-pointer grid-cols-subgrid border-0 p-0 text-left text-inherit focus-visible:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+				onClick={(event) => onSelect(row, event)}
+				type="button"
+			>
+				<Column className="bg-card/60">
+					<GraphCell
+						graphContentWidth={graph.contentWidth}
+						graphScrollLeft={graph.scrollLeft}
+						row={row}
+					/>
+				</Column>
+				<Column className="px-2">
+					<CommitMessage row={row} />
+				</Column>
+				<Column className="px-2">
+					<HashCell row={row} />
+				</Column>
+				<Column className="px-2" isLast>
+					<AuthorCell row={row} />
+				</Column>
+			</button>
+		</div>
 	);
 
 	return (
@@ -200,7 +204,7 @@ export function CommitRow({
 			repositoryId={repositoryId}
 			row={row}
 		>
-			{commitButton}
+			{commitRow}
 		</CommitContextMenu>
 	);
 }

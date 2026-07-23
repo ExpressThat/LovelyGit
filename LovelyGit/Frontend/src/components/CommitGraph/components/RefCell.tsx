@@ -92,7 +92,7 @@ function RefGroupPreview({
 		<>
 			<PreviewCard.Root>
 				<PreviewCard.Trigger
-					aria-label={`Show ${groupView.hiddenCount} grouped references at ${pillProps.commitHash}`}
+					aria-label={`Show all ${groups.length} reference groups at ${pillProps.commitHash}`}
 					closeDelay={180}
 					delay={100}
 					onClick={(event) => {
@@ -101,7 +101,7 @@ function RefGroupPreview({
 					}}
 					render={
 						<motion.div
-							className="min-w-0 cursor-pointer rounded-[3px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+							className="min-w-0 shrink-0 cursor-pointer rounded-[3px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
 							whileHover={{ scale: reduceMotion ? 1 : 1.02 }}
 						/>
 					}
@@ -118,8 +118,8 @@ function RefGroupPreview({
 						sideOffset={4}
 					>
 						<PreviewCard.Popup
-							aria-label={`References at ${pillProps.commitHash.slice(0, 7)}`}
-							className="w-fit min-w-32 max-w-[min(32rem,var(--available-width))] origin-(--transform-origin) rounded-md border bg-popover p-1.5 text-popover-foreground shadow-xl data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95"
+							aria-label={`Reference groups at ${pillProps.commitHash.slice(0, 7)}`}
+							className="w-80 max-w-[calc(var(--available-width)-0.5rem)] origin-(--transform-origin) rounded-md border bg-popover p-1.5 text-popover-foreground shadow-xl data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95"
 						>
 							<RefGroupHoverList
 								{...pillProps}
@@ -139,7 +139,7 @@ function HiddenRefCount({ count }: { count: number }) {
 	return (
 		<span
 			className="inline-flex h-[14px] shrink-0 items-center rounded-[3px] border bg-muted px-1 font-semibold text-[9px] text-muted-foreground shadow-sm"
-			title={`${count} additional references`}
+			title={`${count} additional reference groups`}
 		>
 			+{count}
 		</span>

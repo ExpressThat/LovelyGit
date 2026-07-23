@@ -123,6 +123,7 @@ export function useCommitGraphViewport({
 		graphContentWidth,
 		graphScrollerRef,
 		graphScrollLeft,
+		graphViewportWidth: widths.graph,
 		handleResizeStart,
 		scrollRef,
 		setGraphScrollLeft,
