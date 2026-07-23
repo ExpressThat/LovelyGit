@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useId, useRef } from "react";
 import {
 	EyeOff,
 	FileSearch,
@@ -19,6 +19,7 @@ import { preloadFileBlameDialog } from "@/lib/fileBlameDialogLoader";
 export function FileHistoryContextMenu({
 	children,
 	canBlame = true,
+	enableKeyboardTrigger = false,
 	onOpenBlame,
 	onOpen,
 	path,
@@ -28,6 +29,7 @@ export function FileHistoryContextMenu({
 }: {
 	children: ReactNode;
 	canBlame?: boolean;
+	enableKeyboardTrigger?: boolean;
 	onOpenBlame: () => void;
 	onOpen: () => void;
 	path: string;
@@ -35,18 +37,53 @@ export function FileHistoryContextMenu({
 	onIgnoreLocal?: () => void;
 	onIgnoreShared?: () => void;
 }) {
+	const menuId = useId();
+	const keyboardOpenRef = useRef(false);
 	return (
-		<ContextMenu>
+		<ContextMenu
+			onOpenChangeComplete={(open) => {
+				if (open && keyboardOpenRef.current) {
+					document
+						.getElementById(menuId)
+						?.querySelector<HTMLElement>(
+							'[role="menuitem"]:not([aria-disabled="true"])',
+						)
+						?.focus();
+				}
+				keyboardOpenRef.current = false;
+			}}
+		>
 			<ContextMenuTrigger
 				className="block w-full"
 				onContextMenuCapture={preloadFileBlameDialog}
 				onFocusCapture={preloadFileBlameDialog}
+				onKeyDown={
+					enableKeyboardTrigger
+						? (event) => {
+								const isContextMenuKey = event.key === "ContextMenu";
+								const isShiftF10 = event.key === "F10" && event.shiftKey;
+								if (!isContextMenuKey && !isShiftF10) return;
+
+								event.preventDefault();
+								keyboardOpenRef.current = true;
+								const bounds = event.currentTarget.getBoundingClientRect();
+								event.currentTarget.dispatchEvent(
+									new MouseEvent("contextmenu", {
+										bubbles: true,
+										cancelable: true,
+										clientX: bounds.left + Math.min(bounds.width / 2, 16),
+										clientY: bounds.top + bounds.height / 2,
+									}),
+								);
+							}
+						: undefined
+				}
 				onMouseEnter={preloadFileBlameDialog}
 				onPointerEnter={preloadFileBlameDialog}
 			>
 				{children}
 			</ContextMenuTrigger>
-			<ContextMenuContent>
+			<ContextMenuContent aria-label={`Actions for ${path}`} id={menuId}>
 				<ContextMenuGroup>
 					<ContextMenuLabel className="max-w-64 truncate" title={path}>
 						{path}

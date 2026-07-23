@@ -10,6 +10,8 @@ describe("CommitDetailsMessage", () => {
 
 		const message = screen.getByText("x".repeat(500));
 		expect(message).toHaveClass(
+			"max-h-36",
+			"min-[1000px]:max-h-56",
 			"overflow-x-hidden",
 			"whitespace-pre-wrap",
 			"break-words",

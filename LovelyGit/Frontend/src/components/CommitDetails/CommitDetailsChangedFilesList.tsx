@@ -41,23 +41,28 @@ export function CommitDetailsChangedFilesList({
 	}
 	if (files.length <= VIRTUALIZE_AFTER) {
 		return (
-			<section
+			<ul
 				aria-label="Changed files"
-				className="custom-scrollbar overflow-x-hidden overflow-y-auto"
+				className="custom-scrollbar list-none overflow-x-hidden overflow-y-auto p-0"
 				data-changed-files-list="ordinary"
 				style={{ height: `${getChangedFileListHeight(files.length)}px` }}
 			>
-				{files.map((file) =>
-					changedFileItem(
-						file,
-						hasLineStats,
-						onOpenBlame,
-						onOpenHistory,
-						onSelectFile,
-						changedFileKey(file),
-					),
-				)}
-			</section>
+				{files.map((file, index) => (
+					<li
+						aria-posinset={index + 1}
+						aria-setsize={files.length}
+						key={changedFileKey(file)}
+					>
+						{changedFileItem(
+							file,
+							hasLineStats,
+							onOpenBlame,
+							onOpenHistory,
+							onSelectFile,
+						)}
+					</li>
+				))}
+			</ul>
 		);
 	}
 
@@ -97,15 +102,15 @@ function VirtualChangedFilesList({
 	const listHeight = getChangedFileListHeight(files.length);
 
 	return (
-		<section
-			aria-label="Changed files"
+		<div
 			className="custom-scrollbar overflow-x-hidden overflow-y-auto"
 			data-changed-files-list="virtual"
 			ref={parentRef}
 			style={{ height: `${listHeight}px` }}
 		>
-			<div
-				className="relative"
+			<ul
+				aria-label="Changed files"
+				className="relative list-none p-0"
 				style={{ height: `${virtualizer.getTotalSize()}px` }}
 			>
 				{virtualRows.map((virtualRow) => {
@@ -115,7 +120,9 @@ function VirtualChangedFilesList({
 					}
 
 					return (
-						<div
+						<li
+							aria-posinset={virtualRow.index + 1}
+							aria-setsize={files.length}
 							className="absolute left-0 right-0"
 							key={changedFileKey(file)}
 							style={{ transform: `translateY(${virtualRow.start}px)` }}
@@ -127,11 +134,11 @@ function VirtualChangedFilesList({
 								onOpenHistory,
 								onSelectFile,
 							)}
-						</div>
+						</li>
 					);
 				})}
-			</div>
-		</section>
+			</ul>
+		</div>
 	);
 }
 
@@ -145,6 +152,7 @@ function changedFileItem(
 ) {
 	return (
 		<FileHistoryContextMenu
+			enableKeyboardTrigger
 			key={key}
 			onOpenBlame={() => onOpenBlame(file)}
 			onOpen={() => onOpenHistory(file)}

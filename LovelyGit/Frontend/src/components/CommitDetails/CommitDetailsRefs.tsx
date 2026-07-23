@@ -31,24 +31,26 @@ export function CommitDetailsRefs({ refs }: { refs: RepositoryRefItem[] }) {
 				</span>
 			</div>
 			<div className="flex min-w-0 flex-wrap gap-1.5">
-				{visibleRefs.map((ref) => (
-					<CommitDetailsRefPill key={`${ref.kind}:${ref.name}`} refItem={ref} />
+				{visibleRefs.map((ref, index) => (
+					<CommitDetailsRefPill
+						className={
+							index === 0
+								? "max-[999px]:max-w-[calc(100%-5.5rem)]"
+								: "max-[999px]:hidden"
+						}
+						key={`${ref.kind}:${ref.name}`}
+						refItem={ref}
+					/>
 				))}
-				{isLarge ? (
-					<button
-						aria-expanded={expanded}
-						className="inline-flex items-center gap-1 rounded border bg-muted px-1.5 py-0.5 text-muted-foreground text-xs hover:bg-accent hover:text-accent-foreground"
+				{refs.length > 1 ? (
+					<ExpandReferencesButton
+						className={isLarge ? "" : "min-[1000px]:hidden"}
+						compactHiddenCount={refs.length - 1}
+						desktopHiddenCount={refs.length - PREVIEW_COUNT}
+						expanded={expanded}
 						onClick={() => setExpanded((current) => !current)}
-						type="button"
-					>
-						{expanded
-							? "Hide references"
-							: `+${refs.length - PREVIEW_COUNT} more`}
-						<ChevronDown
-							aria-hidden="true"
-							className={`size-3 transition-transform ${expanded ? "rotate-180" : ""}`}
-						/>
-					</button>
+						totalCount={refs.length}
+					/>
 				) : null}
 			</div>
 			<AnimatePresence initial={false}>
@@ -84,5 +86,50 @@ export function CommitDetailsRefs({ refs }: { refs: RepositoryRefItem[] }) {
 				) : null}
 			</AnimatePresence>
 		</section>
+	);
+}
+
+function ExpandReferencesButton({
+	className,
+	compactHiddenCount,
+	desktopHiddenCount,
+	expanded,
+	onClick,
+	totalCount,
+}: {
+	className: string;
+	compactHiddenCount: number;
+	desktopHiddenCount: number;
+	expanded: boolean;
+	onClick: () => void;
+	totalCount: number;
+}) {
+	return (
+		<button
+			aria-label={
+				expanded
+					? "Hide expanded references"
+					: `Show all ${totalCount.toLocaleString()} references`
+			}
+			aria-expanded={expanded}
+			className={`inline-flex items-center gap-1 rounded border bg-muted px-1.5 py-0.5 text-muted-foreground text-xs hover:bg-accent hover:text-accent-foreground ${className}`}
+			onClick={onClick}
+			type="button"
+		>
+			{expanded ? (
+				"Hide references"
+			) : (
+				<>
+					<span className="min-[1000px]:hidden">
+						+{compactHiddenCount} more
+					</span>
+					<span className="max-[999px]:hidden">+{desktopHiddenCount} more</span>
+				</>
+			)}
+			<ChevronDown
+				aria-hidden="true"
+				className={`size-3 transition-transform ${expanded ? "rotate-180" : ""}`}
+			/>
+		</button>
 	);
 }

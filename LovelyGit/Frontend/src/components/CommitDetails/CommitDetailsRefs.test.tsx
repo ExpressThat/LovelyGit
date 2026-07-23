@@ -22,7 +22,9 @@ describe("CommitDetailsRefs", () => {
 		expect(screen.getByTitle("main")).toBeVisible();
 		expect(screen.getByTitle("origin/main")).toBeVisible();
 		expect(screen.getByTitle("v1")).toBeVisible();
-		expect(screen.queryByRole("button")).not.toBeInTheDocument();
+		expect(
+			screen.getByRole("button", { name: "Show all 3 references" }),
+		).toHaveClass("min-[1000px]:hidden");
 		expect(document.querySelector("[data-commit-details-refs]")).toHaveClass(
 			"min-w-0",
 		);
@@ -34,18 +36,32 @@ describe("CommitDetailsRefs", () => {
 		render(<CommitDetailsRefs refs={manyRefs()} />);
 
 		expect(screen.getAllByTitle(/perf\/ref-/)).toHaveLength(3);
-		await user.click(screen.getByRole("button", { name: /\+9997 more/ }));
+		expect(screen.getByTitle("perf/ref-00000")).toHaveClass(
+			"max-[999px]:max-w-[calc(100%-5.5rem)]",
+		);
+		expect(screen.getByTitle("perf/ref-00001")).toHaveClass(
+			"max-[999px]:hidden",
+		);
+		const desktopExpand = screen.getByRole("button", {
+			name: "Show all 10,000 references",
+		});
+		expect(desktopExpand).not.toHaveClass("min-[1000px]:hidden");
+		await user.click(desktopExpand);
 		const list = document.querySelector(
 			"[data-commit-details-ref-list='virtual']",
 		);
 		expect(list).toBeInTheDocument();
+		expect(list?.querySelector("ul")).toHaveAccessibleName("All references");
+		expect(list?.querySelector("li")).toHaveAttribute("aria-setsize", "10000");
 		expect(list?.querySelectorAll("[title]").length).toBeLessThanOrEqual(10);
 	});
 
 	it("filters the virtual list and reports an empty result", async () => {
 		const user = userEvent.setup();
 		render(<CommitDetailsRefs refs={manyRefs()} />);
-		await user.click(screen.getByRole("button", { name: /\+9997 more/ }));
+		await user.click(
+			screen.getByRole("button", { name: "Show all 10,000 references" }),
+		);
 		const filter = screen.getByRole("textbox", {
 			name: "Filter commit references",
 		});

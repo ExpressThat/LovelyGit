@@ -40,18 +40,36 @@ export function CommitDetails({
 
 	if (state.status === "loading") {
 		return (
-			<div className="space-y-3 p-4">
-				<div className="h-4 w-40 animate-pulse rounded bg-muted" />
-				<div className="h-20 animate-pulse rounded bg-muted" />
-				<div className="h-40 animate-pulse rounded bg-muted" />
+			<div
+				aria-label="Loading commit details"
+				aria-live="polite"
+				className="space-y-3 p-4"
+				role="status"
+			>
+				<span className="sr-only">Loading commit details</span>
+				<div aria-hidden="true" className="space-y-3">
+					<div className="h-4 w-40 animate-pulse rounded bg-muted" />
+					<div className="h-20 animate-pulse rounded bg-muted" />
+					<div className="h-40 animate-pulse rounded bg-muted" />
+				</div>
 			</div>
 		);
 	}
 
 	if (state.status === "error") {
 		return (
-			<div className="m-4 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-				{state.message}
+			<div
+				className="m-4 flex items-center justify-between gap-3 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
+				role="alert"
+			>
+				<span>{state.message}</span>
+				<button
+					className="shrink-0 rounded border border-destructive/40 px-2 py-1 hover:bg-destructive/10"
+					onClick={detailsState.retry}
+					type="button"
+				>
+					Retry
+				</button>
 			</div>
 		);
 	}
@@ -60,7 +78,7 @@ export function CommitDetails({
 	const title = details.subject || "(no commit message)";
 
 	return (
-		<div className="space-y-4 p-4 text-left text-sm">
+		<div className="space-y-3 p-3 text-left text-sm min-[1000px]:space-y-4 min-[1000px]:p-4">
 			<section className="space-y-2">
 				<div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
 					<span className="font-mono">{shortHash(details.hash)}</span>
@@ -84,7 +102,10 @@ export function CommitDetails({
 			/>
 
 			{state.refreshError ? (
-				<div className="flex items-center justify-between gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-2 text-destructive text-xs">
+				<div
+					className="flex items-center justify-between gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-2 text-destructive text-xs"
+					role="alert"
+				>
 					<span>{state.refreshError}</span>
 					<button
 						className="shrink-0 rounded border border-destructive/40 px-2 py-1 hover:bg-destructive/10"

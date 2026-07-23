@@ -18,9 +18,18 @@ describe("CommitDetailsChangedFilesList", () => {
 		const onSelectFile = vi.fn();
 		render(<List files={files(3)} onSelectFile={onSelectFile} />);
 
-		const list = screen.getByRole("region", { name: "Changed files" });
+		const list = screen.getByRole("list", { name: "Changed files" });
 		expect(list).toHaveAttribute("data-changed-files-list", "ordinary");
 		expect(list).toHaveClass("overflow-x-hidden");
+		expect(within(list).getAllByRole("listitem")).toHaveLength(3);
+		expect(within(list).getAllByRole("listitem")[2]).toHaveAttribute(
+			"aria-posinset",
+			"3",
+		);
+		expect(within(list).getAllByRole("listitem")[2]).toHaveAttribute(
+			"aria-setsize",
+			"3",
+		);
 		expect(within(list).getAllByRole("button")).toHaveLength(3);
 		expect(within(list).getAllByRole("button")[0]).toHaveClass(
 			"min-w-0",
@@ -33,12 +42,19 @@ describe("CommitDetailsChangedFilesList", () => {
 	it("bounds maximum commits while retaining the complete scroll range", () => {
 		render(<List files={files(2_000)} />);
 
-		const list = screen.getByRole("region", { name: "Changed files" });
-		expect(list).toHaveAttribute("data-changed-files-list", "virtual");
+		const list = screen.getByRole("list", { name: "Changed files" });
+		expect(list.parentElement).toHaveAttribute(
+			"data-changed-files-list",
+			"virtual",
+		);
 		expect(within(list).getAllByRole("button")).toHaveLength(10);
+		expect(within(list).getAllByRole("listitem")[0]).toHaveAttribute(
+			"aria-setsize",
+			"2000",
+		);
 		expect(within(list).getByTitle("src/file-0000.txt")).toBeInTheDocument();
 		expect(within(list).queryByTitle("src/file-1999.txt")).toBeNull();
-		expect(list.firstElementChild).toHaveStyle({ height: "84000px" });
+		expect(list).toHaveStyle({ height: "84000px" });
 	});
 
 	it("shows a complete Unicode rename path and returns the renamed file", () => {

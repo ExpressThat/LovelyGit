@@ -31,20 +31,26 @@ export function CommitDetailsRefList({ refs }: { refs: RepositoryRefItem[] }) {
 			ref={scrollRef}
 			style={{ height: Math.min(MAX_HEIGHT, refs.length * ROW_HEIGHT + 8) }}
 		>
-			<div className="relative" style={{ height: virtualizer.getTotalSize() }}>
+			<ul
+				aria-label="All references"
+				className="relative list-none p-0"
+				style={{ height: virtualizer.getTotalSize() }}
+			>
 				{visibleRows.map((row) => {
 					const ref = refs[row.index];
 					return ref ? (
-						<div
+						<li
+							aria-posinset={row.index + 1}
+							aria-setsize={refs.length}
 							className="absolute inset-x-0 flex h-7 items-center px-1"
 							key={`${ref.kind}:${ref.name}`}
 							style={{ transform: `translateY(${row.start}px)` }}
 						>
 							<CommitDetailsRefPill refItem={ref} wide />
-						</div>
+						</li>
 					) : null;
 				})}
-			</div>
+			</ul>
 		</div>
 	);
 }

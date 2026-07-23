@@ -72,4 +72,38 @@ describe("FileHistoryContextMenu", () => {
 		expect(onIgnoreShared).toHaveBeenCalledOnce();
 		expect(onIgnoreLocal).not.toHaveBeenCalled();
 	});
+
+	it.each([
+		{ key: "F10", shiftKey: true },
+		{ key: "ContextMenu", shiftKey: false },
+	])("opens from $key and focuses the first file action", async (keyPress) => {
+		const user = userEvent.setup();
+		render(
+			<FileHistoryContextMenu
+				enableKeyboardTrigger
+				onOpen={vi.fn()}
+				onOpenBlame={vi.fn()}
+				path="src/keyboard-file.ts"
+			>
+				<button type="button">src/keyboard-file.ts</button>
+			</FileHistoryContextMenu>,
+		);
+		const trigger = screen.getByRole("button", {
+			name: "src/keyboard-file.ts",
+		});
+		trigger.focus();
+
+		await user.keyboard(
+			keyPress.shiftKey ? "{Shift>}{F10}{/Shift}" : "{ContextMenu}",
+		);
+
+		expect(
+			await screen.findByRole("menu", {
+				name: "Actions for src/keyboard-file.ts",
+			}),
+		).toBeVisible();
+		expect(
+			screen.getByRole("menuitem", { name: "View file history" }),
+		).toHaveFocus();
+	});
 });
