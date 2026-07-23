@@ -18,7 +18,49 @@ it("explains an exact rename without implying a content modification", () => {
 	expect(
 		screen.getByText("File contents are unchanged; only the path changed."),
 	).toBeVisible();
+	expect(
+		screen.getByText("There are no text edits to review for this rename."),
+	).toBeVisible();
 });
+
+it("distinguishes a binary change from a failed diff request", () => {
+	renderDiff({
+		hasDifferences: true,
+		isBinary: true,
+		status: "Modified",
+	});
+
+	expect(
+		screen.getByRole("status", {
+			name: "Binary file diff is not available.",
+		}),
+	).toHaveTextContent(
+		"The file changed, but its binary contents cannot be rendered as text.",
+	);
+});
+
+it("explains why an oversized diff was intentionally skipped", () => {
+	renderDiff({
+		isTruncated: true,
+		status: "Modified",
+		truncationMessage: "This fixture exceeds the safe rendering limit.",
+	});
+
+	expect(
+		screen.getByRole("status", { name: "Diff too large to display" }),
+	).toHaveTextContent("This fixture exceeds the safe rendering limit.");
+});
+
+function renderDiff(overrides: Partial<CommitFileDiffResponse>) {
+	render(
+		<DiffContent
+			contextLines={3}
+			diff={{ ...response(), ...overrides }}
+			lineDisplayMode="Changes"
+			wrapLines={false}
+		/>,
+	);
+}
 
 function response(): CommitFileDiffResponse {
 	return {

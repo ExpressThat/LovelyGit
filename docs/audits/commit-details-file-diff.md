@@ -29,6 +29,14 @@ keyboard return, and captured page/console diagnostics were inspected.
 - Existing semantic add/remove colors, syntax sections, line numbers, view
   modes, wrapping, whitespace control, context control, and horizontal source
   scrolling were preserved.
+- Binary, exact-rename, oversized, and no-text results share one compact
+  status presentation with a state-specific icon, concise title, and
+  explanation. These are successful loaded states rather than request errors,
+  and their `status` semantics make that result available to assistive
+  technology.
+- Missing-final-newline notices remain separate from diff colors. They identify
+  the affected side before the line grid without pretending that the missing
+  terminator is another source line.
 
 ## Visual Results
 
@@ -43,6 +51,12 @@ overview remains visible beside the diff. Pure renames show the full old and
 new identities with an explicit unchanged-content message. Deleted files keep
 their source lines and removal colors while the new side remains empty.
 
+The binary state was additionally checked at 700 px and 1440 px. Its card
+remains one compact row at both sizes and explicitly distinguishes unsupported
+binary rendering from a failed request. The final-newline fixture retains both
+line numbers and add/remove colors while announcing only the affected `After`
+side.
+
 ## Evidence
 
 Screenshots:
@@ -52,8 +66,17 @@ Screenshots:
 - `artifacts/commit-details-diff-final-1440.png`
 - `artifacts/commit-details-diff-rename-final-1440.png`
 - `artifacts/commit-details-diff-deleted-final-1440.png`
+- `artifacts/commit-details-binary-final-700.png`
+- `artifacts/commit-details-binary-final-1440.png`
+- `artifacts/commit-details-rename-state-final-1440.png`
+- `artifacts/commit-details-missing-newline-before-900.png`
 
 The fixture and isolated LovelyGit data directory live under `artifacts/`; no
 user repository or application database was used. Focused tests cover loading,
 retry, naming, filename retention, Escape, and focus restoration. Every native
 journey finished with clean page-error and console-error gates.
+
+The root bundle remained 724.55 kB and fell from 231.82 kB to 231.81 kB gzip
+between the two production builds. The lazy diff-content chunk grew by 0.39 kB
+gzip for the shared status layout and icon references; no per-row components,
+observers, retained data, or additional requests were introduced.

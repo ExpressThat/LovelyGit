@@ -1,3 +1,9 @@
+import {
+	AlertTriangle,
+	File,
+	FileArchive,
+	FileDiff,
+} from "@/components/icons/lovelyIcons";
 import type {
 	CommitFileDiffLine,
 	CommitFileDiffResponse,
@@ -6,6 +12,7 @@ import { CombinedDiff } from "./CombinedDiff";
 import { CompactDiffContent } from "./CompactDiffContent";
 import { hasCompactLinePayload } from "./compactLinePayload";
 import { buildDiffHunkLookupIfActionable } from "./DiffHunkActions";
+import { DiffMessageState } from "./DiffMessageState";
 import { type DiffDisplayRow, getContextualDiffRows } from "./DiffRows";
 import { SideBySideDiff } from "./SideBySideDiff";
 import { VirtualTextDiff } from "./VirtualTextDiff";
@@ -53,26 +60,35 @@ export function DiffContent({
 }) {
 	if (diff.isTruncated) {
 		return (
-			<div className="m-4 rounded-md border bg-card p-4 text-sm text-muted-foreground">
+			<DiffMessageState
+				icon={<AlertTriangle aria-hidden="true" className="size-4" />}
+				title="Diff too large to display"
+			>
 				{diff.truncationMessage ||
-					"Diff skipped because the file is too large."}
-			</div>
+					"LovelyGit skipped rendering this file to keep the interface responsive."}
+			</DiffMessageState>
 		);
 	}
 
 	if (diff.isBinary) {
 		return (
-			<div className="m-4 rounded-md border bg-card p-4 text-sm text-muted-foreground">
-				Binary file diff is not available.
-			</div>
+			<DiffMessageState
+				icon={<FileArchive aria-hidden="true" className="size-4" />}
+				title="Binary file diff is not available."
+			>
+				The file changed, but its binary contents cannot be rendered as text.
+			</DiffMessageState>
 		);
 	}
 
 	if (diff.status === "Renamed" && !diff.hasDifferences) {
 		return (
-			<div className="m-4 rounded-md border bg-card p-4 text-sm text-muted-foreground">
-				File contents are unchanged; only the path changed.
-			</div>
+			<DiffMessageState
+				icon={<File aria-hidden="true" className="size-4" />}
+				title="File contents are unchanged; only the path changed."
+			>
+				There are no text edits to review for this rename.
+			</DiffMessageState>
 		);
 	}
 
@@ -100,9 +116,12 @@ export function DiffContent({
 
 	if (diff.lines.length === 0 || !diff.hasDifferences) {
 		return (
-			<div className="m-4 rounded-md border bg-card p-4 text-sm text-muted-foreground">
-				No textual differences.
-			</div>
+			<DiffMessageState
+				icon={<FileDiff aria-hidden="true" className="size-4" />}
+				title="No textual differences."
+			>
+				This comparison does not contain renderable text changes.
+			</DiffMessageState>
 		);
 	}
 
