@@ -45,7 +45,7 @@ export function ChangedFileRow({
 
 	return (
 		<div
-			className={`group/file-row flex w-full items-center gap-2 border-b text-left hover:bg-accent/60 last:border-b-0 ${compact ? "min-h-8" : "min-h-9"}`}
+			className={`group/file-row flex w-full items-center gap-2 border-b text-left hover:bg-accent/60 last:border-b-0 ${compact ? "min-h-7" : "min-h-9"}`}
 		>
 			{onToggleSelected ? (
 				<div className="ml-1 inline-flex size-5 shrink-0 items-center justify-center">
@@ -75,7 +75,7 @@ export function ChangedFileRow({
 				path={file.path}
 			>
 				<button
-					className={`flex w-full min-w-0 flex-1 items-center gap-2 text-left ${compact ? "py-1" : "py-1.5"}`}
+					className={`flex w-full min-w-0 flex-1 items-center gap-2 text-left ${compact ? "py-0.5" : "py-1.5"}`}
 					onClick={handleFileClick}
 					type="button"
 				>

@@ -24,7 +24,15 @@ describe("SlidingDetailsPanel", () => {
 		expect(aside).not.toBeNull();
 		await waitFor(() => expect(aside).toHaveStyle({ flexBasis: "440px" }));
 		expect(screen.getByText("Details")).toBeInTheDocument();
-		expect(aside).toHaveClass("max-[1000px]:absolute", "max-[1000px]:inset-0");
+		expect(aside).toHaveClass(
+			"min-w-80",
+			"shrink",
+			"max-[1000px]:absolute",
+			"max-[1000px]:inset-0",
+		);
+		expect(
+			screen.getByText("Details").parentElement?.parentElement,
+		).toHaveClass("w-full", "min-w-0");
 	});
 
 	it("stays mounted but hidden behind a compact drill-in", () => {

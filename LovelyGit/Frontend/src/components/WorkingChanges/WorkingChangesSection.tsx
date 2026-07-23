@@ -8,7 +8,7 @@ import { ChangedFileRow } from "./WorkingChangedFileRow";
 import { WorkingChangesPager } from "./WorkingChangesPager";
 import { fileKey } from "./WorkingChangesPanelParts";
 
-const ROW_HEIGHT = 32;
+const ROW_HEIGHT = 28;
 
 export function WorkingChangesSection({
 	actions,
@@ -48,7 +48,7 @@ export function WorkingChangesSection({
 			data-working-changes-section={title.toLowerCase()}
 			style={sectionStyle(files.length, collapsed, pinned, weight)}
 		>
-			<header className="flex min-h-9 shrink-0 flex-wrap items-center justify-between gap-1.5 border-b px-2 py-1.5">
+			<header className="flex min-h-8 shrink-0 flex-wrap items-center justify-between gap-1.5 border-b px-2 py-1">
 				<button
 					aria-expanded={!collapsed}
 					className="flex min-w-0 items-center gap-1 rounded-sm text-left text-sm font-semibold text-foreground hover:text-primary disabled:pointer-events-none"
@@ -67,7 +67,7 @@ export function WorkingChangesSection({
 						{title} ({totalCount})
 					</h3>
 				</button>
-				<div className="flex flex-wrap items-center justify-end gap-1.5">
+				<div className="flex flex-wrap items-center justify-end gap-1.5 [&>button]:h-6">
 					{onPageChange && !collapsed ? (
 						<WorkingChangesPager
 							isBusy={isBusy}
@@ -175,8 +175,8 @@ function sectionStyle(
 ) {
 	if (collapsed || fileCount === 0) return undefined;
 	if (pinned)
-		return { flex: "none", height: Math.min(142, 38 + fileCount * ROW_HEIGHT) };
-	return { flexBasis: 0, flexGrow: weight, minHeight: 76 };
+		return { flex: "none", height: Math.min(128, 32 + fileCount * ROW_HEIGHT) };
+	return { flexBasis: 0, flexGrow: weight, minHeight: 68 };
 }
 
 function canSelect(file: WorkingTreeChangedFile) {

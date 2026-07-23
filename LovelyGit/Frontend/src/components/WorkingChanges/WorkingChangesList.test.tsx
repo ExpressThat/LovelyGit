@@ -88,6 +88,17 @@ describe("WorkingChangesList bulk actions", () => {
 			"overflow-y-auto",
 		);
 	});
+
+	it("keeps bulk controls compact so both lists retain more vertical space", () => {
+		renderList([file("working.txt", "Unstaged")], []);
+
+		expect(
+			screen.getByRole("button", { name: "Stage all changes" }),
+		).toHaveClass("h-7");
+		expect(
+			screen.getByRole("button", { name: "Unstage all changes" }).parentElement,
+		).toHaveClass("[&>button]:h-6");
+	});
 });
 
 function renderList(

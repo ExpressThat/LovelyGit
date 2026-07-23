@@ -41,3 +41,22 @@ console entries.
 
 The fixture repository was purpose-built under `artifacts/`; LovelyGit and
 other user repositories were not used for Git workflow testing.
+
+## Dense List Follow-up
+
+The staged/unstaged layout was rechecked with 110 simultaneous changes and
+with a merge-in-progress fixture containing one conflict, 46 unstaged files,
+and 30 staged files. The panel now uses 28 px virtual rows, 24 px bulk
+controls, tighter section headers, and 8 px panel spacing. Both independently
+scrollable lists remain visible at 700×560 even while the conflict summary and
+repository-operation controls are present.
+
+The saved details-panel width is now a preferred flex basis rather than an
+unshrinkable width. A wide saved panel therefore yields space when the refs
+sidebar is also open instead of clipping its right edge and actions.
+
+Native screenshots are stored as `artifacts/commit-details-density-*` and
+`artifacts/commit-details-conflict-*` for 1440×900, 900×720, and 700×560.
+Large and compact accessibility snapshots accompany them. Both final native
+diagnostic gates reported zero page errors and zero error-level console
+entries.

@@ -30,7 +30,9 @@ it("keeps every section reachable when the panel is shorter than its minimum lay
 	);
 
 	expect(container.querySelector("[data-working-changes-panel]")).toHaveClass(
+		"gap-2",
 		"overflow-y-auto",
+		"p-2",
 	);
 });
 

@@ -22,6 +22,23 @@ it("constrains a long renamed path to the available row width", () => {
 	expect(pathLabel.closest("button")).toHaveClass("w-full", "min-w-0");
 });
 
+it("uses the dense row treatment inside staged and unstaged lists", () => {
+	const { container } = render(
+		<ChangedFileRow
+			compact
+			file={file()}
+			onOpenBlame={vi.fn()}
+			onOpenHistory={vi.fn()}
+			onSelect={vi.fn()}
+		/>,
+	);
+
+	expect(container.firstElementChild).toHaveClass("min-h-7");
+	expect(screen.getByTitle("src/file.txt").closest("button")).toHaveClass(
+		"py-0.5",
+	);
+});
+
 function file(
 	overrides: Partial<WorkingTreeChangedFile> = {},
 ): WorkingTreeChangedFile {
