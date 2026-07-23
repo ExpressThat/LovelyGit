@@ -21,7 +21,7 @@ export function PatchApplyControl({
 		<>
 			<button
 				aria-label="Apply patch"
-				className="inline-flex h-9 items-center gap-2 rounded-md px-3 font-medium text-sm hover:bg-accent disabled:pointer-events-none disabled:opacity-40"
+				className="inline-flex h-9 items-center gap-2 rounded-md px-3 font-medium text-sm hover:bg-accent disabled:pointer-events-none disabled:opacity-40 max-[1100px]:px-2"
 				disabled={!repositoryId || patch.isSelecting || patch.isApplying}
 				onClick={() => void patch.choosePatch()}
 				title="Choose and apply a patch file"
@@ -32,7 +32,9 @@ export function PatchApplyControl({
 				) : (
 					<FileInput aria-hidden="true" className="size-4" />
 				)}
-				<span>{patch.isSelecting ? "Reading patch…" : "Apply patch"}</span>
+				<span className="max-[1100px]:sr-only">
+					{patch.isSelecting ? "Reading patch…" : "Apply patch"}
+				</span>
 			</button>
 			{patch.preview ? (
 				<Suspense

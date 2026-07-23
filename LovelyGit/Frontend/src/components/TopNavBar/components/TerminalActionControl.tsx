@@ -18,7 +18,7 @@ export function TerminalActionControl({
 	return (
 		<Button
 			aria-label="Open terminal at repository"
-			className="h-9 px-3"
+			className="h-9 px-3 max-[1100px]:px-2"
 			disabled={!repositoryId}
 			onClick={() => void openTerminal()}
 			size="sm"
@@ -31,7 +31,7 @@ export function TerminalActionControl({
 			variant="ghost"
 		>
 			<SquareTerminal aria-hidden="true" className="size-6" />
-			<span>Terminal</span>
+			<span className="max-[1100px]:sr-only">Terminal</span>
 		</Button>
 	);
 }

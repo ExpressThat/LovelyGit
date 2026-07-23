@@ -43,8 +43,8 @@ export function TopNavBar({
 	return (
 		<header className="shrink-0">
 			<Tabs />
-			<div className="grid h-12 w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b bg-card px-2">
-				<div className="min-w-0">
+			<div className="grid h-12 w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b bg-card px-2 max-[760px]:h-20 max-[760px]:grid-cols-[minmax(0,1fr)_auto] max-[760px]:grid-rows-2">
+				<div className="min-w-0 max-[760px]:col-start-1 max-[760px]:row-start-1">
 					<BranchControl
 						currentBranchName={currentBranchName}
 						key={repositoryId}
@@ -58,7 +58,7 @@ export function TopNavBar({
 						repositoryId={repositoryId}
 					/>
 				</div>
-				<div className="flex items-center justify-center gap-2">
+				<div className="flex min-w-0 items-center justify-center gap-2 max-[760px]:col-span-2 max-[760px]:col-start-1 max-[760px]:row-start-2">
 					<RemoteActionsControl
 						currentBranchName={currentBranchName}
 						onRepositoryChanged={onRepositoryChanged}
@@ -71,7 +71,7 @@ export function TopNavBar({
 					<TerminalActionControl repositoryId={repositoryId} />
 					<RemoteWebActionControl repositoryId={repositoryId} />
 				</div>
-				<div className="flex items-center justify-end gap-1">
+				<div className="flex items-center justify-end gap-1 max-[760px]:col-start-2 max-[760px]:row-start-1">
 					<button
 						aria-label="Open command palette"
 						className="inline-flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground"

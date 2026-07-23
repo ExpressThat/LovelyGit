@@ -28,6 +28,17 @@ describe("Tabs", () => {
 		vi.clearAllMocks();
 	});
 
+	it("scrolls an externally selected ordinary tab into view", async () => {
+		const scrollIntoView = vi.fn();
+		HTMLElement.prototype.scrollIntoView = scrollIntoView;
+		state.repositories = repositories(20);
+		state.currentRepositoryId = "19";
+
+		render(<Tabs />);
+
+		await waitFor(() => expect(scrollIntoView).toHaveBeenCalledOnce());
+	});
+
 	it("keeps a large repository collection bounded", () => {
 		state.repositories = repositories(100);
 		state.currentRepositoryId = "0";

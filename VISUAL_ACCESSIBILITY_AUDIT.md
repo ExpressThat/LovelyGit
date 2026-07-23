@@ -1,0 +1,115 @@
+# Visual and Accessibility Audit
+
+This is the durable coverage ledger for LovelyGit's application-wide visual,
+responsive, and accessibility review. Update it in the same commit as each
+completed audit iteration.
+
+## Evidence Standard
+
+Each completed surface must have:
+
+- Native WebView2 verification through CMG at representative large, medium,
+  and small window sizes.
+- Purpose-built disposable repositories covering long, empty, Unicode, and
+  high-count data where the surface displays repository content.
+- Keyboard and accessible-name checks for every interactive control added or
+  changed.
+- Page-error and error-console gates after lazy overlays and risky actions.
+- Automated regression tests for every behavior changed.
+- Screenshots or accessibility snapshots under `artifacts/` when they are
+  useful review evidence.
+
+`Not started` means the surface has not yet received this systematic audit.
+Existing tests or previous screenshots do not count unless they cover the
+matrix above.
+
+## Coverage Matrix
+
+| Surface | Responsive | Edge-case content | Keyboard/a11y | Diagnostics | Status |
+| --- | --- | --- | --- | --- | --- |
+| Repository tabs and shell | Complete | Complete | Complete | Complete | Audited |
+| Top navigation and branch control | Complete | Complete | Complete | Complete | Audited |
+| New tab and recent repositories | Pending | Pending | Pending | Pending | Not started |
+| Clone repository flow | Pending | Pending | Pending | Pending | Not started |
+| Initialize repository flow | Pending | Pending | Pending | Pending | Not started |
+| Refs sidebar and worktrees | Pending | Pending | Pending | Pending | Not started |
+| Commit graph and grouped refs | Pending | Pending | Pending | Pending | Not started |
+| Commit context menus | Pending | Pending | Pending | Pending | Not started |
+| Branch and tag context menus | Pending | Pending | Pending | Pending | Not started |
+| Commit details panel | Pending | Pending | Pending | Pending | Not started |
+| Working changes panel | Complete | Complete | Complete | Complete | Audited |
+| Commit and working-tree diffs | Pending | Pending | Pending | Pending | Not started |
+| Conflict resolution | Pending | Pending | Pending | Pending | Not started |
+| Stash workflows | Pending | Pending | Pending | Pending | Not started |
+| Branch comparison | Pending | Pending | Pending | Pending | Not started |
+| Commit comparison | Pending | Pending | Pending | Pending | Not started |
+| File history and blame | Pending | Pending | Pending | Pending | Not started |
+| Interactive rebase | Pending | Pending | Pending | Pending | Not started |
+| Reflog and bisect | Pending | Pending | Pending | Pending | Not started |
+| Remote manager and sync controls | Pending | Pending | Pending | Pending | Not started |
+| Patch application | Pending | Pending | Pending | Pending | Not started |
+| LFS manager | Pending | Pending | Pending | Pending | Not started |
+| Sparse checkout manager | Pending | Pending | Pending | Pending | Not started |
+| Submodule manager | Pending | Pending | Pending | Pending | Not started |
+| Settings and theme surfaces | Pending | Pending | Pending | Pending | Not started |
+| Toasts, confirmations, and errors | Pending | Pending | Pending | Pending | Not started |
+| Command palette and commit search | Pending | Pending | Pending | Pending | Not started |
+
+## Completed Iterations
+
+### Repository Tabs, Shell, and Top Navigation
+
+- Verified a filesystem-scale repository label, a deeply nested branch name,
+  Unicode branch text, a long remote branch, a long tag, and detached HEAD.
+- Verified 1440×1000, 1100×760, 900×600, and 700×600 native windows.
+- Made repository actions icon-only at constrained widths while retaining
+  their complete accessible names and tooltips.
+- Moved the toolbar onto a deliberate second row only when one compact row
+  cannot fit; no actions are hidden or moved out of keyboard reach.
+- Made an externally selected ordinary repository tab scroll into view.
+- Confirmed every interactive shell node has a non-empty accessible name,
+  focus rings remain visible, the branch menu fits the viewport, and CMG
+  reports no page or error-console failures.
+- Commit: this audit iteration.
+
+### Working Changes Panel
+
+- Verified 40 staged plus 58 unstaged files at 1440×1000, 1100×760, and
+  900×600.
+- Verified merge-in-progress presentation with one conflict, 30 staged files,
+  and 46 unstaged files at the same sizes.
+- Added compact virtualized rows, independently collapsible and vertically
+  resizable lists, a pinned conflict section, a compact operation banner, and a
+  collapsed-by-default commit composer.
+- Verified clean CMG page-error and error-console gates.
+- Commit: `f09bacf3`.
+
+## Decision Log
+
+### Responsive Toolbar
+
+- Preserve all repository actions instead of hiding lower-priority features at
+  narrow widths. Icon-only controls keep the same `aria-label` and tooltip.
+- Prefer one compact row until it cannot fit, then use two stable rows. This
+  avoids horizontal scrolling in primary app chrome and prevents controls from
+  overlapping without consuming desktop space.
+- Keep responsive behavior CSS-driven. It adds no resize observer, viewport
+  state, or render-time branching.
+
+### Repository Tabs
+
+- Keep the existing bounded and virtualized tab strategies.
+- Scroll only the newly active ordinary tab into view. This is one immediate
+  DOM action per selection change and does not add continuous measurement or
+  observers.
+
+### Long References
+
+- The shell audit exposed horizontal scrollbars for very long sidebar refs.
+  That belongs to the dedicated refs-sidebar iteration, where truncation,
+  discoverability, selection, and thousands-of-refs behavior can be evaluated
+  together rather than patched locally.
+
+## Active Iteration
+
+New tab, recent repositories, clone, and initialize-repository surfaces.

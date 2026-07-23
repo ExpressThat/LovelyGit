@@ -47,7 +47,7 @@ export function PushActionsControl({
 						"outgoing",
 						isHistoryPartial,
 					)}
-					className="h-full rounded-none border-0 px-3"
+					className="h-full rounded-none border-0 px-3 max-[1100px]:px-2"
 					disabled={!canRun}
 					onClick={() => void onPush("Normal")}
 					size="sm"
@@ -64,7 +64,7 @@ export function PushActionsControl({
 						aria-hidden="true"
 						className={`size-6 ${isBusy ? "animate-pulse" : ""}`}
 					/>
-					<span>Push</span>
+					<span className="max-[1100px]:sr-only">Push</span>
 					<SyncCountBadge
 						count={outgoingCount}
 						direction="outgoing"

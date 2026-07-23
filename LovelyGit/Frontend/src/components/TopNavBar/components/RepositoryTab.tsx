@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { X } from "@/components/icons/lovelyIcons";
 import type { KnownGitRepository } from "@/generated/types";
 import { AnimatePresence, motion } from "@/lib/motion";
@@ -32,6 +33,16 @@ export function RepositoryTab({
 	const isPendingClose = pendingCloseRepositoryId === repository.id;
 	const label = repository.name || getPathTail(repository.path ?? "") || "Repo";
 	const path = repository.path ?? "";
+	const tabRef = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		if (isActive) {
+			tabRef.current?.scrollIntoView?.({
+				behavior: "auto",
+				block: "nearest",
+				inline: "nearest",
+			});
+		}
+	}, [isActive]);
 
 	const onMouseLeave = () => {
 		if (pendingCloseRepositoryId !== repository.id) {
@@ -77,6 +88,7 @@ export function RepositoryTab({
 				}
 			}}
 			onMouseLeave={onMouseLeave}
+			ref={tabRef}
 			role="button"
 			tabIndex={isLoadingRepositories ? -1 : 0}
 			title={path || label}

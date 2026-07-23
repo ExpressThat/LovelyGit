@@ -10,7 +10,7 @@ export function RemoteWebActionControl({
 	return (
 		<Button
 			aria-label="Open repository on remote website"
-			className="h-9 px-3"
+			className="h-9 px-3 max-[1100px]:px-2"
 			disabled={!repositoryId}
 			onClick={() => {
 				if (repositoryId)
@@ -26,7 +26,7 @@ export function RemoteWebActionControl({
 			variant="ghost"
 		>
 			<ExternalLink aria-hidden="true" className="size-5" />
-			<span>Remote</span>
+			<span className="max-[1100px]:sr-only">Remote</span>
 		</Button>
 	);
 }

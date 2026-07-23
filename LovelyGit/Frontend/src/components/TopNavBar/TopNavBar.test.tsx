@@ -60,6 +60,29 @@ describe("TopNavBar", () => {
 		expect(search).toBeDisabled();
 	});
 
+	it("moves toolbar groups onto a second row at narrow widths", () => {
+		const view = render(
+			<TopNavBar
+				currentBranchName="main"
+				onBranchChanged={vi.fn()}
+				onOpenCommandPalette={vi.fn()}
+				onOpenWorkingChanges={vi.fn()}
+				onRepositoryChanged={vi.fn()}
+				onSearchCommits={vi.fn()}
+				onSettingsIntent={vi.fn()}
+				onSettingsOpenChange={vi.fn()}
+				repositoryId="repo"
+				settingsOpen={false}
+				workingChangesCount={0}
+			/>,
+		);
+
+		expect(view.container.querySelector("header > div:last-child")).toHaveClass(
+			"max-[760px]:grid-rows-2",
+			"max-[760px]:h-20",
+		);
+	});
+
 	it("preloads settings on pointer or keyboard intent", async () => {
 		const user = userEvent.setup();
 		const onSettingsIntent = vi.fn();

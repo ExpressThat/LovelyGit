@@ -110,7 +110,7 @@ export function RemoteActionsControl({
 						"incoming",
 						sync.status?.isHistoryPartial,
 					)}
-					className="h-full min-w-28 rounded-none border-0 px-3"
+					className="h-full min-w-28 rounded-none border-0 px-3 max-[1100px]:min-w-0 max-[1100px]:px-2"
 					disabled={!canRunRemoteAction}
 					onClick={() => void runAction(primary)}
 					size="sm"
@@ -127,7 +127,7 @@ export function RemoteActionsControl({
 						aria-hidden="true"
 						className={`size-6 ${busyAction === primary.value ? "animate-pulse" : ""}`}
 					/>
-					<span>{primary.toolbarLabel}</span>
+					<span className="max-[1100px]:sr-only">{primary.toolbarLabel}</span>
 					<SyncCountBadge
 						count={sync.status?.behindCount ?? 0}
 						direction="incoming"
