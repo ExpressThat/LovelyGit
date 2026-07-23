@@ -40,6 +40,10 @@ export function workingTreeDisplayPath(file: WorkingTreeChangedFile) {
 	return file.oldPath ? `${file.oldPath} → ${file.path}` : file.path;
 }
 
+export function workingTreeHeadPath(file: WorkingTreeChangedFile) {
+	return file.oldPath ?? file.path;
+}
+
 export function workingOldText(line: CommitFileDiffLine) {
 	if (line.oldText) {
 		return line.oldText;

@@ -7,6 +7,7 @@ import {
 	canMovePartialLines,
 	isSameDiffLine,
 	workingTreeDisplayPath,
+	workingTreeHeadPath,
 } from "./WorkingTreeFileDiffHelpers";
 
 describe("isSameDiffLine", () => {
@@ -52,6 +53,14 @@ describe("working-tree file presentation", () => {
 				}),
 			),
 		).toBe("legacy/日本語.txt → src/日本語.txt");
+		expect(
+			workingTreeHeadPath(
+				file({
+					oldPath: "legacy/日本語.txt",
+					path: "src/日本語.txt",
+				}),
+			),
+		).toBe("legacy/日本語.txt");
 	});
 
 	it("only permits partial actions when path identity is unchanged", () => {

@@ -39,8 +39,15 @@ export function FileHistoryContextMenu({
 }) {
 	const menuId = useId();
 	const keyboardOpenRef = useRef(false);
+	const keyboardReturnFocusRef = useRef<HTMLElement | null>(null);
+	const restoreFocusOnCloseRef = useRef(false);
 	return (
 		<ContextMenu
+			onOpenChange={(open, details) => {
+				if (!open) {
+					restoreFocusOnCloseRef.current = details.reason === "escape-key";
+				}
+			}}
 			onOpenChangeComplete={(open) => {
 				if (open && keyboardOpenRef.current) {
 					document
@@ -49,6 +56,13 @@ export function FileHistoryContextMenu({
 							'[role="menuitem"]:not([aria-disabled="true"])',
 						)
 						?.focus();
+				}
+				if (!open && restoreFocusOnCloseRef.current) {
+					keyboardReturnFocusRef.current?.focus();
+				}
+				if (!open) {
+					keyboardReturnFocusRef.current = null;
+					restoreFocusOnCloseRef.current = false;
 				}
 				keyboardOpenRef.current = false;
 			}}
@@ -66,6 +80,10 @@ export function FileHistoryContextMenu({
 
 								event.preventDefault();
 								keyboardOpenRef.current = true;
+								keyboardReturnFocusRef.current =
+									event.target instanceof HTMLElement
+										? event.target
+										: event.currentTarget;
 								const bounds = event.currentTarget.getBoundingClientRect();
 								event.currentTarget.dispatchEvent(
 									new MouseEvent("contextmenu", {

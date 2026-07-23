@@ -105,5 +105,8 @@ describe("FileHistoryContextMenu", () => {
 		expect(
 			screen.getByRole("menuitem", { name: "View file history" }),
 		).toHaveFocus();
+
+		await user.keyboard("{Escape}");
+		expect(trigger).toHaveFocus();
 	});
 });

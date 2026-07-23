@@ -60,6 +60,7 @@ export function ChangedFileRow({
 			<FileHistoryContextMenu
 				blameLabel="View line blame at HEAD…"
 				canBlame={file.group !== "Untracked" && file.status !== "Added"}
+				enableKeyboardTrigger
 				onIgnoreLocal={
 					file.group === "Untracked" && onIgnore
 						? () => onIgnore("Local")
@@ -72,7 +73,7 @@ export function ChangedFileRow({
 				}
 				onOpen={onOpenHistory}
 				onOpenBlame={onOpenBlame}
-				path={file.path}
+				path={displayPath}
 			>
 				<button
 					className={`flex w-full min-w-0 flex-1 items-center gap-2 text-left ${compact ? "py-0.5" : "py-1.5"}`}

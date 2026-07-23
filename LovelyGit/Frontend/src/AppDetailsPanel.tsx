@@ -4,6 +4,7 @@ import * as LazySurfaces from "./AppLazySurfaces";
 import { type DetailsPanelState, panelTitle } from "./AppPanelState";
 import { SlidingDetailsPanel } from "./components/DetailsPanel/SlidingDetailsPanel";
 import type { useWorkingTreeChanges } from "./components/WorkingChanges/useWorkingTreeChanges";
+import { workingTreeHeadPath } from "./components/WorkingChanges/WorkingTreeFileDiffHelpers";
 import type { useFileDiscoveryTargets } from "./useFileDiscoveryTargets";
 
 export function AppDetailsPanel({
@@ -60,9 +61,11 @@ export function AppDetailsPanel({
 						onCommitGraphRefreshTokenChange((token) => token + 1);
 						return workingTreeChanges.reload();
 					}}
-					onOpenFileBlame={(file) => fileDiscovery.openBlame(file.path, null)}
+					onOpenFileBlame={(file) =>
+						fileDiscovery.openBlame(workingTreeHeadPath(file), null)
+					}
 					onOpenFileHistory={(file) =>
-						fileDiscovery.openHistory(file.path, null)
+						fileDiscovery.openHistory(workingTreeHeadPath(file), null)
 					}
 					onRefresh={() => workingTreeChanges.reload()}
 					onSelectFile={(file) =>
