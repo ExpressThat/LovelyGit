@@ -18,7 +18,7 @@ export function CommitDetailsRefPill({
 	return (
 		<span
 			className={cn(
-				"inline-flex max-w-full items-center gap-1 rounded border bg-card px-1.5 py-0.5 text-xs text-muted-foreground",
+				"inline-flex min-w-0 max-w-full items-center gap-1 rounded border bg-card px-1.5 py-0.5 text-xs text-muted-foreground",
 				wide && "w-full",
 			)}
 			title={refItem.name}

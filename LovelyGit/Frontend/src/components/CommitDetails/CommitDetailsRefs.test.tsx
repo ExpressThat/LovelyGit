@@ -23,6 +23,10 @@ describe("CommitDetailsRefs", () => {
 		expect(screen.getByTitle("origin/main")).toBeVisible();
 		expect(screen.getByTitle("v1")).toBeVisible();
 		expect(screen.queryByRole("button")).not.toBeInTheDocument();
+		expect(document.querySelector("[data-commit-details-refs]")).toHaveClass(
+			"min-w-0",
+		);
+		expect(screen.getByTitle("main")).toHaveClass("min-w-0", "max-w-full");
 	});
 
 	it("keeps ten thousand refs bounded until explicitly expanded", async () => {
@@ -42,7 +46,9 @@ describe("CommitDetailsRefs", () => {
 		const user = userEvent.setup();
 		render(<CommitDetailsRefs refs={manyRefs()} />);
 		await user.click(screen.getByRole("button", { name: /\+9997 more/ }));
-		const filter = screen.getByPlaceholderText("Filter references");
+		const filter = screen.getByRole("textbox", {
+			name: "Filter commit references",
+		});
 
 		fireEvent.input(filter, { target: { value: "ref-09999" } });
 		expect(screen.getByTitle("perf/ref-09999")).toBeInTheDocument();

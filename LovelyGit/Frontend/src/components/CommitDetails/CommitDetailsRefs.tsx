@@ -23,14 +23,14 @@ export function CommitDetailsRefs({ refs }: { refs: RepositoryRefItem[] }) {
 	const visibleRefs = isLarge ? refs.slice(0, PREVIEW_COUNT) : refs;
 
 	return (
-		<section className="grid gap-2" data-commit-details-refs>
+		<section className="grid min-w-0 gap-2" data-commit-details-refs>
 			<div className="flex items-center justify-between gap-2">
 				<span className="font-medium text-xs">References</span>
 				<span className="text-muted-foreground text-xs">
 					{refs.length.toLocaleString()}
 				</span>
 			</div>
-			<div className="flex flex-wrap gap-1.5">
+			<div className="flex min-w-0 flex-wrap gap-1.5">
 				{visibleRefs.map((ref) => (
 					<CommitDetailsRefPill key={`${ref.kind}:${ref.name}`} refItem={ref} />
 				))}
@@ -66,6 +66,7 @@ export function CommitDetailsRefs({ refs }: { refs: RepositoryRefItem[] }) {
 								className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
 							/>
 							<input
+								aria-label="Filter commit references"
 								className="h-7 w-full rounded-md border border-input bg-background pr-2 pl-7 text-xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
 								onInput={(event) => setQuery(event.currentTarget.value)}
 								placeholder="Filter references"

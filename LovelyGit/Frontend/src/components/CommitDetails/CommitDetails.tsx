@@ -3,6 +3,7 @@ import type { CommitChangedFile } from "@/generated/types";
 import { formatDate, shortHash } from "../CommitGraph/utils/format";
 import { CommitDetailsChangedFilesList } from "./CommitDetailsChangedFilesList";
 import { CommitDetailsCopyButtons } from "./CommitDetailsCopyButtons";
+import { CommitDetailsMessage } from "./CommitDetailsMessage";
 import { CommitDetailsRefs } from "./CommitDetailsRefs";
 import { CommitDetailsStats } from "./CommitDetailsStats";
 import { CommitParentSelector } from "./CommitParentSelector";
@@ -66,10 +67,10 @@ export function CommitDetails({
 					<span>{formatDate(details.date)}</span>
 					<CommitSignatureBadge kind={details.signatureKind} />
 				</div>
-				<h3 className="text-base font-semibold leading-snug text-foreground">
+				<h3 className="break-words text-base font-semibold leading-snug text-foreground [overflow-wrap:anywhere]">
 					{title}
 				</h3>
-				<div className="text-xs text-muted-foreground">
+				<div className="break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">
 					{details.author} &lt;{details.email || "unknown"}&gt;
 				</div>
 				<CommitDetailsCopyButtons details={details} />
@@ -95,11 +96,7 @@ export function CommitDetails({
 				</div>
 			) : null}
 
-			{details.message ? (
-				<pre className="custom-scrollbar max-h-56 overflow-auto whitespace-pre-wrap rounded-md border bg-card p-3 font-mono text-xs leading-5 text-card-foreground">
-					{details.message}
-				</pre>
-			) : null}
+			<CommitDetailsMessage message={details.message} />
 
 			<CommitDetailsStats
 				fileCount={details.changedFiles.length}

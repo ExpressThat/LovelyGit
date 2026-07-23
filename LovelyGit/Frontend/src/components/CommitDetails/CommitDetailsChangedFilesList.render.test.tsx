@@ -6,13 +6,26 @@ import type { CommitChangedFile } from "@/generated/types";
 import { CommitDetailsChangedFilesList } from "./CommitDetailsChangedFilesList";
 
 describe("CommitDetailsChangedFilesList", () => {
+	it("explains commits with no changed files", () => {
+		render(<List files={[]} />);
+
+		expect(
+			screen.getByRole("region", { name: "Changed files" }),
+		).toHaveTextContent("No files changed against this parent.");
+	});
+
 	it("renders ordinary visible files and their actions directly", () => {
 		const onSelectFile = vi.fn();
 		render(<List files={files(3)} onSelectFile={onSelectFile} />);
 
 		const list = screen.getByRole("region", { name: "Changed files" });
 		expect(list).toHaveAttribute("data-changed-files-list", "ordinary");
+		expect(list).toHaveClass("overflow-x-hidden");
 		expect(within(list).getAllByRole("button")).toHaveLength(3);
+		expect(within(list).getAllByRole("button")[0]).toHaveClass(
+			"min-w-0",
+			"overflow-hidden",
+		);
 		within(list).getByTitle("src/file-0002.txt").click();
 		expect(onSelectFile).toHaveBeenCalledWith(files(3)[2]);
 	});

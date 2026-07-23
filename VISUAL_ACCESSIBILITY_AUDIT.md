@@ -36,7 +36,7 @@ matrix above.
 | Commit graph and grouped refs | Pending | Pending | Pending | Pending | Not started |
 | Commit context menus | Pending | Pending | Pending | Pending | Not started |
 | Branch and tag context menus | Pending | Pending | Pending | Pending | Not started |
-| Commit details panel | Pending | Pending | Pending | Pending | Not started |
+| Commit details panel | Complete | Complete | Complete | Complete | Audited |
 | Working changes panel | Complete | Complete | Complete | Complete | Audited |
 | Commit and working-tree diffs | Pending | Pending | Pending | Pending | Not started |
 | Conflict resolution | Pending | Pending | Pending | Pending | Not started |
@@ -84,6 +84,23 @@ matrix above.
 - Verified clean CMG page-error and error-console gates.
 - Commit: `f09bacf3`.
 
+### Commit Details Panel
+
+- Verified ordinary, empty, merge, and 2,004-file commits at 1440×1000,
+  1100×760, and 900×600.
+- Covered a multiline message with Unicode and an uninterrupted token, a
+  binary file, spaces and Unicode in paths, a deeply nested long filename, 19
+  long references, both merge parents, deferred line totals, and the bottom of
+  the virtualized changed-file list.
+- Prevented commit messages and reference previews from widening the details
+  panel, removed horizontal changed-file scrolling, and added an explicit
+  empty-commit state.
+- Gave the expanded reference filter an explicit accessible name and confirmed
+  every visible interactive node in the audited snapshots has a non-empty
+  name.
+- Verified clean CMG page-error and error-console gates.
+- Commit: this audit iteration.
+
 ## Decision Log
 
 ### Responsive Toolbar
@@ -110,6 +127,22 @@ matrix above.
   discoverability, selection, and thousands-of-refs behavior can be evaluated
   together rather than patched locally.
 
+### Commit Details Overflow
+
+- Wrap human-authored commit text, including uninterrupted tokens, instead of
+  making the entire details panel scroll horizontally.
+- Keep reference pills single-line and truncated with their complete value in
+  the native title tooltip. Applying `min-width: 0` at the grid, flex row, and
+  pill boundaries prevents intrinsic ref width from escaping the panel.
+- Keep changed-file virtualization and its fixed 42-pixel row estimate. Hide
+  horizontal overflow at the list boundary because full paths remain available
+  through each row's accessible name and title; this avoids adding observers,
+  measurement, or extra retained rows.
+- Treat an empty commit as meaningful repository state. Show a compact
+  descriptive region rather than collapsing the changed-files surface to zero
+  height.
+
 ## Active Iteration
 
-New tab, recent repositories, clone, and initialize-repository surfaces.
+Commit details panel complete. Next queued surface: New tab, recent
+repositories, clone, and initialize-repository flows.

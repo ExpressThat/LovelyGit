@@ -29,11 +29,21 @@ export function CommitDetailsChangedFilesList({
 	onOpenHistory,
 	onSelectFile,
 }: ChangedFilesListProps) {
+	if (files.length === 0) {
+		return (
+			<section
+				aria-label="Changed files"
+				className="rounded-md border border-dashed p-3 text-center text-muted-foreground text-xs"
+			>
+				No files changed against this parent.
+			</section>
+		);
+	}
 	if (files.length <= VIRTUALIZE_AFTER) {
 		return (
 			<section
 				aria-label="Changed files"
-				className="custom-scrollbar overflow-y-auto"
+				className="custom-scrollbar overflow-x-hidden overflow-y-auto"
 				data-changed-files-list="ordinary"
 				style={{ height: `${getChangedFileListHeight(files.length)}px` }}
 			>
@@ -89,7 +99,7 @@ function VirtualChangedFilesList({
 	return (
 		<section
 			aria-label="Changed files"
-			className="custom-scrollbar overflow-y-auto"
+			className="custom-scrollbar overflow-x-hidden overflow-y-auto"
 			data-changed-files-list="virtual"
 			ref={parentRef}
 			style={{ height: `${listHeight}px` }}
@@ -162,7 +172,7 @@ function ChangedFileRow({
 
 	return (
 		<Button
-			className="h-[42px] w-full justify-start gap-2 rounded-none border-b px-0 py-1.5 font-normal hover:bg-accent/60"
+			className="h-[42px] min-w-0 w-full justify-start gap-2 overflow-hidden rounded-none border-b px-0 py-1.5 font-normal hover:bg-accent/60"
 			onClick={onSelect}
 			title={file.path}
 			type="button"
