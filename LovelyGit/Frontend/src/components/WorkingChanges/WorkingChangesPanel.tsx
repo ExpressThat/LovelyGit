@@ -138,7 +138,8 @@ export function WorkingChangesPanel({
 	const stashPaths = selectedStashPaths(visibleChanges, selectedKeys);
 	return (
 		<div
-			className={`custom-scrollbar flex h-full min-h-0 flex-col gap-3 p-3 text-left text-sm ${isCommitComposerOpen ? "overflow-y-auto" : "overflow-hidden"}`}
+			className="custom-scrollbar flex h-full min-h-0 flex-col gap-3 overflow-y-auto p-3 text-left text-sm"
+			data-working-changes-panel
 		>
 			<WorkingChangesHeader
 				actions={

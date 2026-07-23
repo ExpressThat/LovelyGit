@@ -81,8 +81,14 @@ matrix above.
 - Added compact virtualized rows, independently collapsible and vertically
   resizable lists, a pinned conflict section, a compact operation banner, and a
   collapsed-by-default commit composer.
+- Rechecked the merge-conflict state at a 600×400 native window. When the
+  combined minimum section heights exceed the panel, the outer panel now
+  scrolls so staged files remain reachable without changing either list's
+  independent scrolling.
+- Confirmed every visible interactive node has a non-empty accessible name at
+  compact and full desktop sizes.
 - Verified clean CMG page-error and error-console gates.
-- Commit: `f09bacf3`.
+- Commits: `f09bacf3` and this compact-height follow-up.
 
 ### Commit Details Panel
 
@@ -142,7 +148,16 @@ matrix above.
   descriptive region rather than collapsing the changed-files surface to zero
   height.
 
+### Short Working Changes Panels
+
+- Preserve the independently scrollable staged and unstaged sections at normal
+  heights. Their bounded virtual rows keep dense repositories responsive.
+- At unusually short heights, allow the containing panel to scroll rather than
+  clipping a complete section below the viewport. This fallback appears only
+  when the compact section minimums cannot fit and does not add observers or
+  viewport-driven React state.
+
 ## Active Iteration
 
-Commit details panel complete. Next queued surface: New tab, recent
-repositories, clone, and initialize-repository flows.
+Commit details and Working Changes compact-height follow-up complete. Awaiting
+the next commit-details direction.
