@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
 	LoaderCircle,
 	RotateCcw,
@@ -35,11 +35,15 @@ export function CommitIdentityDialog({
 	onSave: (name: string, email: string) => Promise<boolean>;
 	open: boolean;
 }) {
-	const [name, setName] = useState("");
-	const [email, setEmail] = useState("");
+	const [name, setName] = useState(identity?.name ?? "");
+	const [email, setEmail] = useState(identity?.email ?? "");
+	const positionedNameRef = useRef(false);
 	const reduceMotion = useReducedMotion();
 	useEffect(() => {
-		if (!open) return;
+		if (!open) {
+			positionedNameRef.current = false;
+			return;
+		}
 		setName(identity?.name ?? "");
 		setEmail(identity?.email ?? "");
 	}, [identity, open]);
@@ -83,6 +87,12 @@ export function CommitIdentityDialog({
 							autoFocus
 							disabled={isSaving}
 							id="commit-author-name"
+							onFocus={(event) => {
+								if (positionedNameRef.current) return;
+								event.currentTarget.setSelectionRange(0, 0);
+								event.currentTarget.scrollLeft = 0;
+								positionedNameRef.current = true;
+							}}
 							onInput={(event) => setName(event.currentTarget.value)}
 							placeholder="Ada Lovelace"
 							value={name}

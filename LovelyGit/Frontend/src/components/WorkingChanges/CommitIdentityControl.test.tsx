@@ -28,11 +28,39 @@ describe("CommitIdentityControl", () => {
 		expect(
 			await screen.findByText("Ada Lovelace <ada@example.test>"),
 		).toBeInTheDocument();
+		expect(screen.getByText("Ada Lovelace <ada@example.test>")).toHaveAttribute(
+			"title",
+			"Ada Lovelace <ada@example.test>",
+		);
 		expect(screen.getByText("Git defaults")).toBeInTheDocument();
 		expect(send).toHaveBeenCalledWith({
 			commandType: "GetCommitIdentity",
 			arguments: { repositoryId: "repo-1" },
 		});
+	});
+
+	it("opens a long identity at the beginning of the author name", async () => {
+		const user = userEvent.setup();
+		const identity = globalIdentity();
+		identity.name =
+			"A Very Long Commit Author Name Designed To Exercise Identity Truncation";
+		send.mockResolvedValueOnce(identity);
+		render(<CommitIdentityControl disabled={false} repositoryId="repo-1" />);
+		const summary = await screen.findByText(
+			`${identity.name} <${identity.email}>`,
+		);
+		expect(summary).toHaveAttribute(
+			"title",
+			`${identity.name} <${identity.email}>`,
+		);
+
+		await user.click(
+			screen.getByRole("button", { name: "Edit commit identity" }),
+		);
+		const input = await screen.findByLabelText<HTMLInputElement>("Name");
+		expect(input).toHaveValue(identity.name);
+		expect(input).toHaveFocus();
+		expect(input.selectionStart).toBe(0);
 	});
 
 	it("saves a repository-local override and updates the summary", async () => {

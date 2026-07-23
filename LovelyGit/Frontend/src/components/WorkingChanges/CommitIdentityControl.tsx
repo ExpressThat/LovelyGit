@@ -24,6 +24,16 @@ export function CommitIdentityControl({
 	const [open, setOpen] = useState(false);
 	const identity = useCommitIdentity(repositoryId);
 	const reduceMotion = useReducedMotion();
+	const summaryTitle = identityTitle(
+		identity.identity,
+		identity.error,
+		identity.isLoading,
+	);
+	const summarySubtitle = identitySubtitle(
+		identity.identity,
+		identity.error,
+		identity.isLoading,
+	);
 	return (
 		<>
 			<div className="flex min-w-0 items-center gap-2 rounded-md border bg-background px-3 py-2">
@@ -57,19 +67,14 @@ export function CommitIdentityControl({
 						)}
 						transition={{ duration: reduceMotion ? 0 : 0.1 }}
 					>
-						<p className="truncate font-medium text-xs">
-							{identityTitle(
-								identity.identity,
-								identity.error,
-								identity.isLoading,
-							)}
+						<p className="truncate font-medium text-xs" title={summaryTitle}>
+							{summaryTitle}
 						</p>
-						<p className="truncate text-muted-foreground text-xs">
-							{identitySubtitle(
-								identity.identity,
-								identity.error,
-								identity.isLoading,
-							)}
+						<p
+							className="truncate text-muted-foreground text-xs"
+							title={summarySubtitle}
+						>
+							{summarySubtitle}
 						</p>
 					</motion.div>
 				</AnimatePresence>
