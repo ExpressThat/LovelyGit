@@ -62,6 +62,7 @@ describe("CommitDetails", () => {
 			retry: vi.fn(),
 			state: {
 				details: details(),
+				comparisonParentIndex: 0,
 				isRefreshing: false,
 				refreshError: null,
 				status: "loaded",
@@ -99,6 +100,7 @@ describe("CommitDetails", () => {
 			retry,
 			state: {
 				details: details(),
+				comparisonParentIndex: 0,
 				isRefreshing: false,
 				refreshError: "Parent data became unavailable",
 				status: "loaded",
@@ -112,6 +114,7 @@ describe("CommitDetails", () => {
 			retry,
 			state: {
 				details: details(),
+				comparisonParentIndex: 0,
 				isRefreshing: false,
 				refreshError: null,
 				status: "loaded",
@@ -123,13 +126,37 @@ describe("CommitDetails", () => {
 			screen.getByRole("heading", { name: "Recovered commit" }),
 		).toHaveFocus();
 	});
+
+	it("keeps the loaded parent selected after another parent fails", () => {
+		useCommitDetails.mockReturnValue({
+			retry: vi.fn(),
+			state: {
+				details: details(["b".repeat(40), "c".repeat(40)]),
+				comparisonParentIndex: 0,
+				isRefreshing: false,
+				refreshError: "Parent data became unavailable",
+				status: "loaded",
+			},
+		});
+
+		renderDetails(1);
+
+		expect(screen.getByRole("button", { name: /parent 1/i })).toHaveAttribute(
+			"aria-pressed",
+			"true",
+		);
+		expect(screen.getByRole("button", { name: /parent 2/i })).toHaveAttribute(
+			"aria-pressed",
+			"false",
+		);
+	});
 });
 
-function renderDetails() {
-	return render(detailsElement());
+function renderDetails(parentIndex = 0) {
+	return render(detailsElement(parentIndex));
 }
 
-function detailsElement() {
+function detailsElement(parentIndex = 0) {
 	return (
 		<CommitDetails
 			commitHash={"a".repeat(40)}
@@ -137,13 +164,13 @@ function detailsElement() {
 			onOpenFileHistory={vi.fn()}
 			onParentIndexChange={vi.fn()}
 			onSelectFile={vi.fn()}
-			parentIndex={0}
+			parentIndex={parentIndex}
 			repositoryId="repo"
 		/>
 	);
 }
 
-function details(): CommitDetailsResponse {
+function details(parents: string[] = []): CommitDetailsResponse {
 	return {
 		author: "Ada",
 		body: "",
@@ -153,7 +180,7 @@ function details(): CommitDetailsResponse {
 		hash: "a".repeat(40),
 		hasLineStats: true,
 		message: "Recovered commit",
-		parents: [],
+		parents,
 		signatureKind: "None",
 		stats: { additions: 0, deletions: 0 },
 		subject: "Recovered commit",

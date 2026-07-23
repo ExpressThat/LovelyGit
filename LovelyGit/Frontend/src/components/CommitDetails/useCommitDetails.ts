@@ -11,6 +11,7 @@ export type CommitDetailsState =
 	| {
 			status: "loaded";
 			details: CommitDetailsResponse;
+			comparisonParentIndex: number;
 			isRefreshing: boolean;
 			refreshError: string | null;
 	  };
@@ -39,6 +40,7 @@ export function useCommitDetails(
 			setState({
 				status: "loaded",
 				details: cached,
+				comparisonParentIndex: parentIndex,
 				isRefreshing: false,
 				refreshError: null,
 			});
@@ -59,6 +61,7 @@ export function useCommitDetails(
 				setState({
 					status: "loaded",
 					details,
+					comparisonParentIndex: parentIndex,
 					isRefreshing: false,
 					refreshError: null,
 				});
@@ -91,7 +94,13 @@ function cachedState(
 ): CommitDetailsState {
 	const details = getCachedCommitDetails(repositoryId, commitHash, parentIndex);
 	return details
-		? { status: "loaded", details, isRefreshing: false, refreshError: null }
+		? {
+				status: "loaded",
+				details,
+				comparisonParentIndex: parentIndex,
+				isRefreshing: false,
+				refreshError: null,
+			}
 		: { status: "loading" };
 }
 

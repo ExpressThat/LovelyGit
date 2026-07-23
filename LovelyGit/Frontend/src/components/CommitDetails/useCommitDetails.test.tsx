@@ -27,6 +27,9 @@ describe("useCommitDetails", () => {
 		);
 
 		await waitFor(() => expect(result.current.state.status).toBe("loaded"));
+		if (result.current.state.status === "loaded") {
+			expect(result.current.state.comparisonParentIndex).toBe(1);
+		}
 		expect(sendRequestWithResponse).toHaveBeenCalledWith({
 			commandType: "GetCommitDetails",
 			arguments: {
@@ -49,6 +52,7 @@ describe("useCommitDetails", () => {
 			expect(result.current.state.details.changedFiles[0]?.path).toBe(
 				"large.txt",
 			);
+			expect(result.current.state.comparisonParentIndex).toBe(0);
 			expect(result.current.state.isRefreshing).toBe(false);
 		}
 		expect(sendRequestWithResponse).toHaveBeenCalledTimes(1);
@@ -75,6 +79,7 @@ describe("useCommitDetails", () => {
 			expect(result.current.state.status).toBe("loaded");
 			if (result.current.state.status === "loaded") {
 				expect(result.current.state.isRefreshing).toBe(true);
+				expect(result.current.state.comparisonParentIndex).toBe(0);
 				expect(result.current.state.details.changedFiles[0]?.path).toBe(
 					"feature.txt",
 				);
@@ -84,6 +89,7 @@ describe("useCommitDetails", () => {
 		await waitFor(() => {
 			if (result.current.state.status === "loaded") {
 				expect(result.current.state.isRefreshing).toBe(false);
+				expect(result.current.state.comparisonParentIndex).toBe(1);
 				expect(result.current.state.details.changedFiles[0]?.path).toBe(
 					"main.txt",
 				);
@@ -107,6 +113,7 @@ describe("useCommitDetails", () => {
 				expect(result.current.state.refreshError).toBe(
 					"Parent object is unavailable",
 				);
+				expect(result.current.state.comparisonParentIndex).toBe(0);
 			}
 		});
 
@@ -114,6 +121,7 @@ describe("useCommitDetails", () => {
 		await waitFor(() => {
 			if (result.current.state.status === "loaded") {
 				expect(result.current.state.refreshError).toBeNull();
+				expect(result.current.state.comparisonParentIndex).toBe(1);
 				expect(result.current.state.details.changedFiles[0]?.path).toBe(
 					"main.txt",
 				);

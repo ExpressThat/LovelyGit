@@ -116,7 +116,7 @@ export function CommitDetails({
 				busy={state.isRefreshing}
 				onChange={onParentIndexChange}
 				parents={details.parents}
-				selectedIndex={parentIndex}
+				selectedIndex={state.comparisonParentIndex}
 			/>
 
 			{state.refreshError ? (
