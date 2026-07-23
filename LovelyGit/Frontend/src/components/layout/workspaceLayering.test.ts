@@ -9,6 +9,10 @@ describe("workspace layering", () => {
 		expect(zIndex(workspaceDrillInLayerClassName)).toBeGreaterThan(
 			zIndex(horizontalPanelHandleClassName),
 		);
+		expect(horizontalPanelHandleClassName).toContain("w-[32px]");
+		expect(horizontalPanelHandleClassName).not.toContain(
+			"focus-visible:ring-inset",
+		);
 	});
 });
 

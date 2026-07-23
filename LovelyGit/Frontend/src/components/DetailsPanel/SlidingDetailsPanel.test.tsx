@@ -30,9 +30,10 @@ describe("SlidingDetailsPanel", () => {
 			"max-[1000px]:absolute",
 			"max-[1000px]:inset-0",
 		);
+		expect(aside).not.toHaveClass("overflow-hidden");
 		expect(
 			screen.getByText("Details").parentElement?.parentElement,
-		).toHaveClass("w-full", "min-w-0");
+		).toHaveClass("w-full", "min-w-0", "overflow-hidden");
 	});
 
 	it("stays mounted but hidden behind a compact drill-in", () => {

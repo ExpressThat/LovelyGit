@@ -31,7 +31,7 @@ export function SlidingDetailsPanel({
 			{isOpen ? (
 				<motion.aside
 					animate={{ flexBasis: `${resize.width}px`, opacity: 1 }}
-					className={`relative z-10 flex h-full min-w-80 shrink overflow-hidden border-l bg-popover text-popover-foreground shadow-xl max-[1000px]:absolute max-[1000px]:inset-0 max-[1000px]:z-40 max-[1000px]:min-w-0 max-[1000px]:border-l-0 ${
+					className={`relative z-10 flex h-full min-w-80 shrink border-l bg-popover text-popover-foreground shadow-xl max-[1000px]:absolute max-[1000px]:inset-0 max-[1000px]:z-40 max-[1000px]:min-w-0 max-[1000px]:border-l-0 ${
 						isCoveredOnCompact
 							? "max-[1000px]:invisible max-[1000px]:pointer-events-none"
 							: ""
@@ -48,7 +48,7 @@ export function SlidingDetailsPanel({
 							side="left"
 						/>
 					</div>
-					<div className="flex h-full w-full min-w-0 flex-col">
+					<div className="flex h-full w-full min-w-0 flex-col overflow-hidden">
 						<header className="flex h-11 shrink-0 items-center justify-between border-b px-3">
 							<h2 className="truncate text-sm font-semibold leading-none text-foreground">
 								{title}
