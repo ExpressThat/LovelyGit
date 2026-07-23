@@ -149,6 +149,9 @@ namespace ExpressThat.LovelyGit.Services.Data.Models.Git.CommitGraph
         [Column("path")]
         public string Path { get; set; } = string.Empty;
 
+        [Column("oldpath")]
+        public string? OldPath { get; set; }
+
         [Column("status")]
         public string Status { get; set; } = string.Empty;
 

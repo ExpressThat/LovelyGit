@@ -17,6 +17,7 @@ export function commitFileDiffCacheKey(input: {
 	commitHash: string;
 	comparisonCommitHash?: string | null;
 	filePath: string;
+	oldFilePath?: string | null;
 	ignoreWhitespace: boolean;
 	parentIndex: number;
 	repositoryId: string;
@@ -27,6 +28,7 @@ export function commitFileDiffCacheKey(input: {
 		input.commitHash,
 		input.comparisonCommitHash ?? "",
 		input.parentIndex,
+		input.oldFilePath ?? "",
 		input.filePath,
 		input.viewMode,
 		input.ignoreWhitespace ? "ignore" : "exact",

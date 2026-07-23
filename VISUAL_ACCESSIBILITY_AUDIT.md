@@ -133,9 +133,9 @@ matrix above.
 - Added an explicit, accessible Before/After notice when either committed
   source lacks its final newline. It remains outside the line model, so line
   numbers, diff colors, compact payloads, and virtualization stay unchanged.
-- Recorded exact-rename recognition as a separate data-model follow-up rather
-  than hiding it in a visual patch; exact renames currently appear as delete
-  plus add.
+- Exact renames now appear as one `RENAMED` row with the complete
+  `old path → new path` exposed in its label and title. The drill-in explains
+  that content is unchanged instead of presenting an empty or misleading diff.
 - Commit: this audit iteration.
 
 ## Decision Log
@@ -226,8 +226,17 @@ matrix above.
   committed-file diff chunk moves from 6.70 kB / 2.88 kB gzip to
   7.61 kB / 3.17 kB gzip.
 
+### Exact Renames
+
+- Pair only unique deleted/added entries with the same blob and mode. Identical
+  duplicate blobs remain separate rather than receiving an arbitrary rename.
+- Preserve the original path through cache and native diff reads. Long Unicode
+  paths remain discoverable at 1440×900 and 900×720, and exact renames omit
+  irrelevant text-layout controls.
+- The root is 718.86 kB / 229.85 kB gzip; the lazy commit-diff chunk is
+  8.16 kB / 3.35 kB gzip.
+
 ## Active Iteration
 
-Commit details and committed-file diff audit complete. Exact rename
-recognition remains a recorded follow-up; working-tree diff auditing remains
-deliberately out of this iteration.
+Commit details and committed-file diff audit complete. Working-tree diff
+auditing remains deliberately out of this iteration.

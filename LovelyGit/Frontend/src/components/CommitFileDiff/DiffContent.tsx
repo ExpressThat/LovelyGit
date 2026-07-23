@@ -68,6 +68,14 @@ export function DiffContent({
 		);
 	}
 
+	if (diff.status === "Renamed" && !diff.hasDifferences) {
+		return (
+			<div className="m-4 rounded-md border bg-card p-4 text-sm text-muted-foreground">
+				File contents are unchanged; only the path changed.
+			</div>
+		);
+	}
+
 	if (hasVirtualTextPayload(diff)) {
 		return <VirtualTextDiff diff={diff} wrapLines={wrapLines} />;
 	}

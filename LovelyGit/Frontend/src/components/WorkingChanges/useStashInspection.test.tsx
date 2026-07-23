@@ -142,7 +142,14 @@ function details(
 }
 
 function file(path: string, status = "Modified"): CommitChangedFile {
-	return { additions: 1, deletions: 0, isBinary: false, path, status };
+	return {
+		additions: 1,
+		deletions: 0,
+		isBinary: false,
+		oldPath: null,
+		path,
+		status,
+	};
 }
 
 function deferred<T>() {

@@ -11,6 +11,7 @@ public record GetCommitFileDiffCommandArguments
     public string? ComparisonCommitHash { get; set; }
     public int ParentIndex { get; set; }
     public string Path { get; set; } = string.Empty;
+    public string? OldPath { get; set; }
     public CommitDiffViewMode ViewMode { get; set; } = CommitDiffViewMode.SideBySide;
     public bool IgnoreWhitespace { get; set; }
 }

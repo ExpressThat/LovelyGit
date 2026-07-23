@@ -40,6 +40,27 @@ describe("CommitDetailsChangedFilesList", () => {
 		expect(within(list).queryByTitle("src/file-1999.txt")).toBeNull();
 		expect(list.firstElementChild).toHaveStyle({ height: "84000px" });
 	});
+
+	it("shows a complete Unicode rename path and returns the renamed file", () => {
+		const onSelectFile = vi.fn();
+		const renamed: CommitChangedFile = {
+			additions: 0,
+			deletions: 0,
+			isBinary: false,
+			oldPath: "legacy/an-exceptionally-long-source-name.txt",
+			path: "src/renamed-日本語-destination.txt",
+			status: "Renamed",
+		};
+		render(<List files={[renamed]} onSelectFile={onSelectFile} />);
+
+		const label =
+			"legacy/an-exceptionally-long-source-name.txt → src/renamed-日本語-destination.txt";
+		const row = screen.getByTitle(label);
+		expect(row).toHaveTextContent(label);
+		expect(row).toHaveTextContent("Renamed");
+		row.click();
+		expect(onSelectFile).toHaveBeenCalledWith(renamed);
+	});
 });
 
 function List({
@@ -65,6 +86,7 @@ function files(count: number): CommitChangedFile[] {
 		additions: 0,
 		deletions: 0,
 		isBinary: false,
+		oldPath: null,
 		path: `src/file-${index.toString().padStart(4, "0")}.txt`,
 		status: "Modified",
 	}));

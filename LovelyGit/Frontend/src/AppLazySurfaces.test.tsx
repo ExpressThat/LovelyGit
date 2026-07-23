@@ -110,6 +110,7 @@ describe("AppLazySurfaces", () => {
 					additions: 1,
 					deletions: 1,
 					isBinary: false,
+					oldPath: null,
 					path: "file.txt",
 					status: "Modified",
 				}}

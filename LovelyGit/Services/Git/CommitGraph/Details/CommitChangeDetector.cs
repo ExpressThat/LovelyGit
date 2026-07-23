@@ -19,6 +19,8 @@ internal sealed class CommitChangeDetector
         int maxFilesWithLineStats = int.MaxValue)
     {
         var changedFiles = new List<ChangedFileWorkItem>(Math.Max(parentFiles.Count, currentFiles.Count));
+        var deletedFiles = new List<GitTreeFile>();
+        var addedFiles = new List<GitTreeFile>();
 
         foreach (var (path, parentFile) in parentFiles)
         {
@@ -26,7 +28,7 @@ internal sealed class CommitChangeDetector
 
             if (!currentFiles.TryGetValue(path, out var currentFile))
             {
-                changedFiles.Add(ChangedFileWorkItem.Deleted(parentFile));
+                deletedFiles.Add(parentFile);
                 continue;
             }
 
@@ -47,10 +49,15 @@ internal sealed class CommitChangeDetector
         {
             if (!parentFiles.ContainsKey(path))
             {
-                changedFiles.Add(ChangedFileWorkItem.Added(currentFile));
+                addedFiles.Add(currentFile);
             }
         }
 
+        AddUnmatchedFilesAndExactRenames(
+            changedFiles,
+            deletedFiles,
+            addedFiles,
+            cancellationToken);
         changedFiles.Sort(static (left, right) => StringComparer.Ordinal.Compare(left.Path, right.Path));
         if (changedFiles.Count > maxFilesWithLineStats)
         {
@@ -77,6 +84,11 @@ internal sealed class CommitChangeDetector
                             .ConfigureAwait(false),
                         ChangedFileKind.Deleted => await BuildDeletedFileAsync(item.OldFile, itemCancellationToken)
                             .ConfigureAwait(false),
+                        ChangedFileKind.Renamed => await BuildRenamedFileAsync(
+                                item.OldFile,
+                                item.NewFile,
+                                itemCancellationToken)
+                            .ConfigureAwait(false),
                         _ => throw new InvalidOperationException("Unknown changed file work item kind."),
                     };
                 })
@@ -90,8 +102,33 @@ internal sealed class CommitChangeDetector
         return new CommitChangedFile
         {
             Path = item.Path,
+            OldPath = item.Kind == ChangedFileKind.Renamed ? item.OldFile.Path : null,
             Status = item.Status,
         };
+    }
+
+    private static void AddUnmatchedFilesAndExactRenames(
+        List<ChangedFileWorkItem> changedFiles,
+        IReadOnlyList<GitTreeFile> deletedFiles,
+        IReadOnlyList<GitTreeFile> addedFiles,
+        CancellationToken cancellationToken)
+    {
+        var matches = ExactRenameMatcher.Match(deletedFiles, addedFiles, cancellationToken);
+        var matchedDeleted = new bool[deletedFiles.Count];
+        var matchedAdded = new bool[addedFiles.Count];
+        foreach (var match in matches)
+        {
+            matchedDeleted[match.DeletedIndex] = true;
+            matchedAdded[match.AddedIndex] = true;
+            changedFiles.Add(ChangedFileWorkItem.Renamed(
+                deletedFiles[match.DeletedIndex],
+                addedFiles[match.AddedIndex]));
+        }
+
+        for (var index = 0; index < deletedFiles.Count; index++)
+            if (!matchedDeleted[index]) changedFiles.Add(ChangedFileWorkItem.Deleted(deletedFiles[index]));
+        for (var index = 0; index < addedFiles.Count; index++)
+            if (!matchedAdded[index]) changedFiles.Add(ChangedFileWorkItem.Added(addedFiles[index]));
     }
 
     private async Task<CommitChangedFile> BuildComparedFileAsync(
@@ -144,6 +181,21 @@ internal sealed class CommitChangeDetector
         };
     }
 
+    private async Task<CommitChangedFile> BuildRenamedFileAsync(
+        GitTreeFile oldFile,
+        GitTreeFile newFile,
+        CancellationToken cancellationToken)
+    {
+        var blob = await _blobLineAnalyzer.SummarizeAsync(newFile, cancellationToken).ConfigureAwait(false);
+        return new CommitChangedFile
+        {
+            Path = newFile.Path,
+            OldPath = oldFile.Path,
+            Status = "Renamed",
+            IsBinary = blob.IsBinary,
+        };
+    }
+
     private static bool IsSameFileKind(GitTreeFile left, GitTreeFile right)
     {
         return IsSymlink(left) == IsSymlink(right) && IsSubmodule(left) == IsSubmodule(right);
@@ -153,37 +205,4 @@ internal sealed class CommitChangeDetector
 
     private static bool IsSubmodule(GitTreeFile file) => file.Mode == "160000";
 
-    private enum ChangedFileKind
-    {
-        Compared,
-        Added,
-        Deleted,
-    }
-
-    private readonly record struct ChangedFileWorkItem(
-        ChangedFileKind Kind,
-        string Status,
-        string Path,
-        GitTreeFile OldFile,
-        GitTreeFile NewFile)
-    {
-        public static ChangedFileWorkItem Compared(
-            string status,
-            string path,
-            GitTreeFile oldFile,
-            GitTreeFile newFile)
-        {
-            return new ChangedFileWorkItem(ChangedFileKind.Compared, status, path, oldFile, newFile);
-        }
-
-        public static ChangedFileWorkItem Added(GitTreeFile file)
-        {
-            return new ChangedFileWorkItem(ChangedFileKind.Added, "Added", file.Path, file, file);
-        }
-
-        public static ChangedFileWorkItem Deleted(GitTreeFile file)
-        {
-            return new ChangedFileWorkItem(ChangedFileKind.Deleted, "Deleted", file.Path, file, file);
-        }
-    }
 }

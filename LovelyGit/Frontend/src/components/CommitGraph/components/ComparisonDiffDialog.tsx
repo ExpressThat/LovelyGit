@@ -51,6 +51,7 @@ function toChangedFile(file: BranchComparisonFile): CommitChangedFile {
 		additions: 0,
 		deletions: 0,
 		isBinary: false,
+		oldPath: null,
 		path: file.path,
 		status: file.status,
 	};

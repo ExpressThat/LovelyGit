@@ -17,12 +17,13 @@ internal sealed partial class CommitFileDiffService : IDisposable
         string? comparisonCommitHash,
         int parentIndex,
         string path,
+        string? oldPath,
         CommitDiffViewMode viewMode,
         bool ignoreWhitespace,
         CancellationToken cancellationToken)
     {
         var key = string.Concat(repositoryPath, '\0', commitHash, '\0', comparisonCommitHash, '\0',
-            parentIndex, '\0', path);
+            parentIndex, '\0', oldPath, '\0', path);
         if (!_sourceCache.TryGet(key, out var source))
         {
             source = await BuildCommitFileDiffSourceAsync(
@@ -31,6 +32,7 @@ internal sealed partial class CommitFileDiffService : IDisposable
                     comparisonCommitHash,
                     parentIndex,
                     path,
+                    oldPath,
                     cancellationToken)
                 .ConfigureAwait(false);
             _sourceCache.Set(key, source);
@@ -61,6 +63,7 @@ internal sealed partial class CommitFileDiffService : IDisposable
         string? comparisonCommitHash,
         int parentIndex,
         string path,
+        string? oldPath,
         CancellationToken cancellationToken)
     {
         if (!GitObjectId.TryParse(commitHash, out var commitId))
@@ -81,7 +84,7 @@ internal sealed partial class CommitFileDiffService : IDisposable
             .ConfigureAwait(false);
 
         var oldFile = comparisonParent?.TreeHash is { } parentTree
-            ? await repository.TryGetTreeFileAsync(parentTree, path, cancellationToken)
+            ? await repository.TryGetTreeFileAsync(parentTree, oldPath ?? path, cancellationToken)
                 .ConfigureAwait(false)
             : null;
         var newFile = commit.TreeHash is { } currentTree
@@ -101,7 +104,12 @@ internal sealed partial class CommitFileDiffService : IDisposable
             ? new BlobText(false, string.Empty)
             : await analyzer.ReadTextAsync(newFile, cancellationToken).ConfigureAwait(false);
         var isBinary = oldBlob.IsBinary || newBlob.IsBinary;
-        var status = GetStatus(oldFile, newFile);
+        var status = oldFile != null
+            && newFile != null
+            && !string.IsNullOrEmpty(oldPath)
+            && !string.Equals(oldPath, path, StringComparison.Ordinal)
+                ? "Renamed"
+                : GetStatus(oldFile, newFile);
 
         if (isBinary)
         {

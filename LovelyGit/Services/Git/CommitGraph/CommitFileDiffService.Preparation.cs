@@ -39,6 +39,7 @@ internal sealed partial class CommitFileDiffService : IDisposable
                         repositoryPath,
                         commitHash,
                         file.Path,
+                        file.OldPath,
                         cancellationToken)
                     .ConfigureAwait(false);
             }
@@ -69,6 +70,7 @@ internal sealed partial class CommitFileDiffService : IDisposable
         string repositoryPath,
         string commitHash,
         string path,
+        string? oldPath,
         CommitDiffViewMode viewMode,
         bool ignoreWhitespace,
         CancellationToken cancellationToken)
@@ -95,11 +97,12 @@ internal sealed partial class CommitFileDiffService : IDisposable
             }
 
             var response = await BuildCommitFileDiffAsync(
-                repositoryPath,
-                commitHash,
-                null,
-                0,
+                    repositoryPath,
+                    commitHash,
+                    null,
+                    0,
                     path,
+                    oldPath,
                     viewMode,
                     ignoreWhitespace,
                     cancellationToken)

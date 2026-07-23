@@ -64,6 +64,7 @@ internal class GetCommitFileDiffCommandResolver : CommandResponder<GetCommitFile
                     command.Arguments.CommitHash,
                     command.Arguments.ParentIndex,
                     command.Arguments.Path,
+                    command.Arguments.OldPath,
                     command.Arguments.ViewMode,
                     command.Arguments.IgnoreWhitespace,
                     CancellationToken.None).ConfigureAwait(false)
@@ -72,6 +73,7 @@ internal class GetCommitFileDiffCommandResolver : CommandResponder<GetCommitFile
                     command.Arguments.CommitHash,
                     command.Arguments.ComparisonCommitHash,
                     command.Arguments.Path,
+                    command.Arguments.OldPath,
                     command.Arguments.ViewMode,
                     command.Arguments.IgnoreWhitespace,
                     CancellationToken.None).ConfigureAwait(false);

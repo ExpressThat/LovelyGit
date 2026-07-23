@@ -84,6 +84,7 @@ function details(fileCount: number): CommitDetailsResponse {
 			additions: 1,
 			deletions: 0,
 			isBinary: false,
+			oldPath: null,
 			path: `${index}.txt`,
 			status: "A",
 		})),

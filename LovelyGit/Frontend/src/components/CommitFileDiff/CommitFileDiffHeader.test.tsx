@@ -8,6 +8,7 @@ const file = {
 	additions: 0,
 	deletions: 0,
 	isBinary: false,
+	oldPath: null,
 	path: "src/shared.txt",
 	status: "Modified",
 };
@@ -31,6 +32,24 @@ it("omits text display controls for binary files", () => {
 			file={{ ...file, isBinary: true }}
 			onClose={vi.fn()}
 		/>,
+	);
+	expect(
+		screen.queryByRole("toolbar", { name: "Diff display controls" }),
+	).not.toBeInTheDocument();
+});
+
+it("shows the complete original and destination paths for a rename", () => {
+	const oldPath = "legacy/an-exceptionally-long-source-日本語.txt";
+	const path = "src/an-exceptionally-long-destination-日本語.txt";
+	render(
+		<CommitFileDiffHeader
+			file={{ ...file, oldPath, path, status: "Renamed" }}
+			onClose={vi.fn()}
+		/>,
+	);
+
+	expect(screen.getByTitle(`${oldPath} → ${path}`)).toHaveTextContent(
+		`${oldPath}→${path}`,
 	);
 	expect(
 		screen.queryByRole("toolbar", { name: "Diff display controls" }),

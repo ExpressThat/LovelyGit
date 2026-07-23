@@ -54,7 +54,7 @@ export function CommitDetailsChangedFilesList({
 						onOpenBlame,
 						onOpenHistory,
 						onSelectFile,
-						`${file.status}:${file.path}`,
+						changedFileKey(file),
 					),
 				)}
 			</section>
@@ -117,7 +117,7 @@ function VirtualChangedFilesList({
 					return (
 						<div
 							className="absolute left-0 right-0"
-							key={`${file.status}:${file.path}`}
+							key={changedFileKey(file)}
 							style={{ transform: `translateY(${virtualRow.start}px)` }}
 						>
 							{changedFileItem(
@@ -169,19 +169,20 @@ function ChangedFileRow({
 	onSelect: () => void;
 }) {
 	const Icon = statusIcon(file.status);
+	const displayPath = changedFileDisplayPath(file);
 
 	return (
 		<Button
 			className="h-[42px] min-w-0 w-full justify-start gap-2 overflow-hidden rounded-none border-b px-0 py-1.5 font-normal hover:bg-accent/60"
 			onClick={onSelect}
-			title={file.path}
+			title={displayPath}
 			type="button"
 			variant="ghost"
 		>
 			<Icon aria-hidden="true" className={statusColor(file.status)} size={15} />
 			<div className="min-w-0 flex-1 text-left">
 				<div className="truncate font-mono text-xs text-foreground">
-					{file.path}
+					{displayPath}
 				</div>
 				<div className="text-[10px] uppercase text-muted-foreground">
 					{file.status}
@@ -191,6 +192,14 @@ function ChangedFileRow({
 			<CommitChangedFileStats file={file} visible={hasLineStats} />
 		</Button>
 	);
+}
+
+function changedFileDisplayPath(file: CommitChangedFile) {
+	return file.oldPath ? `${file.oldPath} → ${file.path}` : file.path;
+}
+
+function changedFileKey(file: CommitChangedFile) {
+	return `${file.status}:${file.oldPath ?? ""}:${file.path}`;
 }
 
 function statusIcon(status: string) {
@@ -213,6 +222,8 @@ function statusColor(status: string) {
 		case "Modified":
 		case "TypeChanged":
 			return "shrink-0 text-amber-600 dark:text-amber-400";
+		case "Renamed":
+			return "shrink-0 text-primary";
 		default:
 			return "shrink-0 text-muted-foreground";
 	}

@@ -145,6 +145,7 @@ public sealed partial class CommandArgumentJsonContextTests
                 {
                   "repositoryId": "bd3d4c1a-5061-453c-abef-70a2aafa6050",
                   "commitHash": "abc123",
+                  "oldPath": "docs/README.md",
                   "path": "README.md",
                   "viewMode": "Combined",
                   "ignoreWhitespace": true
@@ -155,6 +156,7 @@ public sealed partial class CommandArgumentJsonContextTests
                 {
                     var arguments = Assert.IsType<GetCommitFileDiffCommandArguments>(value);
                     Assert.Equal(RepositoryId, arguments.RepositoryId);
+                    Assert.Equal("docs/README.md", arguments.OldPath);
                     Assert.Equal("README.md", arguments.Path);
                     Assert.True(arguments.IgnoreWhitespace);
                 }

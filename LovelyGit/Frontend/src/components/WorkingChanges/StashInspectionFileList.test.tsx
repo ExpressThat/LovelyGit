@@ -72,7 +72,14 @@ function inspectionFile(
 ): StashInspectionFile {
 	return {
 		commitHash: source === "Tracked" ? "stash" : "untracked-parent",
-		file: { additions: 1, deletions: 0, isBinary: false, path, status },
+		file: {
+			additions: 1,
+			deletions: 0,
+			isBinary: false,
+			oldPath: null,
+			path,
+			status,
+		},
 		source,
 	};
 }

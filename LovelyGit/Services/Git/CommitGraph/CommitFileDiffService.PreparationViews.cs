@@ -9,6 +9,7 @@ internal sealed partial class CommitFileDiffService
         string repositoryPath,
         string commitHash,
         string path,
+        string? oldPath,
         CancellationToken cancellationToken)
     {
         var hasSideBySide = await HasCachedViewAsync(
@@ -18,7 +19,7 @@ internal sealed partial class CommitFileDiffService
         if (hasSideBySide && hasCombined) return;
 
         var source = await BuildCommitFileDiffSourceAsync(
-                repositoryPath, commitHash, null, 0, path, cancellationToken)
+                repositoryPath, commitHash, null, 0, path, oldPath, cancellationToken)
             .ConfigureAwait(false);
         if (!source.IsBinary
             && !CommitFileDiffPreparationPolicy.CanPersistPreparedText(source.OldText, source.NewText))

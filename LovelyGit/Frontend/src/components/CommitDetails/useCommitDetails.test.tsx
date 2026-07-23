@@ -128,7 +128,14 @@ function details(path: string): CommitDetailsResponse {
 		author: "Ada",
 		body: "",
 		changedFiles: [
-			{ additions: 1, deletions: 0, isBinary: false, path, status: "A" },
+			{
+				additions: 1,
+				deletions: 0,
+				isBinary: false,
+				oldPath: null,
+				path,
+				status: "A",
+			},
 		],
 		date: 1,
 		email: "ada@example.test",

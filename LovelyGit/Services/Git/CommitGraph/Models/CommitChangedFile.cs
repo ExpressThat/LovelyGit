@@ -6,6 +6,7 @@ namespace ExpressThat.LovelyGit.Services.Git.CommitGraph.Models;
 public record CommitChangedFile
 {
     public string Path { get; set; } = string.Empty;
+    public string? OldPath { get; set; }
     public string Status { get; set; } = string.Empty;
     [TypeAs("number")]
     public uint Additions { get; set; }

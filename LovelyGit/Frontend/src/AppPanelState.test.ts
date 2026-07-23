@@ -7,6 +7,7 @@ describe("AppPanelState", () => {
 			additions: 1,
 			deletions: 0,
 			isBinary: false,
+			oldPath: null,
 			path: "main.txt",
 			status: "A",
 		};

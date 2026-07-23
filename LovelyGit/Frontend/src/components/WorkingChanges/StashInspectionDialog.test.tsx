@@ -54,6 +54,7 @@ const changedFile: CommitChangedFile = {
 	additions: 2,
 	deletions: 1,
 	isBinary: false,
+	oldPath: null,
 	path: "src/app.ts",
 	status: "Modified",
 };

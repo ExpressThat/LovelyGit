@@ -20,6 +20,7 @@ public sealed class CommitDetailsCacheRepositoryTests(ITestOutputHelper output)
         var repositoryId = Guid.NewGuid();
         const string hash = "0123456789012345678901234567890123456789";
         var initial = CreateDetails(2_000, hasLineStats: false);
+        initial.ChangedFiles[0].OldPath = "src/legacy/file-00000.txt";
         var started = Stopwatch.GetTimestamp();
 
         await repository.SaveCommitDetailsAsync(
@@ -39,6 +40,7 @@ public sealed class CommitDetailsCacheRepositoryTests(ITestOutputHelper output)
         output.WriteLine($"Loaded 2,000 files in {loadElapsed.TotalMilliseconds:N0} ms");
         var loadedDetails = Assert.IsType<CommitDetailsResponse>(loaded);
         Assert.Equal(initial.ChangedFiles, loadedDetails.ChangedFiles);
+        Assert.Equal("src/legacy/file-00000.txt", loadedDetails.ChangedFiles[0].OldPath);
         Assert.False(loadedDetails.HasLineStats);
         Assert.True(elapsed < TimeSpan.FromSeconds(3), $"Bulk save took {elapsed}.");
         Assert.True(loadElapsed < TimeSpan.FromSeconds(1), $"Indexed load took {loadElapsed}.");

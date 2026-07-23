@@ -23,6 +23,7 @@ internal sealed partial class CommitDetailsCacheRepository
                 File = new CommitChangedFileCache
                 {
                     Path = file.Path,
+                    OldPath = file.OldPath,
                     Status = file.Status,
                     Additions = file.Additions,
                     Deletions = file.Deletions,

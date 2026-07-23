@@ -57,6 +57,7 @@ describe("commitFileDiffCache", () => {
 			key({ commitHash: "other" }),
 			key({ comparisonCommitHash: "base" }),
 			key({ parentIndex: 1 }),
+			key({ oldFilePath: "old-name.txt" }),
 			key({ filePath: "other.txt" }),
 			key({ viewMode: "SideBySide" }),
 			key({ ignoreWhitespace: true }),

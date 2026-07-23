@@ -198,6 +198,7 @@ internal sealed partial class CommitDetailsCacheRepository
                 .Select(file => new CommitChangedFile
                 {
                     Path = file.Path ?? string.Empty,
+                    OldPath = file.OldPath,
                     Status = file.Status ?? string.Empty,
                     Additions = ToUInt32(file.Additions),
                     Deletions = ToUInt32(file.Deletions),

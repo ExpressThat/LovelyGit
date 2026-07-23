@@ -8,6 +8,7 @@ const file = {
 	additions: 8,
 	deletions: 3,
 	isBinary: false,
+	oldPath: null,
 	path: "src/large.ts",
 	status: "Modified",
 };
