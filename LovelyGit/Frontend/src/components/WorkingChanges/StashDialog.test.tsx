@@ -59,7 +59,7 @@ describe("StashDialog selective scope", () => {
 
 		await userEvent.click(screen.getByRole("button", { name: "Stash" }));
 		await userEvent.click(
-			await screen.findByRole("button", { name: "Branch" }),
+			await screen.findByRole("button", { name: "Branch from stash@{0}" }),
 		);
 
 		expect(
@@ -67,6 +67,35 @@ describe("StashDialog selective scope", () => {
 				name: "Create branch from stash@{0}",
 			}),
 		).toBeVisible();
+	});
+
+	it("returns focus to each exact stash action after a nested dialog closes", async () => {
+		const user = userEvent.setup();
+		send.mockResolvedValueOnce({ refs: [], stashes: [stash] });
+		render(<Subject selectedPaths={[]} />);
+
+		await user.click(screen.getByRole("button", { name: "Stash" }));
+		const branchAction = await screen.findByRole("button", {
+			name: "Branch from stash@{0}",
+		});
+		await user.click(branchAction);
+		await user.keyboard("{Escape}");
+
+		await waitFor(() => expect(branchAction).toHaveFocus());
+
+		const inspectAction = screen.getByRole("button", {
+			name: "Inspect stash@{0}",
+		});
+		await user.click(inspectAction);
+		await user.keyboard("{Escape}");
+		await waitFor(() => expect(inspectAction).toHaveFocus());
+
+		const deleteAction = screen.getByRole("button", {
+			name: "Delete stash@{0}",
+		});
+		await user.click(deleteAction);
+		await user.keyboard("{Escape}");
+		await waitFor(() => expect(deleteAction).toHaveFocus());
 	});
 });
 

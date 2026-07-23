@@ -1,3 +1,4 @@
+import type { RefObject } from "react";
 import { Trash2 } from "@/components/icons/lovelyIcons";
 import {
 	AlertDialog,
@@ -14,11 +15,13 @@ import { type RepositoryStashItem, StashAction } from "@/generated/types";
 
 export function DropStashDialog({
 	busyAction,
+	finalFocus,
 	onConfirm,
 	onTargetChange,
 	target,
 }: {
 	busyAction: StashAction | null;
+	finalFocus?: RefObject<HTMLElement | null>;
 	onConfirm: (target: RepositoryStashItem) => void;
 	onTargetChange: (target: RepositoryStashItem | null) => void;
 	target: RepositoryStashItem | null;
@@ -31,7 +34,7 @@ export function DropStashDialog({
 			}}
 			open={target !== null}
 		>
-			<AlertDialogContent>
+			<AlertDialogContent finalFocus={finalFocus}>
 				<AlertDialogHeader>
 					<AlertDialogMedia className="bg-destructive/10 text-destructive">
 						<Trash2 aria-hidden="true" />

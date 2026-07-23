@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type RefObject, useEffect, useState } from "react";
 import {
 	GitBranch,
 	LoaderCircle,
@@ -19,12 +19,14 @@ import { AnimatePresence, motion, useReducedMotion } from "@/lib/motion";
 
 export function BranchFromStashDialog({
 	branchNames,
+	finalFocus,
 	isBusy,
 	onClose,
 	onConfirm,
 	stash,
 }: {
 	branchNames: string[];
+	finalFocus?: RefObject<HTMLElement | null>;
 	isBusy: boolean;
 	onClose: () => void;
 	onConfirm: (branchName: string) => void;
@@ -45,7 +47,7 @@ export function BranchFromStashDialog({
 			open={stash !== null}
 			onOpenChange={(open) => !open && !isBusy && onClose()}
 		>
-			<DialogContent>
+			<DialogContent finalFocus={finalFocus}>
 				<form
 					onSubmit={(event) => {
 						event.preventDefault();
@@ -62,7 +64,10 @@ export function BranchFromStashDialog({
 						<div className="flex min-w-0 items-center gap-3 rounded-lg border bg-card p-3">
 							<PackageOpen aria-hidden="true" className="size-5 text-primary" />
 							<div className="min-w-0">
-								<p className="truncate font-medium text-sm">
+								<p
+									className="truncate font-medium text-sm"
+									title={stash?.message || "Stashed working changes"}
+								>
 									{stash?.message || "Stashed working changes"}
 								</p>
 								<p className="font-mono text-muted-foreground text-xs">

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Archive, LoaderCircle } from "@/components/icons/lovelyIcons";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -59,6 +59,7 @@ export function StashDialog({
 	);
 	const [inspectionTarget, setInspectionTarget] =
 		useState<RepositoryStashItem | null>(null);
+	const actionFocusRef = useRef<HTMLElement>(null);
 	const {
 		branchNames,
 		branchTarget,
@@ -187,9 +188,18 @@ export function StashDialog({
 							isLoading={isLoading}
 							loadError={loadError}
 							onApply={(item) => void runAction(StashAction.Apply, item)}
-							onBranch={setBranchTarget}
-							onDrop={setDropTarget}
-							onInspect={setInspectionTarget}
+							onBranch={(item) => {
+								actionFocusRef.current = document.activeElement as HTMLElement;
+								setBranchTarget(item);
+							}}
+							onDrop={(item) => {
+								actionFocusRef.current = document.activeElement as HTMLElement;
+								setDropTarget(item);
+							}}
+							onInspect={(item) => {
+								actionFocusRef.current = document.activeElement as HTMLElement;
+								setInspectionTarget(item);
+							}}
 							onPop={(item) => void runAction(StashAction.Pop, item)}
 							stashes={stashes}
 						/>
@@ -198,12 +208,14 @@ export function StashDialog({
 			</Dialog>
 			<DropStashDialog
 				busyAction={busyAction}
+				finalFocus={actionFocusRef}
 				onConfirm={(target) => void runAction(StashAction.Drop, target)}
 				onTargetChange={setDropTarget}
 				target={dropTarget}
 			/>
 			<BranchFromStashDialog
 				branchNames={branchNames}
+				finalFocus={actionFocusRef}
 				isBusy={busyAction === StashAction.Branch}
 				onClose={() => setBranchTarget(null)}
 				onConfirm={(branchName) =>
@@ -216,6 +228,7 @@ export function StashDialog({
 				stash={branchTarget}
 			/>
 			<StashInspectionDialog
+				finalFocus={actionFocusRef}
 				onClose={() => setInspectionTarget(null)}
 				repositoryId={repositoryId}
 				stash={inspectionTarget}

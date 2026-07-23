@@ -84,6 +84,10 @@ describe("StashInspectionDialog", () => {
 		);
 
 		expect(screen.getByText("Inspect stash@{0}")).toBeVisible();
+		expect(screen.getByText("checkpoint · Read-only")).toHaveAttribute(
+			"title",
+			"checkpoint · Read-only",
+		);
 		expect(screen.getByText("1 files")).toBeVisible();
 		await user.click(screen.getByRole("button", { name: "Select src/app.ts" }));
 		await waitFor(() =>
@@ -92,6 +96,34 @@ describe("StashInspectionDialog", () => {
 		await user.click(screen.getByRole("button", { name: "Close diff" }));
 		await waitFor(() =>
 			expect(screen.getByText("Choose a stashed file")).toBeVisible(),
+		);
+	});
+
+	it("uses a stacked compact layout before the wide inspection breakpoint", () => {
+		inspect.mockReturnValue({
+			retry,
+			state: {
+				files: [
+					{ commitHash: "stash-commit", file: changedFile, source: "Tracked" },
+				],
+				status: "loaded",
+				tracked: details(),
+				untracked: null,
+			},
+		});
+		render(
+			<StashInspectionDialog
+				onClose={vi.fn()}
+				repositoryId="repo"
+				stash={stash}
+			/>,
+		);
+
+		const layout = document.querySelector("[data-stash-inspection-layout]");
+		expect(layout).toHaveClass(
+			"min-w-0",
+			"grid-rows-[minmax(128px,35%)_minmax(0,1fr)]",
+			"min-[960px]:grid-cols-[minmax(230px,320px)_minmax(0,1fr)]",
 		);
 	});
 

@@ -112,33 +112,41 @@ function StashRow({
 			</div>
 			<div className="flex justify-end gap-1">
 				<Button
+					aria-label={`Inspect ${stash.selector}`}
 					disabled={isBusy}
 					onClick={() => actions.onInspect(stash)}
 					size="sm"
+					title={`Inspect ${stash.selector}`}
 					variant="ghost"
 				>
 					<FileSearch aria-hidden="true" /> Inspect
 				</Button>
 				<Button
+					aria-label={`Branch from ${stash.selector}`}
 					disabled={isBusy}
 					onClick={() => actions.onBranch(stash)}
 					size="sm"
+					title={`Branch from ${stash.selector}`}
 					variant="ghost"
 				>
 					<GitBranch aria-hidden="true" /> Branch
 				</Button>
 				<Button
+					aria-label={`Apply ${stash.selector}`}
 					disabled={isBusy}
 					onClick={() => actions.onApply(stash)}
 					size="sm"
+					title={`Apply ${stash.selector}`}
 					variant="ghost"
 				>
 					<ArchiveRestore aria-hidden="true" /> Apply
 				</Button>
 				<Button
+					aria-label={`Pop ${stash.selector}`}
 					disabled={isBusy}
 					onClick={() => actions.onPop(stash)}
 					size="sm"
+					title={`Pop ${stash.selector}`}
 					variant="ghost"
 				>
 					<PackageOpen aria-hidden="true" /> Pop

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type RefObject, useState } from "react";
 import { DeferredPrimaryOverlay } from "@/AppPrimaryOverlays";
 import { Archive, FileSearch } from "@/components/icons/lovelyIcons";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,7 @@ const commitFileDiffLoader = createDeferredLoader(() =>
 );
 
 type StashInspectionDialogProps = {
+	finalFocus?: RefObject<HTMLElement | null>;
 	onClose: () => void;
 	repositoryId: string;
 	stash: RepositoryStashItem | null;
@@ -41,6 +42,7 @@ export function StashInspectionDialog(props: StashInspectionDialogProps) {
 
 function StashInspectionDialogContent({
 	onClose,
+	finalFocus,
 	repositoryId,
 	stash,
 }: StashInspectionDialogProps) {
@@ -50,18 +52,27 @@ function StashInspectionDialogContent({
 
 	return (
 		<Dialog onOpenChange={(open) => !open && onClose()} open={stash !== null}>
-			<DialogContent className="grid h-[min(760px,calc(100vh-2rem))] w-[min(1240px,calc(100vw-2rem))] max-w-none grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-none">
-				<DialogHeader className="border-b px-5 py-3 pr-12">
+			<DialogContent
+				className="grid h-[min(760px,calc(100vh-2rem))] w-[min(1240px,calc(100vw-2rem))] max-w-none grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-none"
+				finalFocus={finalFocus}
+			>
+				<DialogHeader className="min-w-0 border-b px-5 py-3 pr-12">
 					<DialogTitle className="flex items-center gap-2">
 						<Archive aria-hidden="true" className="size-4 text-primary" />
 						Inspect {stash?.selector}
 					</DialogTitle>
-					<DialogDescription className="truncate">
+					<DialogDescription
+						className="truncate"
+						title={`${stash?.message || "Stashed working changes"} · Read-only`}
+					>
 						{stash?.message || "Stashed working changes"} · Read-only
 					</DialogDescription>
 				</DialogHeader>
-				<div className="grid min-h-0 grid-cols-[minmax(230px,320px)_minmax(0,1fr)]">
-					<aside className="flex min-h-0 flex-col border-r bg-card/40">
+				<div
+					className="grid min-h-0 min-w-0 grid-rows-[minmax(128px,35%)_minmax(0,1fr)] min-[960px]:grid-cols-[minmax(230px,320px)_minmax(0,1fr)] min-[960px]:grid-rows-1"
+					data-stash-inspection-layout
+				>
+					<aside className="flex min-h-0 flex-col border-b bg-card/40 min-[960px]:border-r min-[960px]:border-b-0">
 						<InspectionSummary state={inspection.state} />
 						{inspection.state.status === "loaded" ? (
 							<StashInspectionFileList

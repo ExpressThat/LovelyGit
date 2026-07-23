@@ -62,4 +62,20 @@ describe("BranchFromStashDialog", () => {
 		expect(onClose).toHaveBeenCalledOnce();
 		expect(onConfirm).not.toHaveBeenCalled();
 	});
+
+	it("preserves a long truncated stash message as a tooltip", () => {
+		const longMessage =
+			"Saved work with an unusually long explanation that cannot fit in the recovery card";
+		render(
+			<BranchFromStashDialog
+				branchNames={[]}
+				isBusy={false}
+				onClose={vi.fn()}
+				onConfirm={vi.fn()}
+				stash={{ ...stash, message: longMessage }}
+			/>,
+		);
+
+		expect(screen.getByText(longMessage)).toHaveAttribute("title", longMessage);
+	});
 });

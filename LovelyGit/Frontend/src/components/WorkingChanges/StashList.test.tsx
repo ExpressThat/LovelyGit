@@ -57,9 +57,17 @@ describe("StashList", () => {
 			/>,
 		);
 
-		await user.click(screen.getByRole("button", { name: "Branch" }));
+		await user.click(
+			screen.getByRole("button", { name: "Branch from stash@{0}" }),
+		);
 		expect(onBranch).toHaveBeenCalledWith(stash);
-		await user.click(screen.getByRole("button", { name: "Inspect" }));
+		await user.click(screen.getByRole("button", { name: "Inspect stash@{0}" }));
 		expect(onInspect).toHaveBeenCalledWith(stash);
+		expect(
+			screen.getByRole("button", { name: "Apply stash@{0}" }),
+		).toHaveAttribute("title", "Apply stash@{0}");
+		expect(
+			screen.getByRole("button", { name: "Pop stash@{0}" }),
+		).toHaveAttribute("title", "Pop stash@{0}");
 	});
 });
