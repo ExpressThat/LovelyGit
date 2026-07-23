@@ -4,7 +4,6 @@ import type {
 	WorkingTreeChangesResponse,
 } from "@/generated/types";
 import { CommitStagedForm } from "./CommitStagedForm";
-import { DiscardWorkingTreeChangesDialog } from "./DiscardWorkingTreeChangesDialog";
 import {
 	clearCompletedOptimisticIgnore,
 	type OptimisticWorkingTreeView,
@@ -12,7 +11,6 @@ import {
 import { applyOptimisticStash } from "./OptimisticWorkingTreeStash";
 import { RepositoryOperationBanner } from "./RepositoryOperationBanner";
 import { StashDialog } from "./StashDialog";
-import { UndoLastCommitDialog } from "./UndoLastCommitDialog";
 import { useUndoLastCommit } from "./useUndoLastCommit";
 import { useWorkingChangesPanelActions } from "./useWorkingChangesPanelActions";
 import {
@@ -20,6 +18,7 @@ import {
 	WorkingChangesList,
 	workingFilesOnly,
 } from "./WorkingChangesList";
+import { WorkingChangesPanelDialogs } from "./WorkingChangesPanelDialogs";
 import {
 	selectedStashPaths,
 	WorkingChangesHeader,
@@ -50,6 +49,7 @@ export function WorkingChangesPanel({
 	repositoryId: string;
 	totalCount: number;
 }) {
+	const [isCommitComposerOpen, setIsCommitComposerOpen] = useState(false);
 	const [optimisticView, setOptimisticView] =
 		useState<OptimisticWorkingTreeView | null>(null);
 	const optimisticViewRef = useRef<OptimisticWorkingTreeView | null>(null);
@@ -85,7 +85,8 @@ export function WorkingChangesPanel({
 			unmerged: [],
 			totalCount,
 		};
-	const { stagedFiles, unstagedFiles } = splitWorkingChanges(visibleChanges);
+	const { conflictFiles, stagedFiles, unstagedFiles } =
+		splitWorkingChanges(visibleChanges);
 	const workingFiles = workingFilesOnly(unstagedFiles);
 	const {
 		actionError,
@@ -136,7 +137,9 @@ export function WorkingChangesPanel({
 		(visibleChanges.isComplete === false && !paging);
 	const stashPaths = selectedStashPaths(visibleChanges, selectedKeys);
 	return (
-		<div className="custom-scrollbar flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-4 text-left text-sm">
+		<div
+			className={`custom-scrollbar flex h-full min-h-0 flex-col gap-3 p-3 text-left text-sm ${isCommitComposerOpen ? "overflow-y-auto" : "overflow-hidden"}`}
+		>
 			<WorkingChangesHeader
 				actions={
 					<StashDialog
@@ -179,8 +182,9 @@ export function WorkingChangesPanel({
 				repositoryId={repositoryId}
 				workingTreeCount={paging?.totalCount ?? visibleChanges.totalCount}
 			/>
-			<div className="min-h-56 flex-1 shrink-0">
+			<div className="min-h-0 flex-1">
 				<WorkingChangesList
+					conflictFiles={conflictFiles}
 					isBusy={controlsBusy}
 					isLoading={!changes && isLoading}
 					onDiscardAll={() => setDiscardFiles(workingFiles)}
@@ -200,44 +204,36 @@ export function WorkingChangesPanel({
 					workingFiles={workingFiles}
 				/>
 			</div>
-			<CommitStagedForm
-				canCommit={
-					(paging?.stagedCount ?? stagedFiles.length) > 0 || isAmending
-				}
-				commitBody={commitBody}
-				commitTitle={commitTitle}
-				isBusy={controlsBusy}
-				isAmending={isAmending}
-				isCommitting={isCommitting}
-				isLoadingAmendMessage={isLoadingAmendMessage}
-				isSigningCommit={isSigningCommit}
-				onAmendChange={(enabled) => void toggleAmend(enabled)}
-				onCommit={() => void commitStagedChanges()}
-				onCommitBodyChange={setCommitBody}
-				onCommitTitleChange={setCommitTitle}
-				onSigningChange={setIsSigningCommit}
-				onUndo={() => void undo.open()}
-				repositoryId={repositoryId}
-			/>
-			<UndoLastCommitDialog
-				error={undo.error}
-				isLoading={undo.isLoading}
-				isOpen={undo.isOpen}
-				isUndoing={undo.isUndoing}
-				onClose={undo.close}
-				onConfirm={() => void undo.confirm()}
-				preview={undo.preview}
-			/>
-			<DiscardWorkingTreeChangesDialog
-				files={discardFiles}
-				isDiscarding={isMutating}
-				isOpen={discardFiles.length > 0}
-				onConfirm={() => void discardWorkingChanges()}
-				onOpenChange={(isOpen) => {
-					if (!isOpen && !isMutating) {
-						setDiscardFiles([]);
+			{conflictFiles.length === 0 ? (
+				<CommitStagedForm
+					canCommit={
+						(paging?.stagedCount ?? stagedFiles.length) > 0 || isAmending
 					}
-				}}
+					commitBody={commitBody}
+					commitTitle={commitTitle}
+					isBusy={controlsBusy}
+					isExpanded={isCommitComposerOpen}
+					isAmending={isAmending}
+					isCommitting={isCommitting}
+					isLoadingAmendMessage={isLoadingAmendMessage}
+					isSigningCommit={isSigningCommit}
+					onAmendChange={(enabled) => void toggleAmend(enabled)}
+					onCommit={() => void commitStagedChanges()}
+					onCommitBodyChange={setCommitBody}
+					onCommitTitleChange={setCommitTitle}
+					onExpandedChange={setIsCommitComposerOpen}
+					onSigningChange={setIsSigningCommit}
+					onUndo={() => void undo.open()}
+					repositoryId={repositoryId}
+					stagedCount={paging?.stagedCount ?? stagedFiles.length}
+				/>
+			) : null}
+			<WorkingChangesPanelDialogs
+				discardFiles={discardFiles}
+				isMutating={isMutating}
+				onDiscardFilesChange={setDiscardFiles}
+				onDiscardWorkingChanges={() => void discardWorkingChanges()}
+				undo={undo}
 			/>
 		</div>
 	);

@@ -10,6 +10,7 @@ import type { WorkingTreeChangedFile } from "@/generated/types";
 import { FileHistoryContextMenu } from "../FileHistory/FileHistoryContextMenu";
 
 export function ChangedFileRow({
+	compact = false,
 	file,
 	hideGroupLabel = false,
 	isBusy = false,
@@ -22,6 +23,7 @@ export function ChangedFileRow({
 	onToggleSelected,
 	rowActionLabel,
 }: {
+	compact?: boolean;
 	file: WorkingTreeChangedFile;
 	hideGroupLabel?: boolean;
 	isBusy?: boolean;
@@ -40,7 +42,9 @@ export function ChangedFileRow({
 	};
 
 	return (
-		<div className="group/file-row flex min-h-9 w-full items-center gap-2 border-b text-left hover:bg-accent/60 last:border-b-0">
+		<div
+			className={`group/file-row flex w-full items-center gap-2 border-b text-left hover:bg-accent/60 last:border-b-0 ${compact ? "min-h-8" : "min-h-9"}`}
+		>
 			{onToggleSelected ? (
 				<div className="ml-1 inline-flex size-5 shrink-0 items-center justify-center">
 					<Checkbox
@@ -69,7 +73,7 @@ export function ChangedFileRow({
 				path={file.path}
 			>
 				<button
-					className="flex min-w-0 flex-1 items-center gap-2 py-1.5 text-left"
+					className={`flex min-w-0 flex-1 items-center gap-2 text-left ${compact ? "py-1" : "py-1.5"}`}
 					onClick={handleFileClick}
 					type="button"
 				>
@@ -78,15 +82,25 @@ export function ChangedFileRow({
 						className={statusColor(file.status, file.group)}
 						size={15}
 					/>
-					<div className="min-w-0 flex-1 text-left">
+					<div
+						className={
+							compact
+								? "flex min-w-0 flex-1 items-center gap-2 text-left"
+								: "min-w-0 flex-1 text-left"
+						}
+					>
 						<div
 							className="truncate font-mono text-xs text-foreground"
 							title={file.path}
 						>
 							{file.path}
 						</div>
-						<div className="text-[10px] uppercase text-muted-foreground">
-							{hideGroupLabel ? file.status : `${file.group} ${file.status}`}
+						<div
+							className={`${compact ? "shrink-0 rounded bg-muted px-1 py-0.5 text-[9px]" : "text-[10px]"} uppercase text-muted-foreground`}
+						>
+							{compact || hideGroupLabel
+								? file.status
+								: `${file.group} ${file.status}`}
 							{file.isBinary ? " binary" : ""}
 						</div>
 					</div>

@@ -98,11 +98,13 @@ export function BulkIndexActions({
 }
 
 export function ActionButton({
+	ariaLabel,
 	disabled,
 	icon,
 	label,
 	onClick,
 }: {
+	ariaLabel?: string;
 	disabled: boolean;
 	icon: ReactNode;
 	label: string;
@@ -110,6 +112,7 @@ export function ActionButton({
 }) {
 	return (
 		<button
+			aria-label={ariaLabel}
 			className="inline-flex h-7 items-center gap-1.5 rounded-md border bg-background px-2 text-xs font-medium text-foreground hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-40"
 			disabled={disabled}
 			onClick={onClick}

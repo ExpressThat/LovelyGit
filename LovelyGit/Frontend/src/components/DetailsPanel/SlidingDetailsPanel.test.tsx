@@ -24,5 +24,6 @@ describe("SlidingDetailsPanel", () => {
 		expect(aside).not.toBeNull();
 		await waitFor(() => expect(aside).toHaveStyle({ flexBasis: "440px" }));
 		expect(screen.getByText("Details")).toBeInTheDocument();
+		expect(aside).toHaveClass("max-[1000px]:absolute", "max-[1000px]:inset-0");
 	});
 });

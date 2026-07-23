@@ -33,6 +33,43 @@ describe("WorkingChangesPanel optimistic index state", () => {
 	});
 	afterEach(() => vi.unstubAllGlobals());
 
+	it("starts with the commit composer collapsed and expands on demand", () => {
+		const changes = response();
+		changes.staged = [file("Staged")];
+		changes.unstaged = [];
+		render(
+			<WorkingChangesPanel
+				{...createProps(() => Promise.resolve())}
+				changes={changes}
+			/>,
+		);
+
+		const composer = screen.getByRole("button", {
+			name: /Commit staged changes/,
+		});
+		expect(screen.queryByLabelText("Commit title")).toBeNull();
+		fireEvent.click(composer);
+		expect(screen.getByLabelText("Commit title")).toBeVisible();
+	});
+
+	it("pins conflicts and withholds the commit composer during a merge", () => {
+		const changes = response();
+		changes.unmerged = [file("Unmerged")];
+		render(
+			<WorkingChangesPanel
+				{...createProps(() => Promise.resolve())}
+				changes={changes}
+			/>,
+		);
+
+		expect(
+			screen.getByRole("heading", { name: "Conflicts (1)" }),
+		).toBeVisible();
+		expect(
+			screen.queryByRole("button", { name: /Commit staged changes/ }),
+		).toBeNull();
+	});
+
 	it("keeps a staged preview when an intermediate status event replaces the parent response", async () => {
 		const command = deferred<unknown>();
 		const refresh = deferred<void>();
@@ -176,11 +213,11 @@ function emptyResponse(): WorkingTreeChangesResponse {
 	};
 }
 
-function file(): WorkingTreeChangedFile {
+function file(group: WorkingTreeChangedFile["group"] = "Unstaged") {
 	return {
 		additions: 1,
 		deletions: 0,
-		group: "Unstaged",
+		group,
 		isBinary: false,
 		oldPath: null,
 		path: "file.ts",

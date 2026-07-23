@@ -23,6 +23,8 @@ describe("splitWorkingChanges", () => {
 		expect(split.unstagedFiles.map((item) => item.path)).toEqual([
 			"modified.txt",
 			"new.txt",
+		]);
+		expect(split.conflictFiles.map((item) => item.path)).toEqual([
 			"conflict.txt",
 		]);
 		expect(split.stagedFiles.map((item) => item.path)).toEqual(["staged.txt"]);

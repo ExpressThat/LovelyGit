@@ -1,4 +1,6 @@
 import {
+	ChevronDown,
+	ChevronUp,
 	GitCommitHorizontal,
 	LoaderCircle,
 	PencilLine,
@@ -16,6 +18,7 @@ export function CommitStagedForm({
 	commitBody,
 	commitTitle,
 	isBusy,
+	isExpanded = true,
 	isAmending,
 	isCommitting,
 	isLoadingAmendMessage,
@@ -24,14 +27,17 @@ export function CommitStagedForm({
 	onCommit,
 	onCommitBodyChange,
 	onCommitTitleChange,
+	onExpandedChange = () => undefined,
 	onSigningChange,
 	onUndo,
 	repositoryId,
+	stagedCount = 0,
 }: {
 	canCommit: boolean;
 	commitBody: string;
 	commitTitle: string;
 	isBusy: boolean;
+	isExpanded?: boolean;
 	isAmending: boolean;
 	isCommitting: boolean;
 	isLoadingAmendMessage: boolean;
@@ -40,11 +46,32 @@ export function CommitStagedForm({
 	onCommit: () => void;
 	onCommitBodyChange: (value: string) => void;
 	onCommitTitleChange: (value: string) => void;
+	onExpandedChange?: (expanded: boolean) => void;
 	onSigningChange: (enabled: boolean) => void;
 	onUndo: () => void;
 	repositoryId: string;
+	stagedCount?: number;
 }) {
 	const reduceMotion = useReducedMotion();
+	if (!isExpanded) {
+		return (
+			<section className="rounded-md border bg-card px-3 py-2">
+				<button
+					aria-expanded="false"
+					className="flex w-full items-center gap-2 text-left text-xs font-semibold text-foreground"
+					onClick={() => onExpandedChange(true)}
+					type="button"
+				>
+					<GitCommitHorizontal aria-hidden="true" size={15} />
+					<span className="flex-1">Commit staged changes</span>
+					<span className="rounded-full bg-muted px-2 py-0.5 font-normal text-muted-foreground">
+						{stagedCount} staged
+					</span>
+					<ChevronDown aria-hidden="true" className="size-3.5" />
+				</button>
+			</section>
+		);
+	}
 	return (
 		<section className="space-y-2 rounded-md border bg-card p-3">
 			<div className="flex items-center gap-2 text-xs font-semibold text-foreground">
@@ -56,6 +83,14 @@ export function CommitStagedForm({
 				<span>
 					{isAmending ? "Amend last commit" : "Commit staged changes"}
 				</span>
+				<button
+					aria-label="Collapse commit composer"
+					className="ml-auto rounded p-1 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+					onClick={() => onExpandedChange(false)}
+					type="button"
+				>
+					<ChevronUp aria-hidden="true" className="size-3.5" />
+				</button>
 			</div>
 			<div className="relative min-h-36 rounded-md border bg-background px-3 py-2 focus-within:border-sky-500">
 				<div

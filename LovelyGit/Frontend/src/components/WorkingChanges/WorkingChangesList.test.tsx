@@ -1,11 +1,39 @@
 // @vitest-environment jsdom
 
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { WorkingTreeChangedFile } from "@/generated/types";
 import { WorkingChangesList, workingFilesOnly } from "./WorkingChangesList";
 
 describe("WorkingChangesList bulk actions", () => {
+	it("collapses each file list independently", () => {
+		renderList([file("working.txt", "Unstaged")], []);
+		const unstaged = screen.getByRole("button", { name: "Unstaged files (1)" });
+		const staged = screen.getByRole("button", { name: "Staged files (0)" });
+
+		fireEvent.click(unstaged);
+		expect(unstaged).toHaveAttribute("aria-expanded", "false");
+		expect(staged).toHaveAttribute("aria-expanded", "true");
+		expect(
+			screen.queryByRole("button", {
+				name: "Resize staged and unstaged lists",
+			}),
+		).toBeNull();
+	});
+
+	it("supports keyboard resizing while both lists are expanded", () => {
+		renderList([file("working.txt", "Unstaged")], []);
+		const unstagedSection = screen
+			.getByRole("heading", { name: "Unstaged files (1)" })
+			.closest("section");
+		const splitter = screen.getByRole("button", {
+			name: "Resize staged and unstaged lists",
+		});
+
+		fireEvent.keyDown(splitter, { key: "ArrowDown" });
+		expect(unstagedSection).toHaveStyle({ flexGrow: "1.1" });
+	});
+
 	it("enables discard for an actionable file delivered in a stale bucket", () => {
 		const visibleFile = file("deleted.txt", "Unstaged");
 		renderList([visibleFile], workingFilesOnly([visibleFile]));
@@ -20,7 +48,7 @@ describe("WorkingChangesList bulk actions", () => {
 
 	it("does not allow an unresolved conflict to be discarded as a normal edit", () => {
 		const conflict = file("conflict.txt", "Unmerged");
-		renderList([conflict], workingFilesOnly([conflict]));
+		renderList([], workingFilesOnly([conflict]), [conflict]);
 
 		expect(
 			screen.getByRole("button", { name: "Discard all changes" }),
@@ -29,27 +57,27 @@ describe("WorkingChangesList bulk actions", () => {
 
 	it("reserves row space for conflicts while keeping an empty section compact", () => {
 		const conflict = file("conflict.txt", "Unmerged");
-		renderList([conflict], []);
+		renderList([], [], [conflict]);
 
 		expect(
-			screen
-				.getByRole("heading", { name: "Unstaged files (1)" })
-				.closest("section"),
-		).toHaveClass("min-h-32", "flex-1");
+			screen.getByRole("heading", { name: "Conflicts (1)" }).closest("section"),
+		).toHaveStyle({ flexGrow: "0" });
 		expect(
 			screen
 				.getByRole("heading", { name: "Staged files (0)" })
 				.closest("section"),
-		).toHaveClass("min-h-16", "flex-none");
+		).not.toHaveAttribute("style");
 	});
 });
 
 function renderList(
 	unstagedFiles: WorkingTreeChangedFile[],
 	workingFiles: WorkingTreeChangedFile[],
+	conflictFiles: WorkingTreeChangedFile[] = [],
 ) {
 	render(
 		<WorkingChangesList
+			conflictFiles={conflictFiles}
 			isBusy={false}
 			isLoading={false}
 			onDiscardAll={vi.fn()}

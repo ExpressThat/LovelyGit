@@ -143,20 +143,19 @@ export function RepositoryOperationBanner({
 
 	return (
 		<>
-			<div className="grid gap-3 rounded-lg border border-primary/30 bg-primary/5 p-3">
-				<div className="flex items-start gap-2">
+			<div className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2">
+				<div className="flex min-w-0 flex-1 items-center gap-2">
 					{operation ? <RepositoryOperationIcon operation={operation} /> : null}
 					<div className="min-w-0 flex-1">
-						<p className="font-medium text-sm">{label} in progress</p>
-						<p className="mt-0.5 text-muted-foreground text-xs">
+						<p className="font-medium text-xs">{label} in progress</p>
+						<p className="truncate text-muted-foreground text-[11px]">
 							{conflictCount > 0
 								? `Resolve and stage ${conflictCount} conflicted ${conflictCount === 1 ? "file" : "files"} before continuing.`
 								: "Continue to apply the staged resolution, or abort to restore the branch."}
 						</p>
 					</div>
 				</div>
-				{error ? <p className="text-destructive text-xs">{error}</p> : null}
-				<div className="flex justify-end gap-2">
+				<div className="ml-auto flex shrink-0 gap-1.5">
 					<Button
 						disabled={isBusy}
 						onClick={() => setAbortOpen(true)}
@@ -186,6 +185,9 @@ export function RepositoryOperationBanner({
 						Continue
 					</Button>
 				</div>
+				{error ? (
+					<p className="w-full text-destructive text-xs">{error}</p>
+				) : null}
 			</div>
 			<AlertDialog open={abortOpen} onOpenChange={setAbortOpen}>
 				<AlertDialogContent>

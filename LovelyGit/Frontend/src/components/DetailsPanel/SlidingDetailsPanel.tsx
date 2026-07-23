@@ -29,19 +29,21 @@ export function SlidingDetailsPanel({
 			{isOpen ? (
 				<motion.aside
 					animate={{ flexBasis: `${resize.width}px`, opacity: 1 }}
-					className="relative z-10 flex h-full shrink-0 overflow-hidden border-l bg-popover text-popover-foreground shadow-xl"
+					className="relative z-10 flex h-full shrink-0 overflow-hidden border-l bg-popover text-popover-foreground shadow-xl max-[1000px]:absolute max-[1000px]:inset-0 max-[1000px]:z-40 max-[1000px]:border-l-0"
 					exit={{ flexBasis: "0px", opacity: 0 }}
 					initial={{ flexBasis: "0px", opacity: 0 }}
 					transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
 				>
-					<HorizontalPanelHandle
-						label="Resize details panel"
-						onPointerDown={resize.startResize}
-						onResizeBy={(amount) => resize.resizeBy(-amount)}
-						side="left"
-					/>
+					<div className="max-[1000px]:hidden">
+						<HorizontalPanelHandle
+							label="Resize details panel"
+							onPointerDown={resize.startResize}
+							onResizeBy={(amount) => resize.resizeBy(-amount)}
+							side="left"
+						/>
+					</div>
 					<div
-						className="flex h-full shrink-0 flex-col"
+						className="flex h-full shrink-0 flex-col max-[1000px]:!w-full"
 						style={{ width: resize.width }}
 					>
 						<header className="flex h-11 shrink-0 items-center justify-between border-b px-3">

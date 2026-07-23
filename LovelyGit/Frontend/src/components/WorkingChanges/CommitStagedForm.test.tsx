@@ -10,6 +10,19 @@ vi.mock("./CommitIdentityControl", () => ({
 }));
 
 describe("CommitStagedForm", () => {
+	it("keeps the composer compact until the user expands it", async () => {
+		const user = userEvent.setup();
+		const onExpandedChange = vi.fn();
+		renderForm({ isExpanded: false, onExpandedChange, stagedCount: 12 });
+
+		expect(screen.getByText("12 staged")).toBeVisible();
+		expect(screen.queryByLabelText("Commit title")).toBeNull();
+		await user.click(
+			screen.getByRole("button", { name: /Commit staged changes/ }),
+		);
+		expect(onExpandedChange).toHaveBeenCalledWith(true);
+	});
+
 	it("offers amend mode with an explicit history rewrite warning", async () => {
 		const user = userEvent.setup();
 		const onAmendChange = vi.fn();

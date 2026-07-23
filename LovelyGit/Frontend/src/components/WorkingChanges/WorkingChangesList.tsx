@@ -8,18 +8,27 @@ import type {
 	WorkingTreeChangedFile,
 	WorkingTreeChangesResponse,
 } from "@/generated/types";
+import {
+	useWorkingChangesListLayout,
+	WorkingChangesListSplitter,
+} from "./WorkingChangesListLayout";
 import { ActionButton, selectedFiles } from "./WorkingChangesPanelParts";
 import { WorkingChangesSection } from "./WorkingChangesSection";
 import type { WorkingTreePagingState } from "./WorkingTreePaging";
 
 export function splitWorkingChanges(changes: WorkingTreeChangesResponse) {
+	const files = [
+		...changes.unstaged,
+		...changes.untracked,
+		...changes.unmerged,
+		...changes.staged,
+	];
 	return {
-		stagedFiles: changes.staged,
-		unstagedFiles: [
-			...changes.unstaged,
-			...changes.untracked,
-			...changes.unmerged,
-		],
+		conflictFiles: files.filter((file) => file.group === "Unmerged"),
+		stagedFiles: files.filter((file) => file.group === "Staged"),
+		unstagedFiles: files.filter(
+			(file) => file.group === "Unstaged" || file.group === "Untracked",
+		),
 	};
 }
 
@@ -48,23 +57,173 @@ export function flattenWorkingChangesForTests(
 	];
 }
 
-export function WorkingChangesList({
-	isBusy,
-	isLoading,
-	onDiscardAll,
-	onDiscardSelected,
-	onIndexCommand,
-	onOpenFileBlame,
-	onOpenFileHistory,
-	onIgnorePath,
-	onSelectFile,
-	onToggleSelected,
-	paging,
-	selectedKeys,
-	stagedFiles,
-	unstagedFiles,
-	workingFiles,
-}: {
+export function WorkingChangesList(props: WorkingChangesListProps) {
+	const {
+		conflictFiles,
+		isBusy,
+		isLoading,
+		onDiscardAll,
+		onDiscardSelected,
+		onIndexCommand,
+		paging,
+		selectedKeys,
+		stagedFiles,
+		unstagedFiles,
+		workingFiles,
+	} = props;
+	const selectedUnstaged = useMemo(
+		() => selectedFiles(unstagedFiles, selectedKeys),
+		[unstagedFiles, selectedKeys],
+	);
+	const selectedWorking = workingFilesOnly(selectedUnstaged);
+	const selectedStaged = useMemo(
+		() => selectedFiles(stagedFiles, selectedKeys),
+		[stagedFiles, selectedKeys],
+	);
+	const layout = useWorkingChangesListLayout();
+	return (
+		<div
+			className="flex h-full min-h-0 flex-col gap-2"
+			ref={layout.containerRef}
+		>
+			{conflictFiles.length > 0 ? (
+				<WorkingChangesSection
+					{...sectionCallbacks(props)}
+					actions={null}
+					emptyMessage="No unresolved conflicts."
+					files={conflictFiles}
+					pinned
+					selectedKeys={selectedKeys}
+					title="Conflicts"
+				/>
+			) : null}
+			<WorkingChangesSection
+				{...sectionCallbacks(props)}
+				actions={
+					<>
+						<ActionButton
+							ariaLabel="Stage all changes"
+							disabled={isBusy || workingFiles.length === 0}
+							icon={<SquareCheckBig aria-hidden="true" size={14} />}
+							label="Stage all"
+							onClick={() => onIndexCommand("StageWorkingTreeFiles", [], true)}
+						/>
+						<ActionButton
+							ariaLabel="Discard all changes"
+							disabled={isBusy || workingFiles.length === 0}
+							icon={<Trash2 aria-hidden="true" size={14} />}
+							label={paging ? "Discard page" : "Discard all"}
+							onClick={onDiscardAll}
+						/>
+						{selectedWorking.length > 0 ? (
+							<ActionButton
+								disabled={isBusy}
+								icon={<SquareCheckBig aria-hidden="true" size={14} />}
+								label={`Stage ${selectedWorking.length}`}
+								onClick={() =>
+									onIndexCommand(
+										"StageWorkingTreeFiles",
+										selectedWorking,
+										false,
+									)
+								}
+							/>
+						) : null}
+						{selectedWorking.length > 0 ? (
+							<ActionButton
+								disabled={isBusy}
+								icon={<Trash2 aria-hidden="true" size={14} />}
+								label={`Discard ${selectedWorking.length}`}
+								onClick={() => onDiscardSelected(selectedWorking)}
+							/>
+						) : null}
+					</>
+				}
+				collapsed={layout.unstagedCollapsed}
+				emptyMessage={
+					isLoading ? "Checking the working tree." : "No unstaged changes."
+				}
+				files={unstagedFiles}
+				onPageChange={
+					paging
+						? (offset) => void paging.loadPage("Working", offset)
+						: undefined
+				}
+				onToggle={() => layout.setUnstagedCollapsed((value) => !value)}
+				pageOffset={paging?.workingOffset}
+				selectedKeys={selectedKeys}
+				title="Unstaged files"
+				totalCount={paging?.workingCount}
+				weight={layout.unstagedWeight}
+			/>
+			{!layout.unstagedCollapsed && !layout.stagedCollapsed ? (
+				<WorkingChangesListSplitter
+					onPointerDown={layout.startResize}
+					onResizeBy={layout.resizeBy}
+				/>
+			) : null}
+			<WorkingChangesSection
+				{...sectionCallbacks(props)}
+				actions={
+					<>
+						<ActionButton
+							ariaLabel="Unstage all changes"
+							disabled={isBusy || stagedFiles.length === 0}
+							icon={<MinusSquare aria-hidden="true" size={14} />}
+							label="Unstage all"
+							onClick={() =>
+								onIndexCommand("UnstageWorkingTreeFiles", [], true)
+							}
+						/>
+						{selectedStaged.length > 0 ? (
+							<ActionButton
+								disabled={isBusy}
+								icon={<MinusSquare aria-hidden="true" size={14} />}
+								label={`Unstage ${selectedStaged.length}`}
+								onClick={() =>
+									onIndexCommand(
+										"UnstageWorkingTreeFiles",
+										selectedStaged,
+										false,
+									)
+								}
+							/>
+						) : null}
+					</>
+				}
+				collapsed={layout.stagedCollapsed}
+				emptyMessage="No staged changes."
+				files={stagedFiles}
+				onPageChange={
+					paging
+						? (offset) => void paging.loadPage("Staged", offset)
+						: undefined
+				}
+				onToggle={() => layout.setStagedCollapsed((value) => !value)}
+				pageOffset={paging?.stagedOffset}
+				selectedKeys={selectedKeys}
+				title="Staged files"
+				totalCount={paging?.stagedCount}
+				weight={2 - layout.unstagedWeight}
+			/>
+		</div>
+	);
+}
+
+function sectionCallbacks(props: WorkingChangesListProps) {
+	return {
+		isBusy: props.isBusy,
+		onIndexCommand: props.onIndexCommand,
+		onOpenFileBlame: props.onOpenFileBlame,
+		onOpenFileHistory: props.onOpenFileHistory,
+		onIgnorePath: props.onIgnorePath,
+		onSelectFile: props.onSelectFile,
+		onToggleSelected: props.onToggleSelected,
+	};
+}
+
+type WorkingChangesListProps = {
+	conflictFiles: WorkingTreeChangedFile[];
 	isBusy: boolean;
 	isLoading: boolean;
 	onDiscardAll: () => void;
@@ -87,111 +246,4 @@ export function WorkingChangesList({
 	stagedFiles: WorkingTreeChangedFile[];
 	unstagedFiles: WorkingTreeChangedFile[];
 	workingFiles: WorkingTreeChangedFile[];
-}) {
-	const selectedUnstaged = useMemo(
-		() => selectedFiles(unstagedFiles, selectedKeys),
-		[unstagedFiles, selectedKeys],
-	);
-	const selectedWorking = workingFilesOnly(selectedUnstaged);
-	const selectedStaged = useMemo(
-		() => selectedFiles(stagedFiles, selectedKeys),
-		[stagedFiles, selectedKeys],
-	);
-
-	return (
-		<div className="flex h-full min-h-0 flex-col gap-3">
-			<WorkingChangesSection
-				actions={
-					<>
-						<ActionButton
-							disabled={isBusy || workingFiles.length === 0}
-							icon={<SquareCheckBig aria-hidden="true" size={14} />}
-							label="Stage all changes"
-							onClick={() => onIndexCommand("StageWorkingTreeFiles", [], true)}
-						/>
-						<ActionButton
-							disabled={isBusy || workingFiles.length === 0}
-							icon={<Trash2 aria-hidden="true" size={14} />}
-							label={paging ? "Discard page changes" : "Discard all changes"}
-							onClick={onDiscardAll}
-						/>
-						<ActionButton
-							disabled={isBusy || selectedWorking.length === 0}
-							icon={<SquareCheckBig aria-hidden="true" size={14} />}
-							label={`Stage selected (${selectedWorking.length})`}
-							onClick={() =>
-								onIndexCommand("StageWorkingTreeFiles", selectedWorking, false)
-							}
-						/>
-						<ActionButton
-							disabled={isBusy || selectedWorking.length === 0}
-							icon={<Trash2 aria-hidden="true" size={14} />}
-							label={`Discard selected (${selectedWorking.length})`}
-							onClick={() => onDiscardSelected(selectedWorking)}
-						/>
-					</>
-				}
-				emptyMessage={
-					isLoading ? "Checking the working tree." : "No unstaged changes."
-				}
-				files={unstagedFiles}
-				isBusy={isBusy}
-				onIndexCommand={onIndexCommand}
-				onOpenFileBlame={onOpenFileBlame}
-				onOpenFileHistory={onOpenFileHistory}
-				onIgnorePath={onIgnorePath}
-				onSelectFile={onSelectFile}
-				onToggleSelected={onToggleSelected}
-				onPageChange={
-					paging
-						? (offset) => void paging.loadPage("Working", offset)
-						: undefined
-				}
-				pageOffset={paging?.workingOffset}
-				selectedKeys={selectedKeys}
-				title="Unstaged files"
-				totalCount={paging?.workingCount}
-			/>
-			<WorkingChangesSection
-				actions={
-					<>
-						<ActionButton
-							disabled={isBusy || stagedFiles.length === 0}
-							icon={<MinusSquare aria-hidden="true" size={14} />}
-							label="Unstage all changes"
-							onClick={() =>
-								onIndexCommand("UnstageWorkingTreeFiles", [], true)
-							}
-						/>
-						<ActionButton
-							disabled={isBusy || selectedStaged.length === 0}
-							icon={<MinusSquare aria-hidden="true" size={14} />}
-							label={`Unstage selected (${selectedStaged.length})`}
-							onClick={() =>
-								onIndexCommand("UnstageWorkingTreeFiles", selectedStaged, false)
-							}
-						/>
-					</>
-				}
-				emptyMessage="No staged changes."
-				files={stagedFiles}
-				isBusy={isBusy}
-				onIndexCommand={onIndexCommand}
-				onOpenFileBlame={onOpenFileBlame}
-				onOpenFileHistory={onOpenFileHistory}
-				onIgnorePath={onIgnorePath}
-				onSelectFile={onSelectFile}
-				onToggleSelected={onToggleSelected}
-				onPageChange={
-					paging
-						? (offset) => void paging.loadPage("Staged", offset)
-						: undefined
-				}
-				pageOffset={paging?.stagedOffset}
-				selectedKeys={selectedKeys}
-				title="Staged files"
-				totalCount={paging?.stagedCount}
-			/>
-		</div>
-	);
-}
+};
