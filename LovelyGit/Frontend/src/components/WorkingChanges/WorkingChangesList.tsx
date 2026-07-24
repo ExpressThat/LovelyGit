@@ -160,6 +160,7 @@ export function WorkingChangesList(props: WorkingChangesListProps) {
 				<WorkingChangesListSplitter
 					onPointerDown={layout.startResize}
 					onResizeBy={layout.resizeBy}
+					value={layout.unstagedWeight}
 				/>
 			) : null}
 			<WorkingChangesSection

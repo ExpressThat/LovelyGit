@@ -15,7 +15,7 @@ describe("WorkingChangesList bulk actions", () => {
 		expect(unstaged).toHaveAttribute("aria-expanded", "false");
 		expect(staged).toHaveAttribute("aria-expanded", "true");
 		expect(
-			screen.queryByRole("button", {
+			screen.queryByRole("separator", {
 				name: "Resize staged and unstaged lists",
 			}),
 		).toBeNull();
@@ -26,12 +26,13 @@ describe("WorkingChangesList bulk actions", () => {
 		const unstagedSection = screen
 			.getByRole("heading", { name: "Unstaged files (1)" })
 			.closest("section");
-		const splitter = screen.getByRole("button", {
+		const splitter = screen.getByRole("separator", {
 			name: "Resize staged and unstaged lists",
 		});
 
 		fireEvent.keyDown(splitter, { key: "ArrowDown" });
 		expect(unstagedSection).toHaveStyle({ flexGrow: "1.1" });
+		expect(splitter).toHaveAttribute("aria-valuenow", "55");
 	});
 
 	it("enables discard for an actionable file delivered in a stale bucket", () => {
