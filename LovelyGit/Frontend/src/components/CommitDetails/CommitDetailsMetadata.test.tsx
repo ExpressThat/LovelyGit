@@ -46,6 +46,12 @@ describe("CommitDetails metadata", () => {
 		expect(
 			screen.queryByRole("button", { name: "Show full metadata" }),
 		).not.toBeInTheDocument();
+		expect(
+			screen.getByRole("group", { name: "Commit copy actions" }),
+		).toHaveAttribute("role", "group");
+		expect(
+			screen.getByRole("region", { name: "Changed files" }),
+		).toHaveAttribute("role", "region");
 	});
 
 	it("names a commit whose subject is only whitespace", () => {

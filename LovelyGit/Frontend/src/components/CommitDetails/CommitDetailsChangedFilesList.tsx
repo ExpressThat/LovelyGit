@@ -28,6 +28,8 @@ export function CommitDetailsChangedFilesList({
 			<section
 				aria-label="Changed files"
 				className="rounded-md border border-dashed p-3 text-center text-muted-foreground text-xs"
+				// biome-ignore lint/a11y/noRedundantRoles: WebView2 leaves this named empty-state section generic.
+				role="region"
 			>
 				No files changed against this parent.
 			</section>

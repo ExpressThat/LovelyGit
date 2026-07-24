@@ -78,6 +78,7 @@ describe("CommitParentSelector", () => {
 		);
 
 		const group = screen.getByRole("group", { name: "Merge commit parent" });
+		expect(group).toHaveAttribute("role", "group");
 		expect(group).toHaveClass("custom-scrollbar", "overflow-x-auto");
 		const first = screen.getByRole("button", {
 			name: "Compare against parent 1, 0000000",

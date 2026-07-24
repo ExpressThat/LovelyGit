@@ -11,6 +11,9 @@ describe("CommitDetailsChangedFilesList", () => {
 
 		expect(
 			screen.getByRole("region", { name: "Changed files" }),
+		).toHaveAttribute("role", "region");
+		expect(
+			screen.getByRole("region", { name: "Changed files" }),
 		).toHaveTextContent("No files changed against this parent.");
 	});
 

@@ -1,19 +1,45 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { createRef } from "react";
 import { expect } from "storybook/test";
 import { CommitDetailsHeader } from "@/components/CommitDetails/CommitDetailsHeader";
-import {commit} from "../fixtures/commit";
-import {createRef} from "react";
+import { commit } from "../fixtures/commit";
 
 const meta = {
 	title: "Commit details/CommitDetailsHeader",
 	component: CommitDetailsHeader,
-	parameters: {docs:{description:{component:"Summarizes author and subject."}}},
-	args: { details:commit,headingRef:createRef<HTMLHeadingElement>() },
+	parameters: {
+		docs: {
+			description: {
+				component:
+					"Displays author, date, signature presence and copy actions. Very long metadata collapses until the user expands it.",
+			},
+		},
+	},
+	args: { details: commit, headingRef: createRef<HTMLHeadingElement>() },
 } satisfies Meta<typeof CommitDetailsHeader>;
 export default meta;
+type Story = StoryObj<typeof meta>;
 
-export const Example:StoryObj<typeof meta> = {
-	play: async ({canvas}) => {
-		await expect(canvas.getByText(commit.subject)).toBeVisible();
+export const Standard: Story = {
+	play: async ({ canvas }) => {
+		await expect(
+			canvas.getByRole("heading", { name: commit.subject }),
+		).toBeVisible();
+		await expect(canvas.getByRole("group", { name: /Jo Ellis/ })).toBeVisible();
+	},
+};
+export const LongSubject: Story = {
+	args: {
+		details: {
+			...commit,
+			subject: "Follow the rename across directories ".repeat(10),
+		},
+	},
+	play: async ({ canvas, userEvent }) => {
+		const button = canvas.getByRole("button", { name: "Show full metadata" });
+		await userEvent.click(button);
+		await expect(button).toHaveAttribute("aria-expanded", "true");
+		await userEvent.click(button);
+		await expect(button).toHaveAttribute("aria-expanded", "false");
 	},
 };

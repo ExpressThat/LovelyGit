@@ -28,7 +28,13 @@ export function CommitDetailsRefs({ refs }: { refs: RepositoryRefItem[] }) {
 	const visibleRefs = isLarge ? refs.slice(0, PREVIEW_COUNT) : refs;
 
 	return (
-		<section className="grid min-w-0 gap-2" data-commit-details-refs>
+		<section
+			aria-label="Commit references"
+			className="grid min-w-0 gap-2"
+			data-commit-details-refs
+			// biome-ignore lint/a11y/noRedundantRoles: WebView2 does not promote this named section to a region.
+			role="region"
+		>
 			<div className="flex items-center justify-between gap-2">
 				<span className="font-medium text-xs">References</span>
 				<span className="text-muted-foreground text-xs">

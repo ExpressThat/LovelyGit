@@ -12,7 +12,11 @@ export function CommitDetailsCopyButtons({
 	const actions = buildCommitDetailsCopyActions(details);
 
 	return (
-		<fieldset className="flex flex-wrap items-center gap-1">
+		<fieldset
+			className="flex flex-wrap items-center gap-1"
+			// biome-ignore lint/a11y/noRedundantRoles: WebView2 exposes the named fieldset as generic without this role.
+			role="group"
+		>
 			<legend className="sr-only">Commit copy actions</legend>
 			{actions.map((action) => (
 				<Button

@@ -48,7 +48,11 @@ export function CommitParentSelector({
 			<p className="font-medium text-muted-foreground text-xs">
 				Compare changes against
 			</p>
-			<fieldset className="custom-scrollbar flex min-w-0 gap-1 overflow-x-auto rounded-lg border bg-card p-1">
+			<fieldset
+				className="custom-scrollbar flex min-w-0 gap-1 overflow-x-auto rounded-lg border bg-card p-1"
+				// biome-ignore lint/a11y/noRedundantRoles: WebView2 exposes the named fieldset as generic without this role.
+				role="group"
+			>
 				<legend className="sr-only">Merge commit parent</legend>
 				{parents.map((parent, index) => {
 					const selected = selectedIndex === index;

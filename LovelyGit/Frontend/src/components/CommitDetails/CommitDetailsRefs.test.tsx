@@ -30,6 +30,9 @@ describe("CommitDetailsRefs", () => {
 		);
 		expect(screen.getByTitle("v1")).toHaveAccessibleName("Tag: v1");
 		expect(
+			screen.getByRole("region", { name: "Commit references" }),
+		).toHaveAttribute("role", "region");
+		expect(
 			screen.getByRole("button", { name: "Show all 3 references" }),
 		).toHaveClass("min-[1000px]:hidden");
 		expect(document.querySelector("[data-commit-details-refs]")).toHaveClass(
