@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { ChevronDown, Search } from "@/components/icons/lovelyIcons";
 import type { RepositoryRefItem } from "@/generated/types";
+import { gitNameForDisplay } from "@/lib/gitNameDisplay";
 import { AnimatePresence, motion, useReducedMotion } from "@/lib/motion";
 import { CommitDetailsRefList } from "./CommitDetailsRefList";
 import { CommitDetailsRefPill } from "./CommitDetailsRefPill";
@@ -15,7 +16,11 @@ export function CommitDetailsRefs({ refs }: { refs: RepositoryRefItem[] }) {
 	const filteredRefs = useMemo(() => {
 		const normalized = query.trim().toLowerCase();
 		return normalized
-			? refs.filter((ref) => ref.name.toLowerCase().includes(normalized))
+			? refs.filter(
+					(ref) =>
+						ref.name.toLowerCase().includes(normalized) ||
+						gitNameForDisplay(ref.name).toLowerCase().includes(normalized),
+				)
 			: refs;
 	}, [query, refs]);
 	if (refs.length === 0) return null;

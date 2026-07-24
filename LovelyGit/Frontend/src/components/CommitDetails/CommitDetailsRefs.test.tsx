@@ -104,6 +104,41 @@ describe("CommitDetailsRefs", () => {
 			screen.getByText("No references match this filter."),
 		).toBeInTheDocument();
 	});
+
+	it("exposes invisible ref controls and filters by their displayed token", async () => {
+		const user = userEvent.setup();
+		const refs = [
+			ref("Local", "main"),
+			...Array.from({ length: 6 }, (_, index) =>
+				ref("Remote", `origin/feature/ordinary-${index}`),
+			),
+			ref("Remote", "origin/feature/invoice-\u202etxt.exe"),
+			ref("Tag", "release-\u200bhidden"),
+		];
+		render(<CommitDetailsRefs refs={refs} />);
+
+		await user.click(
+			screen.getByRole("button", { name: "Show all 9 references" }),
+		);
+		const unsafeRef = screen.getByTitle(
+			"origin/feature/invoice-[U+202E]txt.exe",
+		);
+		expect(unsafeRef).toHaveAccessibleName(
+			"Remote branch: origin/feature/invoice-[right-to-left override, U+202E]txt.exe",
+		);
+		expect(screen.getByTitle("release-[U+200B]hidden")).toHaveAccessibleName(
+			"Tag: release-[zero width space, U+200B]hidden",
+		);
+
+		await user.type(
+			screen.getByRole("textbox", { name: "Filter commit references" }),
+			"U+202E",
+		);
+		expect(
+			screen.getByTitle("origin/feature/invoice-[U+202E]txt.exe"),
+		).toBeVisible();
+		expect(screen.queryByTitle("release-[U+200B]hidden")).toBeNull();
+	});
 });
 
 function manyRefs() {

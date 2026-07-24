@@ -1,15 +1,12 @@
 import { describe, expect, it } from "vitest";
-import {
-	repositoryPathForAccessibleName,
-	repositoryPathForDisplay,
-} from "./repositoryPathDisplay";
+import { gitNameForAccessibleName, gitNameForDisplay } from "./gitNameDisplay";
 
-describe("repositoryPathDisplay", () => {
+describe("gitNameDisplay", () => {
 	it("leaves ordinary Unicode and emoji paths unchanged", () => {
 		const path = "src/日本語/combining-e\u0301/rocket-🚀.txt";
 
-		expect(repositoryPathForDisplay(path)).toBe(path);
-		expect(repositoryPathForAccessibleName(path)).toBe(path);
+		expect(gitNameForDisplay(path)).toBe(path);
+		expect(gitNameForAccessibleName(path)).toBe(path);
 	});
 
 	it.each([
@@ -20,17 +17,15 @@ describe("repositoryPathDisplay", () => {
 	])("exposes an invisible %s character", (character, name, codePoint) => {
 		const path = `src/before${character}after.txt`;
 
-		expect(repositoryPathForDisplay(path)).toBe(
-			`src/before[U+${codePoint}]after.txt`,
-		);
-		expect(repositoryPathForAccessibleName(path)).toBe(
+		expect(gitNameForDisplay(path)).toBe(`src/before[U+${codePoint}]after.txt`);
+		expect(gitNameForAccessibleName(path)).toBe(
 			`src/before[${name}, U+${codePoint}]after.txt`,
 		);
 	});
 
 	it("names control characters without changing the underlying string", () => {
-		expect(repositoryPathForDisplay("a\tb\nc")).toBe("a[U+0009]b[U+000A]c");
-		expect(repositoryPathForAccessibleName("a\tb\nc")).toBe(
+		expect(gitNameForDisplay("a\tb\nc")).toBe("a[U+0009]b[U+000A]c");
+		expect(gitNameForAccessibleName("a\tb\nc")).toBe(
 			"a[tab, U+0009]b[line feed, U+000A]c",
 		);
 	});
