@@ -1,4 +1,4 @@
-import type { Ref } from "react";
+import { type Ref, useId } from "react";
 import {
 	ChevronDown,
 	ChevronUp,
@@ -10,9 +10,8 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { AnimatePresence, motion, useReducedMotion } from "@/lib/motion";
 import { CommitIdentityControl } from "./CommitIdentityControl";
+import { COMMIT_TITLE_LIMIT, commitTitleGuidance } from "./commitTitleGuidance";
 import { ActionButton } from "./WorkingChangesPanelParts";
-
-const COMMIT_TITLE_LIMIT = 72;
 
 export function CommitStagedForm({
 	canCommit,
@@ -56,9 +55,18 @@ export function CommitStagedForm({
 	undoButtonRef?: Ref<HTMLButtonElement>;
 }) {
 	const reduceMotion = useReducedMotion();
+	const formId = useId();
+	const amendDescriptionId = `${formId}-amend-description`;
+	const headingId = `${formId}-heading`;
+	const signingDescriptionId = `${formId}-signing-description`;
+	const titleGuidanceId = `${formId}-title-guidance`;
+	const titleRemaining = COMMIT_TITLE_LIMIT - commitTitle.length;
 	if (!isExpanded) {
 		return (
-			<section className="rounded-md border bg-card px-3 py-2">
+			<section
+				aria-labelledby={headingId}
+				className="rounded-md border bg-card px-3 py-2"
+			>
 				<button
 					aria-expanded="false"
 					className="flex w-full items-center gap-2 text-left text-xs font-semibold text-foreground"
@@ -66,7 +74,9 @@ export function CommitStagedForm({
 					type="button"
 				>
 					<GitCommitHorizontal aria-hidden="true" size={15} />
-					<span className="flex-1">Commit staged changes</span>
+					<span className="flex-1" id={headingId}>
+						Commit staged changes
+					</span>
 					<span className="rounded-full bg-muted px-2 py-0.5 font-normal text-muted-foreground">
 						{stagedCount} staged
 					</span>
@@ -76,16 +86,19 @@ export function CommitStagedForm({
 		);
 	}
 	return (
-		<section className="space-y-2 rounded-md border bg-card p-3">
+		<section
+			aria-labelledby={headingId}
+			className="space-y-2 rounded-md border bg-card p-3"
+		>
 			<div className="flex items-center gap-2 text-xs font-semibold text-foreground">
 				{isAmending ? (
 					<PencilLine aria-hidden="true" size={15} />
 				) : (
 					<GitCommitHorizontal aria-hidden="true" size={15} />
 				)}
-				<span>
+				<h2 id={headingId}>
 					{isAmending ? "Amend last commit" : "Commit staged changes"}
-				</span>
+				</h2>
 				<button
 					aria-label="Collapse commit composer"
 					className="ml-auto rounded p-1 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
@@ -97,17 +110,18 @@ export function CommitStagedForm({
 			</div>
 			<div className="relative min-h-36 rounded-md border bg-background px-3 py-2 focus-within:border-sky-500">
 				<div
+					aria-hidden="true"
 					className={`absolute right-3 top-2 font-mono text-xs ${
-						commitTitle.length > COMMIT_TITLE_LIMIT
-							? "text-destructive"
-							: "text-muted-foreground"
+						titleRemaining < 0 ? "text-destructive" : "text-muted-foreground"
 					}`}
 				>
-					{COMMIT_TITLE_LIMIT - commitTitle.length}
+					{titleRemaining}
 				</div>
 				<label className="block pr-12">
 					<span className="sr-only">Commit title</span>
 					<input
+						aria-describedby={titleGuidanceId}
+						aria-label="Commit title"
 						autoComplete="new-password"
 						className="h-8 w-full border-0 bg-transparent p-0 text-lg text-foreground outline-none placeholder:text-muted-foreground"
 						disabled={isBusy}
@@ -117,9 +131,13 @@ export function CommitStagedForm({
 						value={commitTitle}
 					/>
 				</label>
+				<span className="sr-only" id={titleGuidanceId}>
+					{commitTitleGuidance(titleRemaining)}
+				</span>
 				<label className="block">
 					<span className="sr-only">Commit body</span>
 					<textarea
+						aria-label="Commit body"
 						autoComplete="new-password"
 						className="min-h-24 w-full resize-none border-0 bg-transparent p-0 text-sm text-muted-foreground outline-none placeholder:text-muted-foreground"
 						disabled={isBusy}
@@ -130,13 +148,13 @@ export function CommitStagedForm({
 				</label>
 			</div>
 			<CommitIdentityControl disabled={isBusy} repositoryId={repositoryId} />
-			<label
-				className="flex cursor-pointer items-center justify-between gap-3 rounded-md border bg-background px-3 py-2"
-				htmlFor="amend-last-commit"
-			>
-				<span className="grid gap-0.5">
+			<div className="flex items-center justify-between gap-3 rounded-md border bg-background px-3 py-2">
+				<span className="grid flex-1 gap-0.5">
 					<span className="font-medium text-xs">Amend last commit</span>
-					<span className="text-muted-foreground text-xs">
+					<span
+						className="text-muted-foreground text-xs"
+						id={amendDescriptionId}
+					>
 						Rewrite HEAD with this message and any staged changes.
 					</span>
 				</span>
@@ -148,13 +166,14 @@ export function CommitStagedForm({
 					/>
 				) : (
 					<Switch
+						aria-describedby={amendDescriptionId}
+						aria-label="Amend last commit"
 						checked={isAmending}
 						disabled={isBusy}
-						id="amend-last-commit"
 						onCheckedChange={onAmendChange}
 					/>
 				)}
-			</label>
+			</div>
 			<AnimatePresence initial={false}>
 				{isAmending ? (
 					<motion.p
@@ -167,23 +186,24 @@ export function CommitStagedForm({
 					</motion.p>
 				) : null}
 			</AnimatePresence>
-			<label
-				className="flex cursor-pointer items-center justify-between gap-3 rounded-md border bg-background px-3 py-2"
-				htmlFor="sign-this-commit"
-			>
-				<span className="grid gap-0.5">
+			<div className="flex items-center justify-between gap-3 rounded-md border bg-background px-3 py-2">
+				<span className="grid flex-1 gap-0.5">
 					<span className="font-medium text-xs">Sign this commit</span>
-					<span className="text-muted-foreground text-xs">
+					<span
+						className="text-muted-foreground text-xs"
+						id={signingDescriptionId}
+					>
 						Use the GPG or SSH signing key configured in Git.
 					</span>
 				</span>
 				<Switch
+					aria-describedby={signingDescriptionId}
+					aria-label="Sign this commit"
 					checked={isSigningCommit}
 					disabled={isBusy}
-					id="sign-this-commit"
 					onCheckedChange={onSigningChange}
 				/>
-			</label>
+			</div>
 			<div className="flex justify-between gap-2">
 				<ActionButton
 					buttonRef={undoButtonRef}

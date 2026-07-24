@@ -15,6 +15,9 @@ describe("CommitStagedForm", () => {
 		const onExpandedChange = vi.fn();
 		renderForm({ isExpanded: false, onExpandedChange, stagedCount: 12 });
 
+		expect(
+			screen.getByRole("region", { name: "Commit staged changes" }),
+		).toBeVisible();
 		expect(screen.getByText("12 staged")).toBeVisible();
 		expect(screen.queryByLabelText("Commit title")).toBeNull();
 		await user.click(
@@ -23,14 +26,47 @@ describe("CommitStagedForm", () => {
 		expect(onExpandedChange).toHaveBeenCalledWith(true);
 	});
 
+	it("exposes the expanded composer and every editable field by name", () => {
+		renderForm();
+
+		expect(
+			screen.getByRole("region", { name: "Commit staged changes" }),
+		).toBeVisible();
+		expect(
+			screen.getByRole("heading", { name: "Commit staged changes" }),
+		).toBeVisible();
+		expect(
+			screen.getByRole("textbox", { name: "Commit title" }),
+		).toHaveAccessibleDescription("67 recommended title characters remaining.");
+		expect(screen.getByRole("textbox", { name: "Commit body" })).toBeVisible();
+		expect(
+			screen.getByRole("switch", { name: "Amend last commit" }),
+		).toHaveAccessibleDescription(
+			"Rewrite HEAD with this message and any staged changes.",
+		);
+		expect(
+			screen.getByRole("switch", { name: "Sign this commit" }),
+		).toHaveAccessibleDescription(
+			"Use the GPG or SSH signing key configured in Git.",
+		);
+	});
+
+	it("describes titles that exceed the recommended length", () => {
+		renderForm({ commitTitle: "x".repeat(75) });
+
+		expect(
+			screen.getByRole("textbox", { name: "Commit title" }),
+		).toHaveAccessibleDescription(
+			"3 characters over the recommended 72-character title length.",
+		);
+	});
+
 	it("offers amend mode with an explicit history rewrite warning", async () => {
 		const user = userEvent.setup();
 		const onAmendChange = vi.fn();
 		renderForm({ onAmendChange });
 
-		await user.click(
-			screen.getByRole("switch", { name: /^Amend last commit/ }),
-		);
+		await user.click(screen.getByRole("switch", { name: "Amend last commit" }));
 
 		expect(onAmendChange.mock.calls[0]?.[0]).toBe(true);
 		expect(
