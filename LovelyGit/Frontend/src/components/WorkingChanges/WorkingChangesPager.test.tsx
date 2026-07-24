@@ -10,6 +10,7 @@ describe("WorkingChangesPager", () => {
 		render(
 			<WorkingChangesPager
 				isBusy={false}
+				label="Unstaged files pages"
 				onPageChange={onPageChange}
 				offset={250}
 				pageLength={250}
@@ -17,7 +18,11 @@ describe("WorkingChangesPager", () => {
 			/>,
 		);
 
-		expect(screen.getByText("251–500 of 800")).toBeInTheDocument();
+		expect(
+			screen.getByRole("navigation", { name: "Unstaged files pages" }),
+		).toBeInTheDocument();
+		expect(screen.getByRole("status")).toHaveTextContent("251–500 of 800");
+		expect(screen.getByRole("status")).toHaveAttribute("aria-live", "polite");
 		fireEvent.click(screen.getByRole("button", { name: "Previous file page" }));
 		fireEvent.click(screen.getByRole("button", { name: "Next file page" }));
 		fireEvent.click(screen.getByRole("button", { name: "First file page" }));
@@ -28,22 +33,41 @@ describe("WorkingChangesPager", () => {
 		expect(onPageChange).toHaveBeenNthCalledWith(4, 750);
 	});
 
-	it("disables navigation while a page is loading", () => {
-		render(
+	it("keeps navigation focus while a page is loading", () => {
+		const onPageChange = vi.fn();
+		const { rerender } = render(
 			<WorkingChangesPager
-				isBusy
-				onPageChange={vi.fn()}
+				isBusy={false}
+				label="Unstaged files pages"
+				onPageChange={onPageChange}
 				offset={0}
 				pageLength={250}
 				totalCount={800}
 			/>,
 		);
 
+		const nextButton = screen.getByRole("button", { name: "Next file page" });
+		nextButton.focus();
+		fireEvent.click(nextButton);
+		expect(onPageChange).toHaveBeenCalledWith(250);
+		rerender(
+			<WorkingChangesPager
+				isBusy
+				label="Unstaged files pages"
+				onPageChange={onPageChange}
+				offset={0}
+				pageLength={250}
+				totalCount={800}
+			/>,
+		);
+
+		expect(nextButton).toHaveFocus();
+		expect(nextButton).not.toBeDisabled();
+		expect(nextButton).toHaveAttribute("aria-disabled", "true");
 		expect(
-			screen.getByRole("button", { name: "Next file page" }),
-		).toBeDisabled();
-		expect(
-			screen.getByRole("button", { name: "Last file page" }),
-		).toBeDisabled();
+			screen.getByRole("navigation", { name: "Unstaged files pages" }),
+		).toHaveAttribute("aria-busy", "true");
+		fireEvent.click(nextButton);
+		expect(onPageChange).toHaveBeenCalledTimes(1);
 	});
 });

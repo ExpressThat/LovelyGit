@@ -71,6 +71,7 @@ export function WorkingChangesSection({
 					{onPageChange && !collapsed ? (
 						<WorkingChangesPager
 							isBusy={isBusy}
+							label={`${title} pages`}
 							onPageChange={onPageChange}
 							offset={pageOffset}
 							pageLength={files.length}

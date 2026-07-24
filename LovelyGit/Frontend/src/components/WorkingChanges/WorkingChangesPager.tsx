@@ -3,12 +3,14 @@ import { WORKING_TREE_PAGE_SIZE } from "./WorkingTreePaging";
 
 export function WorkingChangesPager({
 	isBusy,
+	label,
 	onPageChange,
 	offset,
 	pageLength,
 	totalCount,
 }: {
 	isBusy: boolean;
+	label: string;
 	onPageChange: (offset: number) => void;
 	offset: number;
 	pageLength: number;
@@ -19,16 +21,33 @@ export function WorkingChangesPager({
 	const lastOffset =
 		Math.floor((totalCount - 1) / WORKING_TREE_PAGE_SIZE) *
 		WORKING_TREE_PAGE_SIZE;
+	const isFirstPage = offset === 0;
+	const isLastPage = end >= totalCount;
+	const buttonClassName =
+		"inline-flex size-6 items-center justify-center rounded hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-disabled:pointer-events-none aria-disabled:opacity-40 disabled:pointer-events-none disabled:opacity-40";
+	const changePage = (nextOffset: number, unavailable: boolean) => {
+		if (!isBusy && !unavailable) onPageChange(nextOffset);
+	};
 	return (
-		<div className="flex items-center gap-1 text-xs text-muted-foreground">
-			<span className="tabular-nums">
+		<nav
+			aria-busy={isBusy}
+			aria-label={label}
+			className="flex items-center gap-1 text-xs text-muted-foreground"
+		>
+			<span
+				aria-atomic="true"
+				aria-live="polite"
+				className="tabular-nums"
+				role="status"
+			>
 				{offset + 1}–{end} of {totalCount}
 			</span>
 			<button
+				aria-disabled={isBusy || isFirstPage}
 				aria-label="First file page"
-				className="inline-flex size-6 items-center justify-center rounded hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-40"
-				disabled={isBusy || offset === 0}
-				onClick={() => onPageChange(0)}
+				className={buttonClassName}
+				disabled={isFirstPage}
+				onClick={() => changePage(0, isFirstPage)}
 				type="button"
 			>
 				<span className="flex -space-x-1">
@@ -37,30 +56,33 @@ export function WorkingChangesPager({
 				</span>
 			</button>
 			<button
+				aria-disabled={isBusy || isFirstPage}
 				aria-label="Previous file page"
-				className="inline-flex size-6 items-center justify-center rounded hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-40"
-				disabled={isBusy || offset === 0}
+				className={buttonClassName}
+				disabled={isFirstPage}
 				onClick={() =>
-					onPageChange(Math.max(0, offset - WORKING_TREE_PAGE_SIZE))
+					changePage(Math.max(0, offset - WORKING_TREE_PAGE_SIZE), isFirstPage)
 				}
 				type="button"
 			>
 				<ChevronLeft aria-hidden="true" size={13} />
 			</button>
 			<button
+				aria-disabled={isBusy || isLastPage}
 				aria-label="Next file page"
-				className="inline-flex size-6 items-center justify-center rounded hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-40"
-				disabled={isBusy || end >= totalCount}
-				onClick={() => onPageChange(offset + WORKING_TREE_PAGE_SIZE)}
+				className={buttonClassName}
+				disabled={isLastPage}
+				onClick={() => changePage(offset + WORKING_TREE_PAGE_SIZE, isLastPage)}
 				type="button"
 			>
 				<ChevronRight aria-hidden="true" size={13} />
 			</button>
 			<button
+				aria-disabled={isBusy || isLastPage}
 				aria-label="Last file page"
-				className="inline-flex size-6 items-center justify-center rounded hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-40"
-				disabled={isBusy || end >= totalCount}
-				onClick={() => onPageChange(lastOffset)}
+				className={buttonClassName}
+				disabled={isLastPage}
+				onClick={() => changePage(lastOffset, isLastPage)}
 				type="button"
 			>
 				<span className="flex -space-x-1">
@@ -68,6 +90,6 @@ export function WorkingChangesPager({
 					<ChevronRight aria-hidden="true" size={11} />
 				</span>
 			</button>
-		</div>
+		</nav>
 	);
 }
