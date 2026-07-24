@@ -20,8 +20,13 @@ describe("CommitDetailsChangedFilesList", () => {
 
 		const list = screen.getByRole("list", { name: "Changed files" });
 		expect(list).toHaveAttribute("data-changed-files-list", "ordinary");
+		expect(list).toHaveAttribute("role", "list");
 		expect(list).toHaveClass("overflow-x-hidden");
 		expect(within(list).getAllByRole("listitem")).toHaveLength(3);
+		expect(within(list).getAllByRole("listitem")[0]).toHaveAttribute(
+			"role",
+			"listitem",
+		);
 		expect(within(list).getAllByRole("listitem")[2]).toHaveAttribute(
 			"aria-posinset",
 			"3",
@@ -43,6 +48,7 @@ describe("CommitDetailsChangedFilesList", () => {
 		render(<List files={files(2_000)} />);
 
 		const list = screen.getByRole("list", { name: "Changed files" });
+		expect(list).toHaveAttribute("role", "list");
 		const navigation = screen.getByRole("region", {
 			name: "Changed files keyboard navigation",
 		});
@@ -53,6 +59,10 @@ describe("CommitDetailsChangedFilesList", () => {
 			"ArrowDown ArrowUp PageDown PageUp Home End",
 		);
 		expect(within(list).getAllByRole("button")).toHaveLength(10);
+		expect(within(list).getAllByRole("listitem")[0]).toHaveAttribute(
+			"role",
+			"listitem",
+		);
 		expect(within(list).getAllByRole("listitem")[0]).toHaveAttribute(
 			"aria-setsize",
 			"2000",

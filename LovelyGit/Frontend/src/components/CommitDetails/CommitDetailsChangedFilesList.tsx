@@ -39,6 +39,8 @@ export function CommitDetailsChangedFilesList({
 				aria-label="Changed files"
 				className="custom-scrollbar list-none overflow-x-hidden overflow-y-auto p-0"
 				data-changed-files-list="ordinary"
+				// biome-ignore lint/a11y/noRedundantRoles: WebView2 drops implicit list semantics when list markers are removed.
+				role="list"
 				style={{ height: `${getChangedFileListHeight(files.length)}px` }}
 			>
 				{files.map((file, index) => (
@@ -46,6 +48,8 @@ export function CommitDetailsChangedFilesList({
 						aria-posinset={index + 1}
 						aria-setsize={files.length}
 						key={changedFileKey(file)}
+						// biome-ignore lint/a11y/noRedundantRoles: WebView2 also drops implicit list-item semantics after markers are removed.
+						role="listitem"
 					>
 						<CommitChangedFileRow
 							file={file}

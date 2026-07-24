@@ -108,6 +108,8 @@ export function VirtualCommitChangedFilesList(props: Props) {
 			<ul
 				aria-label="Changed files"
 				className="relative list-none p-0"
+				// biome-ignore lint/a11y/noRedundantRoles: WebView2 drops implicit list semantics when list markers are removed.
+				role="list"
 				style={{ height: `${virtualizer.getTotalSize()}px` }}
 			>
 				{virtualRows.map((virtualRow) => {
@@ -118,6 +120,8 @@ export function VirtualCommitChangedFilesList(props: Props) {
 							aria-setsize={props.files.length}
 							className="absolute left-0 right-0"
 							key={changedFileKey(file)}
+							// biome-ignore lint/a11y/noRedundantRoles: WebView2 also drops implicit list-item semantics after markers are removed.
+							role="listitem"
 							style={{ transform: `translateY(${virtualRow.start}px)` }}
 						>
 							<CommitChangedFileRow
