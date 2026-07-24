@@ -124,6 +124,33 @@ it("keeps the single-file action visible, compact, and path-specific", async () 
 	expect(onAction).toHaveBeenCalledOnce();
 });
 
+it("returns keyboard focus to the source-list header after moving a file", async () => {
+	const user = userEvent.setup();
+	render(
+		<section>
+			<header>
+				<button type="button">Unstaged files</button>
+			</header>
+			<div>
+				<ChangedFileRow
+					file={file({ group: "Unstaged" })}
+					onAction={vi.fn()}
+					onOpenBlame={vi.fn()}
+					onOpenHistory={vi.fn()}
+					onSelect={vi.fn()}
+					rowActionLabel="Stage"
+				/>
+			</div>
+		</section>,
+	);
+
+	const action = screen.getByRole("button", { name: "Stage src/file.txt" });
+	action.focus();
+	await user.keyboard("{Enter}");
+
+	expect(screen.getByRole("button", { name: "Unstaged files" })).toHaveFocus();
+});
+
 it("opens working-tree actions from the keyboard and returns focus", async () => {
 	const user = userEvent.setup();
 	render(

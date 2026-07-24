@@ -5,6 +5,7 @@ import type {
 	WorkingTreeChangesResponse,
 } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
+import { toast } from "@/lib/toast";
 import { runIndexCommand } from "./WorkingChangesPanelCommands";
 import { waitForWorkingTreePaint } from "./WorkingTreePaintBoundary";
 
@@ -52,6 +53,9 @@ describe("working changes index commands", () => {
 		await pending;
 		expect(harness.onRefresh).toHaveBeenCalledOnce();
 		expect(harness.setOptimisticChanges).toHaveBeenLastCalledWith(null);
+		expect(toast.success).toHaveBeenCalledWith("Staged 1 file", {
+			id: "working-tree-index",
+		});
 	});
 
 	it("rolls the preview back and permits retry when Git rejects the mutation", async () => {
@@ -66,6 +70,7 @@ describe("working changes index commands", () => {
 		expect(harness.setActionError).toHaveBeenLastCalledWith("index locked");
 		expect(harness.onRefresh).not.toHaveBeenCalled();
 		expect(harness.setIsMutating).toHaveBeenLastCalledWith(false);
+		expect(toast.success).not.toHaveBeenCalled();
 
 		await runIndexCommand(harness);
 		expect(sendRequestWithResponse).toHaveBeenCalledTimes(2);
@@ -84,6 +89,7 @@ describe("working changes index commands", () => {
 			"status unavailable",
 		);
 		expect(harness.setIsMutating).toHaveBeenLastCalledWith(false);
+		expect(toast.success).not.toHaveBeenCalled();
 	});
 });
 

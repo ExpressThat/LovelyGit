@@ -4,6 +4,7 @@ import type {
 	WorkingTreeChangesResponse,
 } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
+import { toast } from "@/lib/toast";
 import { applyOptimisticIndexMutation } from "./OptimisticWorkingTreeIndex";
 import { uniquePaths } from "./WorkingChangesPanelParts";
 import { waitForWorkingTreePaint } from "./WorkingTreePaintBoundary";
@@ -38,6 +39,7 @@ export async function runIndexCommand({
 	if (!changes || (!includeAll && files.length === 0)) {
 		return;
 	}
+	const paths = includeAll ? [] : uniquePaths(files);
 
 	flushSync(() => {
 		setIsMutating(true);
@@ -58,7 +60,7 @@ export async function runIndexCommand({
 			commandType,
 			arguments: {
 				includeAll,
-				paths: includeAll ? [] : uniquePaths(files),
+				paths,
 				repositoryId,
 			},
 		});
@@ -66,6 +68,9 @@ export async function runIndexCommand({
 		setSelectedKeys(new Set());
 		await onRefresh();
 		setOptimisticChanges(null);
+		toast.success(indexSuccessMessage(commandType, includeAll, paths.length), {
+			id: "working-tree-index",
+		});
 	} catch (error) {
 		if (!indexUpdated) {
 			setOptimisticChanges(null);
@@ -80,6 +85,17 @@ export async function runIndexCommand({
 	} finally {
 		setIsMutating(false);
 	}
+}
+
+function indexSuccessMessage(
+	commandType: IndexCommandType,
+	includeAll: boolean,
+	fileCount: number,
+) {
+	const action =
+		commandType === "StageWorkingTreeFiles" ? "Staged" : "Unstaged";
+	if (includeAll) return `${action} all changes`;
+	return `${action} ${fileCount.toLocaleString()} ${fileCount === 1 ? "file" : "files"}`;
 }
 
 export async function commitStagedChanges({

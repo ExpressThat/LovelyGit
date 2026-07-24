@@ -132,7 +132,12 @@ export function ChangedFileRow({
 					disabled={isBusy}
 					onClick={(event) => {
 						event.stopPropagation();
+						const sourceSection =
+							event.detail === 0
+								? event.currentTarget.closest("section")
+								: null;
 						onAction();
+						restoreKeyboardFocus(sourceSection);
 					}}
 					title={rowActionAccessibleName}
 					type="button"
@@ -146,6 +151,13 @@ export function ChangedFileRow({
 			) : null}
 		</div>
 	);
+}
+
+function restoreKeyboardFocus(sourceSection: Element | null) {
+	if (!sourceSection) return;
+	const target =
+		sourceSection.querySelector<HTMLButtonElement>("header button");
+	target?.focus({ preventScroll: true });
 }
 
 function statusIcon(status: string, group: string) {

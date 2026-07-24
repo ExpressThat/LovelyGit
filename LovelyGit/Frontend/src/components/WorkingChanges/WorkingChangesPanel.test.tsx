@@ -83,6 +83,9 @@ describe("WorkingChangesPanel optimistic index state", () => {
 		expect(
 			screen.getByRole("heading", { name: "Staged files (1)" }),
 		).toBeTruthy();
+		expect(
+			view.container.querySelector("[data-working-changes-panel]"),
+		).toHaveAttribute("aria-busy", "true");
 
 		view.rerender(<WorkingChangesPanel {...props} changes={response()} />);
 		expect(

@@ -138,6 +138,7 @@ export function WorkingChangesPanel({
 	const stashPaths = selectedStashPaths(visibleChanges, selectedKeys);
 	return (
 		<div
+			aria-busy={controlsBusy}
 			className="custom-scrollbar flex h-full min-h-0 flex-col gap-2 overflow-y-auto p-2 text-left text-sm"
 			data-working-changes-panel
 		>
@@ -172,7 +173,10 @@ export function WorkingChangesPanel({
 				totalCount={paging?.totalCount ?? visibleChanges.totalCount}
 			/>
 			{error || actionError ? (
-				<div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+				<div
+					className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
+					role="alert"
+				>
 					{actionError ?? error}
 				</div>
 			) : null}
