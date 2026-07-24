@@ -9,7 +9,7 @@ it("makes every virtual text line keyboard-scrollable without mounting them all"
 	render(<VirtualTextDiff diff={response()} wrapLines />);
 
 	const navigation = screen.getByRole("region", {
-		name: "Large text diff keyboard navigation",
+		name: "Large text diff",
 	});
 	expect(navigation).toHaveAttribute("tabindex", "0");
 	expect(navigation).toHaveAttribute(

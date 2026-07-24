@@ -3,6 +3,7 @@ import { useMemo, useRef, useState } from "react";
 import type { CommitFileDiffLine } from "@/generated/types";
 import { DiffHorizontalScroller } from "./DiffHorizontalScroller";
 import { DiffHunkActionButton, getDiffHunkAction } from "./DiffHunkActions";
+import { DiffKeyboardViewport } from "./DiffKeyboardViewport";
 import {
 	CodeCell,
 	changeMarker,
@@ -41,7 +42,7 @@ export function CombinedDiff({
 	wrapLines: boolean;
 }) {
 	const hasLineAction = Boolean(onStageLine || onUnstageLine);
-	const viewportRef = useRef<HTMLDivElement | null>(null);
+	const viewportRef = useRef<HTMLElement | null>(null);
 	const [scrollLeft, setScrollLeft] = useState(0);
 	const contentWidth = useMemo(
 		() => estimateCodeWidth(iterCombinedText(lines)),
@@ -69,9 +70,9 @@ export function CombinedDiff({
 					<div className="border-l px-1 py-1 text-center">Index</div>
 				) : null}
 			</div>
-			<div
-				className="custom-scrollbar relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
-				ref={viewportRef}
+			<DiffKeyboardViewport
+				label="Combined file diff"
+				viewportRef={viewportRef}
 			>
 				<div
 					className="relative w-full"
@@ -155,7 +156,7 @@ export function CombinedDiff({
 						);
 					})}
 				</div>
-			</div>
+			</DiffKeyboardViewport>
 			{wrapLines ? null : (
 				<DiffHorizontalScroller
 					contentWidth={contentWidth}

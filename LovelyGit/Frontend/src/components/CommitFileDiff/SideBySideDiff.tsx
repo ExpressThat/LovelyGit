@@ -3,6 +3,7 @@ import { useMemo, useRef } from "react";
 import type { CommitFileDiffLine } from "@/generated/types";
 import { DiffHorizontalScroller } from "./DiffHorizontalScroller";
 import { getSideDiffHunkAction } from "./DiffHunkActions";
+import { DiffKeyboardViewport } from "./DiffKeyboardViewport";
 import { estimateCodeWidth } from "./DiffLineViewport";
 import {
 	DiffChunkSeparator,
@@ -35,7 +36,7 @@ export function SideBySideDiff({
 	wrapLines: boolean;
 }) {
 	const hasLineAction = Boolean(onStageLine || onUnstageLine);
-	const viewportRef = useRef<HTMLDivElement | null>(null);
+	const viewportRef = useRef<HTMLElement | null>(null);
 	const scroll = useSynchronizedDiffScroll();
 	const contentWidth = useMemo(
 		() => estimateCodeWidth(iterSideBySideText(lines)),
@@ -64,9 +65,9 @@ export function SideBySideDiff({
 					lineNumberLabel="New"
 				/>
 			</div>
-			<div
-				className="custom-scrollbar relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
-				ref={viewportRef}
+			<DiffKeyboardViewport
+				label="Side-by-side file diff"
+				viewportRef={viewportRef}
 			>
 				<div
 					className="relative w-full"
@@ -144,7 +145,7 @@ export function SideBySideDiff({
 						);
 					})}
 				</div>
-			</div>
+			</DiffKeyboardViewport>
 			{wrapLines ? null : (
 				<div className="grid h-3 shrink-0 grid-cols-2 bg-background">
 					<DiffHorizontalScroller

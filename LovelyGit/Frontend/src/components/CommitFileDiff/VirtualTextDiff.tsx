@@ -1,13 +1,8 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import {
-	type KeyboardEvent,
-	useEffect,
-	useMemo,
-	useRef,
-	useState,
-} from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { CommitFileDiffResponse } from "@/generated/types";
 import { DiffHorizontalScroller } from "./DiffHorizontalScroller";
+import { DiffKeyboardViewport } from "./DiffKeyboardViewport";
 import { estimateCodeWidth } from "./DiffLineViewport";
 import {
 	VirtualTextHeaders,
@@ -18,48 +13,6 @@ import { loadVirtualText } from "./virtualTextPayload";
 
 const OVERSCAN = 12;
 const LINE_HEIGHT = 18;
-
-function setScrollTop(viewport: HTMLElement, nextScrollTop: number) {
-	const maxScrollTop = viewport.scrollHeight - viewport.clientHeight;
-	viewport.scrollTop = Math.max(0, Math.min(nextScrollTop, maxScrollTop));
-}
-
-function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
-	if (
-		event.target !== event.currentTarget ||
-		event.altKey ||
-		event.ctrlKey ||
-		event.metaKey ||
-		event.shiftKey
-	)
-		return;
-
-	const viewport = event.currentTarget;
-	switch (event.key) {
-		case "ArrowDown":
-			setScrollTop(viewport, viewport.scrollTop + LINE_HEIGHT);
-			break;
-		case "ArrowUp":
-			setScrollTop(viewport, viewport.scrollTop - LINE_HEIGHT);
-			break;
-		case "PageDown":
-			setScrollTop(viewport, viewport.scrollTop + viewport.clientHeight);
-			break;
-		case "PageUp":
-			setScrollTop(viewport, viewport.scrollTop - viewport.clientHeight);
-			break;
-		case "Home":
-			setScrollTop(viewport, 0);
-			break;
-		case "End":
-			setScrollTop(viewport, viewport.scrollHeight);
-			break;
-		default:
-			return;
-	}
-
-	event.preventDefault();
-}
 
 export function VirtualTextDiff({
 	diff,
@@ -131,17 +84,10 @@ export function VirtualTextDiff({
 	return (
 		<div className="flex h-full min-w-0 flex-col font-mono text-[12px] leading-[18px] text-foreground">
 			<VirtualTextHeaders viewMode={diff.viewMode} />
-			<section
-				aria-keyshortcuts="ArrowDown ArrowUp PageDown PageUp Home End"
-				aria-label="Large text diff keyboard navigation"
-				className="custom-scrollbar relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50"
-				data-virtual-text-diff-viewport
-				onKeyDown={handleKeyDown}
-				ref={viewportRef}
-				// biome-ignore lint/a11y/noRedundantRoles: WebView2 exposes this named section as generic without the explicit role.
-				role="region"
-				// biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users must be able to scroll very large virtualized diffs.
-				tabIndex={0}
+			<DiffKeyboardViewport
+				label="Large text diff"
+				viewportRef={viewportRef}
+				virtualText
 			>
 				<div
 					className="relative w-full"
@@ -161,7 +107,7 @@ export function VirtualTextDiff({
 						/>
 					))}
 				</div>
-			</section>
+			</DiffKeyboardViewport>
 			{wrapLines ? null : (
 				<DiffHorizontalScroller
 					contentWidth={contentWidth}
