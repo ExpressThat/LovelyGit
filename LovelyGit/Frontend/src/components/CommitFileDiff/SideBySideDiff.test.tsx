@@ -34,6 +34,7 @@ describe("SideBySideDiff", () => {
 		render(
 			<CombinedDiff
 				lines={[{ kind: "line", line: diffLine() }]}
+				onUnstageLine={vi.fn()}
 				wrapLines={false}
 			/>,
 		);
@@ -41,6 +42,24 @@ describe("SideBySideDiff", () => {
 		expect(
 			screen.getByRole("region", { name: "Combined file diff" }),
 		).toBeVisible();
+		expect(screen.getByText("Unstage")).toBeVisible();
+		expect(
+			screen.getByRole("button", {
+				name: "Unstage replacement at line 7",
+			}),
+		).toBeVisible();
+	});
+
+	it("labels both side-by-side action columns with their direction", () => {
+		render(
+			<SideBySideDiff
+				lines={[{ kind: "line", line: diffLine() }]}
+				onStageLine={vi.fn()}
+				wrapLines={false}
+			/>,
+		);
+
+		expect(screen.getAllByText("Stage")).toHaveLength(2);
 	});
 });
 

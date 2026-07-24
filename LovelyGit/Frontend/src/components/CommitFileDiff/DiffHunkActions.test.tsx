@@ -54,7 +54,11 @@ describe("diff hunk actions", () => {
 		if (!action) throw new Error("Expected a hunk action.");
 		render(<DiffHunkActionButton action={action} disabled={false} />);
 
-		await user.click(screen.getByRole("button", { name: "Stage hunk" }));
+		await user.click(
+			screen.getByRole("button", {
+				name: "Stage hunk starting at line 12, 1 changed row",
+			}),
+		);
 
 		expect(onStage).toHaveBeenCalledWith([changed]);
 	});
@@ -65,11 +69,11 @@ function line(changeType = "Unchanged"): CommitFileDiffLine {
 		changeSpans: [],
 		changeType,
 		newChangeSpans: [],
-		newLineNumber: null,
+		newLineNumber: 12,
 		newSyntaxSpans: [],
 		newText: "",
 		oldChangeSpans: [],
-		oldLineNumber: null,
+		oldLineNumber: 12,
 		oldSyntaxSpans: [],
 		oldText: "",
 		syntaxSpans: [],

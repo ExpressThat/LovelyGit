@@ -42,6 +42,7 @@ export function CombinedDiff({
 	wrapLines: boolean;
 }) {
 	const hasLineAction = Boolean(onStageLine || onUnstageLine);
+	const actionLabel = onStageLine ? "Stage" : "Unstage";
 	const viewportRef = useRef<HTMLElement | null>(null);
 	const [scrollLeft, setScrollLeft] = useState(0);
 	const contentWidth = useMemo(
@@ -60,14 +61,14 @@ export function CombinedDiff({
 	return (
 		<div className="flex h-full min-w-0 flex-col font-mono text-[12px] leading-[18px] text-foreground">
 			<div
-				className={`grid shrink-0 ${hasLineAction ? "grid-cols-[4rem_4rem_2rem_minmax(0,1fr)_2rem]" : "grid-cols-[4rem_4rem_2rem_minmax(0,1fr)]"} border-b bg-card text-[10px] font-semibold uppercase text-muted-foreground`}
+				className={`grid shrink-0 ${hasLineAction ? "grid-cols-[4rem_4rem_2rem_minmax(0,1fr)_5rem]" : "grid-cols-[4rem_4rem_2rem_minmax(0,1fr)]"} border-b bg-card text-[10px] font-semibold uppercase text-muted-foreground`}
 			>
 				<div className="border-r px-2 py-1 text-right">Old</div>
 				<div className="border-r px-2 py-1 text-right">New</div>
 				<div className="border-r px-2 py-1 text-center"> </div>
 				<div className="px-2 py-1">Code</div>
 				{hasLineAction ? (
-					<div className="border-l px-1 py-1 text-center">Index</div>
+					<div className="border-l px-1 py-1 text-center">{actionLabel}</div>
 				) : null}
 			</div>
 			<DiffKeyboardViewport
@@ -99,11 +100,9 @@ export function CombinedDiff({
 							lines,
 							item.index,
 						);
-						const lineAction = getCombinedLineAction(
-							actionPayload ?? line,
-							onStageLine,
-							onUnstageLine,
-						);
+						const lineAction = actionPayload
+							? getCombinedLineAction(actionPayload, onStageLine, onUnstageLine)
+							: undefined;
 						const hunkAction = getDiffHunkAction(
 							line,
 							hunkLookup,
@@ -112,7 +111,7 @@ export function CombinedDiff({
 						);
 						return (
 							<div
-								className={`absolute left-0 top-0 grid w-full ${hasLineAction ? "grid-cols-[4rem_4rem_2rem_minmax(0,1fr)_2rem]" : "grid-cols-[4rem_4rem_2rem_minmax(0,1fr)]"} ${lineBackground(line.changeType)}`}
+								className={`absolute left-0 top-0 grid w-full ${hasLineAction ? "grid-cols-[4rem_4rem_2rem_minmax(0,1fr)_5rem]" : "grid-cols-[4rem_4rem_2rem_minmax(0,1fr)]"} ${lineBackground(line.changeType)}`}
 								data-index={item.index}
 								key={item.key}
 								ref={virtualizer.measureElement}

@@ -82,19 +82,33 @@ export function DiffHunkActionButton({
 }) {
 	const isStage = action.kind === "stage";
 	const Icon = isStage ? ListPlus : ListMinus;
-	const label = isStage ? "Stage hunk" : "Unstage hunk";
+	const label = getHunkActionLabel(action);
 	return (
 		<button
 			aria-label={label}
-			className={`absolute right-8 top-0 z-10 flex h-[18px] w-6 items-center justify-center rounded-l border border-r-0 bg-card/95 shadow-sm hover:bg-accent disabled:pointer-events-none disabled:opacity-35 ${isStage ? "text-emerald-500" : "text-amber-500"}`}
+			className={`absolute right-20 top-0 z-10 flex h-[18px] w-6 items-center justify-center rounded-l border border-r-0 bg-card/95 shadow-sm hover:bg-accent disabled:pointer-events-none disabled:opacity-35 ${isStage ? "text-emerald-500" : "text-amber-500"}`}
 			disabled={disabled}
 			onClick={() => action.onClick(action.lines)}
-			title={`${label} (${action.lines.length} changed ${action.lines.length === 1 ? "line" : "lines"})`}
+			title={label}
 			type="button"
 		>
 			<Icon aria-hidden="true" size={12} strokeWidth={2.5} />
 		</button>
 	);
+}
+
+function getHunkActionLabel(action: DiffHunkAction) {
+	const verb = action.kind === "stage" ? "Stage" : "Unstage";
+	const lineNumber =
+		action.lines[0]?.newLineNumber ?? action.lines[0]?.oldLineNumber;
+	const location =
+		lineNumber == null
+			? ""
+			: ` starting at line ${lineNumber.toLocaleString()}`;
+	const count = action.lines.length;
+	return `${verb} hunk${location}, ${count.toLocaleString()} changed ${
+		count === 1 ? "row" : "rows"
+	}`;
 }
 
 function isChanged(line: CommitFileDiffLine) {

@@ -35,7 +35,7 @@ describe("getContextualDiffRows", () => {
 });
 
 describe("getCombinedLineActionPayload", () => {
-	it("pairs adjacent deleted and inserted rows into one modified payload", () => {
+	it("exposes one replacement action on the inserted half of a pair", () => {
 		const rows = [
 			row({
 				changeType: "Deleted",
@@ -49,13 +49,7 @@ describe("getCombinedLineActionPayload", () => {
 			}),
 		];
 
-		expect(getCombinedLineActionPayload(rows, 0)).toMatchObject({
-			changeType: "Modified",
-			oldLineNumber: 2,
-			newLineNumber: 2,
-			oldText: "old value",
-			newText: "new value",
-		});
+		expect(getCombinedLineActionPayload(rows, 0)).toBeNull();
 		expect(getCombinedLineActionPayload(rows, 1)).toMatchObject({
 			changeType: "Modified",
 			oldLineNumber: 2,

@@ -30,17 +30,18 @@ export function DiffLineActionButton({
 	line: CommitFileDiffLine;
 }) {
 	const Icon = action.kind === "stage" ? Plus : Minus;
+	const label = getLineActionLabel(action.kind, line);
 	const colorClass =
 		action.kind === "stage"
 			? "text-emerald-600 hover:bg-emerald-500/15 hover:text-emerald-500 dark:text-emerald-300"
 			: "text-amber-600 hover:bg-amber-500/15 hover:text-amber-500 dark:text-amber-300";
 	return (
 		<button
-			aria-label={action.kind === "stage" ? "Stage line" : "Unstage line"}
+			aria-label={label}
 			className={`flex min-h-[18px] items-center justify-center border-l opacity-75 hover:opacity-100 disabled:pointer-events-none disabled:opacity-35 ${colorClass}`}
 			disabled={disabled}
 			onClick={() => action.onClick(line)}
-			title={action.kind === "stage" ? "Stage line" : "Unstage line"}
+			title={label}
 			type="button"
 		>
 			<Icon aria-hidden="true" size={12} strokeWidth={3} />
@@ -97,41 +98,40 @@ export function getCombinedLineActionPayload(
 	const line = row.line;
 	if (line.changeType === "Deleted") {
 		const next = rows[index + 1];
-		if (
-			next?.kind === "line" &&
-			next.line.changeType === "Inserted" &&
-			line.oldLineNumber != null &&
-			next.line.newLineNumber != null
-		) {
-			return {
-				...line,
-				changeType: "Modified",
-				newLineNumber: next.line.newLineNumber,
-				newText: workingLineText(next.line),
-				oldText: workingLineText(line),
-			};
-		}
+		if (isReplacementPair(line, next)) return null;
 	}
 
 	if (line.changeType === "Inserted") {
 		const previous = rows[index - 1];
 		if (
-			previous?.kind === "line" &&
-			previous.line.changeType === "Deleted" &&
-			previous.line.oldLineNumber != null &&
-			line.newLineNumber != null
+			isReplacementPair(previous?.kind === "line" ? previous.line : null, row)
 		) {
 			return {
 				...line,
 				changeType: "Modified",
-				oldLineNumber: previous.line.oldLineNumber,
-				oldText: workingLineText(previous.line),
+				oldLineNumber:
+					previous?.kind === "line" ? previous.line.oldLineNumber : null,
+				oldText:
+					previous?.kind === "line" ? workingLineText(previous.line) : "",
 				newText: workingLineText(line),
 			};
 		}
 	}
 
 	return line;
+}
+
+function isReplacementPair(
+	deleted: CommitFileDiffLine | null,
+	inserted: DiffDisplayRow | undefined,
+) {
+	return (
+		deleted?.changeType === "Deleted" &&
+		inserted?.kind === "line" &&
+		inserted.line.changeType === "Inserted" &&
+		deleted.oldLineNumber != null &&
+		inserted.line.newLineNumber != null
+	);
 }
 
 function getAvailableLineAction(
@@ -207,4 +207,23 @@ function isDiffChangedLine(line: CommitFileDiffLine) {
 
 function workingLineText(line: CommitFileDiffLine) {
 	return line.text || line.newText || line.oldText || "";
+}
+
+function getLineActionLabel(
+	kind: DiffLineAction["kind"],
+	line: CommitFileDiffLine,
+) {
+	const verb = kind === "stage" ? "Stage" : "Unstage";
+	const target =
+		line.changeType === "Modified"
+			? "replacement"
+			: line.changeType === "Deleted"
+				? "deletion"
+				: line.changeType === "Inserted"
+					? "addition"
+					: "line";
+	const lineNumber = line.newLineNumber ?? line.oldLineNumber;
+	return lineNumber == null
+		? `${verb} ${target}`
+		: `${verb} ${target} at line ${lineNumber.toLocaleString()}`;
 }

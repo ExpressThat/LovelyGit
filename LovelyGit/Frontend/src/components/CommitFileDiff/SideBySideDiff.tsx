@@ -36,6 +36,7 @@ export function SideBySideDiff({
 	wrapLines: boolean;
 }) {
 	const hasLineAction = Boolean(onStageLine || onUnstageLine);
+	const actionLabel = onStageLine ? "Stage" : "Unstage";
 	const viewportRef = useRef<HTMLElement | null>(null);
 	const scroll = useSynchronizedDiffScroll();
 	const contentWidth = useMemo(
@@ -55,11 +56,13 @@ export function SideBySideDiff({
 		<div className="flex h-full min-w-0 flex-col font-mono text-[12px] leading-[18px] text-foreground">
 			<div className="grid shrink-0 grid-cols-2 border-b bg-card text-[10px] font-semibold uppercase text-muted-foreground">
 				<DiffPaneHeader
+					actionLabel={actionLabel}
 					hasAction={hasLineAction}
 					headerLabel="Before"
 					lineNumberLabel="Old"
 				/>
 				<DiffPaneHeader
+					actionLabel={actionLabel}
 					hasAction={hasLineAction}
 					headerLabel="After"
 					lineNumberLabel="New"

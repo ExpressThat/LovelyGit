@@ -22,8 +22,14 @@ describe("SideBySideRow partial-stage controls", () => {
 			/>,
 		);
 
-		await user.click(screen.getByRole("button", { name: "Stage line" }));
-		await user.click(screen.getByRole("button", { name: "Stage hunk" }));
+		await user.click(
+			screen.getByRole("button", { name: "Stage replacement at line 1" }),
+		);
+		await user.click(
+			screen.getByRole("button", {
+				name: "Stage hunk starting at line 1, 1 changed row",
+			}),
+		);
 
 		expect(onLine).toHaveBeenCalledWith(line);
 		expect(onHunk).toHaveBeenCalledWith([line]);
@@ -42,8 +48,14 @@ describe("SideBySideRow partial-stage controls", () => {
 			/>,
 		);
 
-		expect(screen.getByRole("button", { name: "Unstage line" })).toBeDisabled();
-		expect(screen.getByRole("button", { name: "Unstage hunk" })).toBeDisabled();
+		expect(
+			screen.getByRole("button", { name: "Unstage replacement at line 1" }),
+		).toBeDisabled();
+		expect(
+			screen.getByRole("button", {
+				name: "Unstage hunk starting at line 1, 1 changed row",
+			}),
+		).toBeDisabled();
 	});
 });
 
