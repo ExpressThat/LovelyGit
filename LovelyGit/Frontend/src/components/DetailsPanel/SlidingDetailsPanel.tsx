@@ -69,6 +69,7 @@ export function SlidingDetailsPanel({
 			{isOpen ? (
 				<motion.aside
 					animate={{ flexBasis: `${resize.width}px`, opacity: 1 }}
+					aria-label={title}
 					className={`relative z-10 flex h-full min-w-80 shrink border-l bg-popover text-popover-foreground shadow-xl max-[1000px]:absolute max-[1000px]:inset-0 max-[1000px]:z-40 max-[1000px]:min-w-0 max-[1000px]:border-l-0 ${
 						isCoveredOnCompact
 							? "max-[1000px]:invisible max-[1000px]:pointer-events-none"
@@ -88,6 +89,8 @@ export function SlidingDetailsPanel({
 						event.stopPropagation();
 						onClose();
 					}}
+					// biome-ignore lint/a11y/noRedundantRoles: WebView2 exposes the aside as generic without the explicit landmark role.
+					role="complementary"
 					transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
 				>
 					<div className="max-[1000px]:hidden">

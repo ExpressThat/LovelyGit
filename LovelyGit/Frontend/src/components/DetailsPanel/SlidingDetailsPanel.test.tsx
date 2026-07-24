@@ -28,6 +28,9 @@ describe("SlidingDetailsPanel", () => {
 		const aside = splitter.closest("aside");
 		expect(aside).not.toBeNull();
 		await waitFor(() => expect(aside).toHaveStyle({ flexBasis: "440px" }));
+		expect(
+			screen.getByRole("complementary", { name: "Commit details" }),
+		).toBe(aside);
 		expect(screen.getByText("Details")).toBeInTheDocument();
 		const close = screen.getByRole("button", { name: "Close commit details" });
 		expect(close).toHaveAttribute("title", "Close commit details");
