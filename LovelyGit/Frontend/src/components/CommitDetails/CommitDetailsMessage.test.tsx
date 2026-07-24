@@ -10,7 +10,7 @@ describe("CommitDetailsMessage", () => {
 
 		const message = screen.getByRole("region", { name: "Commit message" });
 		expect(message).toHaveAttribute("tabindex", "0");
-		expect(message.textContent).toBe("Subject\n\nBody");
+		expect(message.textContent).toBe("Body");
 		expect(message).toHaveClass(
 			"overflow-y-auto",
 			"focus-visible:border-ring",
@@ -19,7 +19,7 @@ describe("CommitDetailsMessage", () => {
 	});
 
 	it("wraps uninterrupted text without creating horizontal scrolling", () => {
-		render(<CommitDetailsMessage message={"x".repeat(500)} />);
+		render(<CommitDetailsMessage message={`Subject\n\n${"x".repeat(500)}`} />);
 
 		const message = screen.getByRole("region", { name: "Commit message" });
 		expect(message).toHaveClass(
@@ -35,7 +35,9 @@ describe("CommitDetailsMessage", () => {
 	});
 
 	it("scrolls overflowing messages with keyboard navigation", () => {
-		render(<CommitDetailsMessage message={"line\n".repeat(100)} />);
+		render(
+			<CommitDetailsMessage message={`Subject\n\n${"line\n".repeat(100)}`} />,
+		);
 
 		const message = screen.getByRole("region", { name: "Commit message" });
 		Object.defineProperties(message, {
@@ -58,7 +60,7 @@ describe("CommitDetailsMessage", () => {
 	});
 
 	it("does not intercept navigation keys when the message fits", () => {
-		render(<CommitDetailsMessage message="Short message" />);
+		render(<CommitDetailsMessage message={"Subject\n\nShort message"} />);
 
 		const message = screen.getByRole("region", { name: "Commit message" });
 		expect(fireEvent.keyDown(message, { key: "PageDown" })).toBe(true);
@@ -69,6 +71,36 @@ describe("CommitDetailsMessage", () => {
 		const { container } = render(<CommitDetailsMessage message="" />);
 
 		expect(container).toBeEmptyDOMElement();
+	});
+
+	it("does not repeat a subject-only message", () => {
+		const { container } = render(
+			<CommitDetailsMessage message={"Subject only\r\n"} />,
+		);
+
+		expect(container).toBeEmptyDOMElement();
+	});
+
+	it("extracts a CRLF description after leading and separating blank lines", () => {
+		render(
+			<CommitDetailsMessage
+				message={"\r\nSubject\r\n\r\nFirst body line\r\nSecond body line\r\n"}
+			/>,
+		);
+
+		expect(
+			screen.getByRole("region", { name: "Commit message" }).textContent,
+		).toBe("First body line\r\nSecond body line");
+	});
+
+	it("extracts a description from the rare CR-only form", () => {
+		render(
+			<CommitDetailsMessage message={"Subject\r\rFirst body\rSecond body\r"} />,
+		);
+
+		expect(
+			screen.getByRole("region", { name: "Commit message" }).textContent,
+		).toBe("First body\rSecond body");
 	});
 
 	it("exposes hidden formatting while preserving lines and natural RTL text", () => {
@@ -82,8 +114,6 @@ describe("CommitDetailsMessage", () => {
 
 		expect(
 			screen.getByRole("region", { name: "Commit message" }).textContent,
-		).toBe(
-			"Publish invoice-[U+202E]txt.exe\n\nzero[U+200B]width\nNatural Arabic: مرحبا",
-		);
+		).toBe("zero[U+200B]width\nNatural Arabic: مرحبا");
 	});
 });

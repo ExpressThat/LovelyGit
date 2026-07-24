@@ -39,8 +39,9 @@ function handleMessageKeyDown(event: KeyboardEvent<HTMLElement>) {
 }
 
 export function CommitDetailsMessage({ message }: { message: string }) {
-	if (!message) return null;
-	const displayMessage = gitMessageForDisplay(message);
+	const description = commitMessageDescription(message);
+	if (!description) return null;
+	const displayMessage = gitMessageForDisplay(description);
 
 	return (
 		<section
@@ -57,4 +58,31 @@ export function CommitDetailsMessage({ message }: { message: string }) {
 			</pre>
 		</section>
 	);
+}
+
+export function commitMessageDescription(message: string) {
+	let start = 0;
+	let end = message.length;
+	while (start < end && isLineBreak(message.charCodeAt(start))) {
+		start++;
+	}
+	while (end > start && isLineBreak(message.charCodeAt(end - 1))) {
+		end--;
+	}
+
+	let titleEnd = start;
+	while (titleEnd < end && !isLineBreak(message.charCodeAt(titleEnd))) {
+		titleEnd++;
+	}
+	if (titleEnd >= end) return "";
+
+	let bodyStart = titleEnd;
+	while (bodyStart < end && isLineBreak(message.charCodeAt(bodyStart))) {
+		bodyStart++;
+	}
+	return bodyStart < end ? message.slice(bodyStart, end) : "";
+}
+
+function isLineBreak(codeUnit: number) {
+	return codeUnit === 0x0a || codeUnit === 0x0d;
 }
