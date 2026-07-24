@@ -9,7 +9,29 @@ export function refLabel(ref: string) {
 }
 
 export function formatDate(seconds: number) {
-	return new Date(seconds * 1000).toLocaleString();
+	const date = parsedDate(seconds);
+	return date?.toLocaleString() ?? "Invalid timestamp";
+}
+
+export function datePresentation(seconds: number) {
+	const date = parsedDate(seconds);
+	if (!date) {
+		return {
+			dateTime: null,
+			label: "Invalid timestamp",
+			valid: false as const,
+		};
+	}
+	return {
+		dateTime: date.toISOString(),
+		label: date.toLocaleString(),
+		valid: true as const,
+	};
+}
+
+function parsedDate(seconds: number) {
+	const date = new Date(seconds * 1000);
+	return Number.isFinite(date.getTime()) ? date : null;
 }
 
 export function messagePrefix(row: CommitGraphRow) {

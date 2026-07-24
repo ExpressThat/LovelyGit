@@ -1,6 +1,28 @@
 import { describe, expect, it } from "vitest";
 import type { CommitGraphRow } from "@/generated/types";
-import { messagePrefix } from "./format";
+import { datePresentation, formatDate, messagePrefix } from "./format";
+
+describe("commit date formatting", () => {
+	it("returns semantic metadata for pre-epoch and boundary dates", () => {
+		expect(datePresentation(-1)).toMatchObject({
+			dateTime: "1969-12-31T23:59:59.000Z",
+			valid: true,
+		});
+		expect(datePresentation(8_640_000_000_000)).toMatchObject({
+			dateTime: "+275760-09-13T00:00:00.000Z",
+			valid: true,
+		});
+	});
+
+	it("uses an explicit label outside JavaScript's supported date range", () => {
+		expect(datePresentation(8_640_000_000_001)).toEqual({
+			dateTime: null,
+			label: "Invalid timestamp",
+			valid: false,
+		});
+		expect(formatDate(Number.POSITIVE_INFINITY)).toBe("Invalid timestamp");
+	});
+});
 
 describe("messagePrefix", () => {
 	it("uses the typed local ref for merge labels", () => {

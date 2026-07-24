@@ -9,8 +9,9 @@ import {
 } from "@/lib/gitTextDisplay";
 import { motion, useReducedMotion } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { formatDate, shortHash } from "../CommitGraph/utils/format";
+import { shortHash } from "../CommitGraph/utils/format";
 import { CommitDetailsCopyButtons } from "./CommitDetailsCopyButtons";
+import { CommitDetailsDate } from "./CommitDetailsDate";
 
 const longSubjectLength = 160;
 const longIdentityLength = 120;
@@ -42,7 +43,7 @@ export function CommitDetailsHeader({
 		<section className="space-y-2">
 			<div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
 				<span className="font-mono">{shortHash(details.hash)}</span>
-				<span>{formatDate(details.date)}</span>
+				<CommitDetailsDate seconds={details.date} />
 				<CommitSignatureBadge kind={details.signatureKind} />
 			</div>
 			<h3
