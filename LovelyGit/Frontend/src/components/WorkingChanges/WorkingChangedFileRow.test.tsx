@@ -48,6 +48,82 @@ it("uses the dense row treatment inside staged and unstaged lists", () => {
 	);
 });
 
+it("names file changes semantically and omits zero-value visual clutter", () => {
+	render(
+		<ChangedFileRow
+			compact
+			file={file()}
+			onOpenBlame={vi.fn()}
+			onOpenHistory={vi.fn()}
+			onSelect={vi.fn()}
+		/>,
+	);
+
+	expect(
+		screen.getByRole("button", {
+			name: "src/file.txt, Modified, 0 additions, 0 deletions",
+		}),
+	).toBeVisible();
+	expect(screen.queryByText("+0")).toBeNull();
+	expect(screen.queryByText("-0")).toBeNull();
+});
+
+it("keeps exact non-zero figures visible while exposing a binary summary", () => {
+	render(
+		<ChangedFileRow
+			file={file({ additions: 1_000, deletions: 20, isBinary: true })}
+			onOpenBlame={vi.fn()}
+			onOpenHistory={vi.fn()}
+			onSelect={vi.fn()}
+		/>,
+	);
+
+	expect(
+		screen.getByRole("button", {
+			name: "src/file.txt, Modified, binary, 1,000 additions, 20 deletions",
+		}),
+	).toBeVisible();
+	expect(screen.getByText("+1,000").closest("[aria-hidden]")).toHaveAttribute(
+		"aria-hidden",
+		"true",
+	);
+	expect(screen.getByText("-20").closest("[aria-hidden]")).toHaveAttribute(
+		"aria-hidden",
+		"true",
+	);
+});
+
+it("keeps the single-file action visible, compact, and path-specific", async () => {
+	const user = userEvent.setup();
+	const onAction = vi.fn();
+	render(
+		<ChangedFileRow
+			compact
+			file={file({ group: "Unstaged" })}
+			onAction={onAction}
+			onOpenBlame={vi.fn()}
+			onOpenHistory={vi.fn()}
+			onSelect={vi.fn()}
+			rowActionLabel="Stage"
+		/>,
+	);
+
+	const row = screen.getByTitle("src/file.txt").closest("button");
+	const action = screen.getByRole("button", {
+		name: "Stage src/file.txt",
+	});
+	expect(row).not.toBeNull();
+	expect(action).toHaveClass("inline-flex", "size-6");
+	expect(action).not.toHaveClass("hidden");
+	expect(action).toHaveAttribute("title", "Stage src/file.txt");
+
+	row?.focus();
+	await user.tab();
+	expect(action).toHaveFocus();
+	await user.keyboard("{Enter}");
+	expect(onAction).toHaveBeenCalledOnce();
+});
+
 it("opens working-tree actions from the keyboard and returns focus", async () => {
 	const user = userEvent.setup();
 	render(

@@ -4,6 +4,8 @@ import {
 	FileQuestion,
 	FileX2,
 	GitPullRequestArrow,
+	MinusSquare,
+	SquareCheckBig,
 } from "@/components/icons/lovelyIcons";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { WorkingTreeChangedFile } from "@/generated/types";
@@ -39,6 +41,9 @@ export function ChangedFileRow({
 }) {
 	const Icon = statusIcon(file.status, file.group);
 	const displayPath = workingTreeDisplayPath(file);
+	const rowActionAccessibleName = rowActionLabel
+		? `${rowActionLabel} ${displayPath}`
+		: undefined;
 	const handleFileClick = () => {
 		onSelect();
 	};
@@ -76,6 +81,7 @@ export function ChangedFileRow({
 				path={displayPath}
 			>
 				<button
+					aria-label={workingFileAccessibleName(file, displayPath)}
 					className={`flex w-full min-w-0 flex-1 items-center gap-2 text-left ${compact ? "py-0.5" : "py-1.5"}`}
 					onClick={handleFileClick}
 					type="button"
@@ -107,27 +113,35 @@ export function ChangedFileRow({
 							{file.isBinary ? " binary" : ""}
 						</div>
 					</div>
-					<div className="shrink-0 font-mono text-xs">
-						<span className="text-emerald-600 dark:text-emerald-400">
-							+{file.additions}
-						</span>{" "}
-						<span className="text-red-600 dark:text-red-400">
-							-{file.deletions}
-						</span>
-					</div>
+					{file.additions > 0 || file.deletions > 0 ? (
+						<div aria-hidden="true" className="shrink-0 font-mono text-xs">
+							<span className="text-emerald-600 dark:text-emerald-400">
+								+{file.additions.toLocaleString()}
+							</span>{" "}
+							<span className="text-red-600 dark:text-red-400">
+								-{file.deletions.toLocaleString()}
+							</span>
+						</div>
+					) : null}
 				</button>
 			</FileHistoryContextMenu>
 			{onAction && rowActionLabel ? (
 				<button
-					className="mr-1 hidden h-6 shrink-0 items-center rounded border bg-background px-2 text-[10px] font-semibold uppercase text-muted-foreground hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-40 group-hover/file-row:inline-flex"
+					aria-label={rowActionAccessibleName}
+					className={`mr-1 inline-flex size-6 shrink-0 items-center justify-center rounded border bg-background hover:bg-accent disabled:pointer-events-none disabled:opacity-40 ${rowActionColor(rowActionLabel)}`}
 					disabled={isBusy}
 					onClick={(event) => {
 						event.stopPropagation();
 						onAction();
 					}}
+					title={rowActionAccessibleName}
 					type="button"
 				>
-					{rowActionLabel}
+					{rowActionLabel === "Stage" ? (
+						<SquareCheckBig aria-hidden="true" size={14} />
+					) : (
+						<MinusSquare aria-hidden="true" size={14} />
+					)}
 				</button>
 			) : null}
 		</div>
@@ -162,4 +176,18 @@ function statusColor(status: string, group: string) {
 		default:
 			return "shrink-0 text-amber-600 dark:text-amber-400";
 	}
+}
+
+function rowActionColor(action: string) {
+	return action === "Stage"
+		? "text-emerald-600 dark:text-emerald-400"
+		: "text-amber-600 dark:text-amber-400";
+}
+
+function workingFileAccessibleName(
+	file: WorkingTreeChangedFile,
+	displayPath: string,
+) {
+	const binary = file.isBinary ? ", binary" : "";
+	return `${displayPath}, ${file.status}${binary}, ${file.additions.toLocaleString()} additions, ${file.deletions.toLocaleString()} deletions`;
 }
