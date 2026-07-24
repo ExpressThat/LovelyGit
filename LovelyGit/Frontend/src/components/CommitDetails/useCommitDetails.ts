@@ -11,6 +11,8 @@ export type CommitDetailsState =
 	| {
 			status: "loaded";
 			details: CommitDetailsResponse;
+			loadedCommitHash: string;
+			loadedRepositoryId: string;
 			comparisonParentIndex: number;
 			isRefreshing: boolean;
 			refreshError: string | null;
@@ -40,6 +42,8 @@ export function useCommitDetails(
 			setState({
 				status: "loaded",
 				details: cached,
+				loadedCommitHash: commitHash,
+				loadedRepositoryId: repositoryId,
 				comparisonParentIndex: parentIndex,
 				isRefreshing: false,
 				refreshError: null,
@@ -47,7 +51,9 @@ export function useCommitDetails(
 			return;
 		}
 		setState((current) =>
-			current.status === "loaded"
+			current.status === "loaded" &&
+			current.loadedRepositoryId === repositoryId &&
+			current.loadedCommitHash === commitHash
 				? { ...current, isRefreshing: true, refreshError: null }
 				: { status: "loading" },
 		);
@@ -61,6 +67,8 @@ export function useCommitDetails(
 				setState({
 					status: "loaded",
 					details,
+					loadedCommitHash: commitHash,
+					loadedRepositoryId: repositoryId,
 					comparisonParentIndex: parentIndex,
 					isRefreshing: false,
 					refreshError: null,
@@ -97,6 +105,8 @@ function cachedState(
 		? {
 				status: "loaded",
 				details,
+				loadedCommitHash: commitHash,
+				loadedRepositoryId: repositoryId,
 				comparisonParentIndex: parentIndex,
 				isRefreshing: false,
 				refreshError: null,

@@ -129,6 +129,47 @@ describe("useCommitDetails", () => {
 		});
 		expect(sendRequestWithResponse).toHaveBeenCalledTimes(3);
 	});
+
+	it.each([
+		{
+			initial: { commit: "first", repository: "repo" },
+			label: "commit",
+			next: { commit: "second", repository: "repo" },
+		},
+		{
+			initial: { commit: "same", repository: "repo-a" },
+			label: "repository",
+			next: { commit: "same", repository: "repo-b" },
+		},
+	])("does not retain another $label while the new request loads or fails", async ({
+		initial,
+		next,
+	}) => {
+		let rejectSecond: (reason: Error) => void = () => undefined;
+		vi.mocked(sendRequestWithResponse)
+			.mockResolvedValueOnce(details("old.txt"))
+			.mockImplementationOnce(
+				() =>
+					new Promise((_, reject) => {
+						rejectSecond = reject;
+					}),
+			);
+		const { result, rerender } = renderHook(
+			(props) => useCommitDetails(props.repository, props.commit, 0, 0),
+			{ initialProps: initial },
+		);
+		await waitFor(() => expect(result.current.state.status).toBe("loaded"));
+
+		rerender(next);
+		await waitFor(() => expect(result.current.state.status).toBe("loading"));
+		await act(() => rejectSecond(new Error("Selected commit is unavailable")));
+		await waitFor(() => expect(result.current.state.status).toBe("error"));
+		if (result.current.state.status === "error") {
+			expect(result.current.state.message).toBe(
+				"Selected commit is unavailable",
+			);
+		}
+	});
 });
 
 function details(path: string): CommitDetailsResponse {
