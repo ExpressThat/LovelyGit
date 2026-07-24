@@ -8,10 +8,10 @@ import { LoaderCircle, Search } from "./lovelyIcons";
 
 describe("LovelyIcon", () => {
 	it("resolves every approved icon asset", () => {
-		expect(lovelyIconNames).toHaveLength(100);
-		expect(new Set(lovelyIconNames)).toHaveLength(100);
+		expect(lovelyIconNames).toHaveLength(101);
+		expect(new Set(lovelyIconNames)).toHaveLength(101);
 		const urls = lovelyIconNames.map(getLovelyIconUrl);
-		expect(new Set(urls)).toHaveLength(100);
+		expect(new Set(urls)).toHaveLength(101);
 		expect(urls.every((url) => url.includes("#lovely-"))).toBe(true);
 		expect(new Set(urls.map((url) => url.split("#")[0]))).toHaveLength(1);
 		expect(

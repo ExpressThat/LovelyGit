@@ -88,6 +88,7 @@ All assets are unmodified Tabler Icons outline SVGs from revision `6d128ed935d45
 | `set-upstream.svg` | [`link`](https://github.com/tabler/tabler-icons/blob/6d128ed935d4546607b1e4d5d08c8b27bdbe7758/icons/outline/link.svg) |
 | `settings.svg` | [`settings`](https://github.com/tabler/tabler-icons/blob/6d128ed935d4546607b1e4d5d08c8b27bdbe7758/icons/outline/settings.svg) |
 | `show-whitespace.svg` | [`pilcrow`](https://github.com/tabler/tabler-icons/blob/6d128ed935d4546607b1e4d5d08c8b27bdbe7758/icons/outline/pilcrow.svg) |
+| `signature-present.svg` | [`signature`](https://github.com/tabler/tabler-icons/blob/6d128ed935d4546607b1e4d5d08c8b27bdbe7758/icons/outline/signature.svg) |
 | `side-by-side-diff.svg` | [`columns-2`](https://github.com/tabler/tabler-icons/blob/6d128ed935d4546607b1e4d5d08c8b27bdbe7758/icons/outline/columns-2.svg) |
 | `skip-bisect-commit.svg` | [`player-skip-forward`](https://github.com/tabler/tabler-icons/blob/6d128ed935d4546607b1e4d5d08c8b27bdbe7758/icons/outline/player-skip-forward.svg) |
 | `stage-changes.svg` | [`square-check`](https://github.com/tabler/tabler-icons/blob/6d128ed935d4546607b1e4d5d08c8b27bdbe7758/icons/outline/square-check.svg) |

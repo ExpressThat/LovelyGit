@@ -34,7 +34,7 @@ const icons = [
 	["rename-or-edit", "edit"], ["reset-modes", "adjustments-cog"], ["reset-revision", "history-toggle"],
 	["resize-horizontally", "arrows-horizontal"], ["resize-vertically", "arrows-vertical"], ["restore-default", "restore"],
 	["restore-stash", "package-export"], ["save-changes", "device-floppy"], ["search", "search"],
-	["set-upstream", "link"], ["settings", "settings"], ["show-whitespace", "pilcrow"],
+	["set-upstream", "link"], ["settings", "settings"], ["show-whitespace", "pilcrow"], ["signature-present", "signature"],
 	["side-by-side-diff", "columns-2"], ["skip-bisect-commit", "player-skip-forward"], ["stage-changes", "square-check"],
 	["stage-diff-hunk", "text-plus"], ["stash", "archive"], ["submodule", "box"],
 	["submodules", "packages"], ["toggle-refs-panel", "layout-sidebar-left-expand"], ["undo-last-action", "arrow-back-up"],

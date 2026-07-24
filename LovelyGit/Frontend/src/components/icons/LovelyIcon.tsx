@@ -92,6 +92,7 @@ export const lovelyIconNames = [
 	"set-upstream",
 	"settings",
 	"show-whitespace",
+	"signature-present",
 	"side-by-side-diff",
 	"skip-bisect-commit",
 	"stage-changes",

@@ -9,7 +9,11 @@ describe("CommitMessage signature metadata", () => {
 	it("shows signature presence beside the graph subject", () => {
 		render(<CommitMessage row={row("Ssh")} />);
 
-		expect(screen.getByLabelText("Signed commit (SSH)")).toBeVisible();
+		expect(
+			screen.getByLabelText(
+				"SSH signature present; cryptographic verification not performed",
+			),
+		).toBeVisible();
 		expect(screen.getByText("Signed subject")).toBeVisible();
 	});
 

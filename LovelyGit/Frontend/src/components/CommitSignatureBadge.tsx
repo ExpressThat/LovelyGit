@@ -1,4 +1,4 @@
-import { BadgeCheck } from "@/components/icons/lovelyIcons";
+import { Signature } from "@/components/icons/lovelyIcons";
 import type { CommitSignatureKind } from "@/generated/types";
 
 export function CommitSignatureBadge({
@@ -9,18 +9,24 @@ export function CommitSignatureBadge({
 	kind: CommitSignatureKind;
 }) {
 	if (kind === "None") return null;
-	const label =
-		kind === "Unknown" ? "Signed commit" : `Signed commit (${labelFor(kind)})`;
+	const signatureType = kind === "Unknown" ? null : labelFor(kind);
+	const label = signatureType
+		? `${signatureType} signature present; cryptographic verification not performed`
+		: "Signature present; type unknown; cryptographic verification not performed";
 	return (
 		<span
 			aria-label={label}
-			className="inline-flex shrink-0 items-center gap-1 rounded-full border border-primary/25 bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary"
-			title={`${label}. Signature presence has not been cryptographically verified.`}
+			className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
+			title={label}
 			role="img"
 		>
-			<BadgeCheck aria-hidden="true" className="size-3" />
+			<Signature aria-hidden="true" className="size-3" />
 			{compact ? null : (
-				<span>{kind === "Unknown" ? "Signed" : labelFor(kind)}</span>
+				<span>
+					{signatureType
+						? `${signatureType} · unverified`
+						: "Signature · unverified"}
+				</span>
 			)}
 		</span>
 	);

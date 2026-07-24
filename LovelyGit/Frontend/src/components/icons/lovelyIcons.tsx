@@ -135,6 +135,7 @@ export const Save = createLovelyIcon("save-changes", "Save");
 export const Search = createLovelyIcon("search", "Search");
 export const SearchCode = createLovelyIcon("git-bisect", "SearchCode");
 export const Settings = createLovelyIcon("settings", "Settings");
+export const Signature = createLovelyIcon("signature-present", "Signature");
 export const ShieldAlert = createLovelyIcon(
 	"dangerous-operation",
 	"ShieldAlert",
