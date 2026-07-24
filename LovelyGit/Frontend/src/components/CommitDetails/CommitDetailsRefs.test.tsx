@@ -61,6 +61,30 @@ describe("CommitDetailsRefs", () => {
 		expect(list?.querySelector("ul")).toHaveAccessibleName("All references");
 		expect(list?.querySelector("li")).toHaveAttribute("aria-setsize", "10000");
 		expect(list?.querySelectorAll("[title]").length).toBeLessThanOrEqual(10);
+		const navigation = screen.getByRole("region", {
+			name: "All references keyboard navigation",
+		});
+		expect(navigation).toHaveAttribute("tabindex", "0");
+		expect(navigation).toHaveAttribute(
+			"aria-keyshortcuts",
+			"ArrowDown ArrowUp PageDown PageUp Home End",
+		);
+		Object.defineProperties(navigation, {
+			clientHeight: { configurable: true, value: 250 },
+			scrollHeight: { configurable: true, value: 10_000 },
+		});
+		expect(fireEvent.keyDown(navigation, { key: "ArrowDown" })).toBe(false);
+		expect(navigation.scrollTop).toBe(28);
+		fireEvent.keyDown(navigation, { key: "PageDown" });
+		expect(navigation.scrollTop).toBe(278);
+		fireEvent.keyDown(navigation, { key: "End" });
+		expect(navigation.scrollTop).toBe(9_750);
+		fireEvent.keyDown(navigation, { key: "Home" });
+		expect(navigation.scrollTop).toBe(0);
+		expect(fireEvent.keyDown(navigation, { ctrlKey: true, key: "End" })).toBe(
+			true,
+		);
+		expect(navigation.scrollTop).toBe(0);
 	});
 
 	it("filters the virtual list and reports an empty result", async () => {
