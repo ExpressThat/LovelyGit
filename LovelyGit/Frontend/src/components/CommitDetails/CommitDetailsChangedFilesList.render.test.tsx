@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { CommitChangedFile } from "@/generated/types";
 import { CommitDetailsChangedFilesList } from "./CommitDetailsChangedFilesList";
@@ -43,9 +43,14 @@ describe("CommitDetailsChangedFilesList", () => {
 		render(<List files={files(2_000)} />);
 
 		const list = screen.getByRole("list", { name: "Changed files" });
-		expect(list.parentElement).toHaveAttribute(
-			"data-changed-files-list",
-			"virtual",
+		const navigation = screen.getByRole("region", {
+			name: "Changed files keyboard navigation",
+		});
+		expect(navigation).toHaveAttribute("data-changed-files-list", "virtual");
+		expect(navigation).toHaveAttribute("tabindex", "0");
+		expect(navigation).toHaveAttribute(
+			"aria-keyshortcuts",
+			"ArrowDown ArrowUp PageDown PageUp Home End",
 		);
 		expect(within(list).getAllByRole("button")).toHaveLength(10);
 		expect(within(list).getAllByRole("listitem")[0]).toHaveAttribute(
@@ -55,6 +60,27 @@ describe("CommitDetailsChangedFilesList", () => {
 		expect(within(list).getByTitle("src/file-0000.txt")).toBeInTheDocument();
 		expect(within(list).queryByTitle("src/file-1999.txt")).toBeNull();
 		expect(list).toHaveStyle({ height: "84000px" });
+	});
+
+	it("enters and moves through a virtual list with arrow keys", () => {
+		render(<List files={files(2_000)} />);
+
+		const navigation = screen.getByRole("region", {
+			name: "Changed files keyboard navigation",
+		});
+		const rows = within(navigation).getAllByRole("button");
+		navigation.focus();
+
+		expect(fireEvent.keyDown(navigation, { key: "ArrowDown" })).toBe(false);
+		expect(rows[0]).toHaveFocus();
+		expect(fireEvent.keyDown(rows[0], { key: "ArrowDown" })).toBe(false);
+		expect(rows[1]).toHaveFocus();
+		expect(
+			fireEvent.keyDown(rows[1], { key: "ArrowDown", shiftKey: true }),
+		).toBe(true);
+		expect(rows[1]).toHaveFocus();
+		expect(fireEvent.keyDown(rows[0], { key: "ArrowUp" })).toBe(false);
+		expect(rows[0]).toHaveFocus();
 	});
 
 	it("shows a complete Unicode rename path and returns the renamed file", () => {
