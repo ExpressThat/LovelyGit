@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	commitDetailsDrillInMotion,
 	horizontalPanelHandleClassName,
 	workspaceDrillInLayerClassName,
 } from "./workspaceLayering";
@@ -13,6 +14,13 @@ describe("workspace layering", () => {
 		expect(horizontalPanelHandleClassName).not.toContain(
 			"focus-visible:ring-inset",
 		);
+	});
+
+	it("keeps the commit diff opaque throughout its compact drill-in motion", () => {
+		expect(workspaceDrillInLayerClassName).toContain("bg-background");
+		expect(commitDetailsDrillInMotion.initial).not.toHaveProperty("opacity");
+		expect(commitDetailsDrillInMotion.animate).not.toHaveProperty("opacity");
+		expect(commitDetailsDrillInMotion.exit).not.toHaveProperty("opacity");
 	});
 });
 

@@ -7,7 +7,10 @@ import { AppOverlaysContainer } from "./AppOverlaysContainer";
 import { commitDetailsPanel } from "./AppPanelState";
 import { preloadPrimarySettingsDialog } from "./AppPrimaryOverlays";
 import { CommitGraphLayer } from "./components/CommitGraph/CommitGraphLayer";
-import { workspaceDrillInLayerClassName } from "./components/layout/workspaceLayering";
+import {
+	commitDetailsDrillInMotion,
+	workspaceDrillInLayerClassName,
+} from "./components/layout/workspaceLayering";
 import { TopNavBar } from "./components/TopNavBar/TopNavBar";
 import { useWorkingTreeChanges } from "./components/WorkingChanges/useWorkingTreeChanges";
 import type { CommitGraphRow } from "./generated/types";
@@ -101,10 +104,10 @@ function App() {
 									{scopedDetailsPanel?.kind === "commit" &&
 									scopedDetailsPanel.selectedFile ? (
 										<motion.div
-											animate={{ opacity: 1, x: 0, scale: 1 }}
+											animate={commitDetailsDrillInMotion.animate}
 											className={workspaceDrillInLayerClassName}
-											exit={{ opacity: 0, x: 56, scale: 0.995 }}
-											initial={{ opacity: 0, x: 56, scale: 0.995 }}
+											exit={commitDetailsDrillInMotion.exit}
+											initial={commitDetailsDrillInMotion.initial}
 											key={`diff:${scopedDetailsPanel.commitHash}:${scopedDetailsPanel.parentIndex ?? 0}:${scopedDetailsPanel.selectedFile.path}`}
 											transition={{
 												duration: 0.24,
