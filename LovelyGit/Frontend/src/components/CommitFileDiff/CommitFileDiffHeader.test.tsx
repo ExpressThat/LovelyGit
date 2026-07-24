@@ -59,6 +59,20 @@ it("omits text display controls for binary files", () => {
 	).not.toBeInTheDocument();
 });
 
+it("describes a mode change and omits irrelevant text controls", () => {
+	render(
+		<CommitFileDiffHeader
+			file={{ ...file, status: "ModeChanged" }}
+			onClose={vi.fn()}
+		/>,
+	);
+
+	expect(screen.getByText("File mode changed")).toBeVisible();
+	expect(
+		screen.queryByRole("toolbar", { name: "Diff display controls" }),
+	).not.toBeInTheDocument();
+});
+
 it("shows the complete original and destination paths for a rename", () => {
 	const oldPath = "legacy/an-exceptionally-long-source-日本語.txt";
 	const path = "src/an-exceptionally-long-destination-日本語.txt";

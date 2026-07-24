@@ -2,6 +2,7 @@ import type { Ref } from "react";
 import { X } from "@/components/icons/lovelyIcons";
 import { Button } from "@/components/ui/button";
 import type { CommitChangedFile } from "@/generated/types";
+import { changedFileStatusLabel } from "../CommitDetails/commitChangedFilePresentation";
 import { DiffToolbarControls } from "./DiffToolbarControls";
 
 export function CommitFileDiffHeader({
@@ -29,9 +30,7 @@ export function CommitFileDiffHeader({
 					{file.oldPath ? (
 						<>
 							<span className="min-w-0 truncate">{file.oldPath}</span>
-							<span className="shrink-0 px-1 text-primary">
-								→
-							</span>
+							<span className="shrink-0 px-1 text-primary">→</span>
 							<span className="max-w-[55%] shrink-0 truncate font-semibold text-foreground">
 								{file.path}
 							</span>
@@ -48,7 +47,7 @@ export function CommitFileDiffHeader({
 					)}
 				</div>
 				<div className="hidden items-center gap-2 text-[10px] uppercase text-muted-foreground md:flex">
-					<span>{file.status}</span>
+					<span>{changedFileStatusLabel(file)}</span>
 					{showStats ? (
 						<span>
 							+{file.additions} -{file.deletions}
@@ -66,7 +65,9 @@ export function CommitFileDiffHeader({
 					<X aria-hidden="true" size={16} />
 				</Button>
 			</div>
-			{file.isBinary || file.status === "Renamed" ? null : (
+			{file.isBinary ||
+			file.status === "ModeChanged" ||
+			file.status === "Renamed" ? null : (
 				<DiffToolbarControls />
 			)}
 		</header>

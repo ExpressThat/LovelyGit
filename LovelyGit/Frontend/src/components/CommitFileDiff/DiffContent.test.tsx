@@ -39,6 +39,41 @@ it("distinguishes a binary change from a failed diff request", () => {
 	);
 });
 
+it("describes a submodule entry instead of calling it a binary file", () => {
+	renderDiff({
+		hasDifferences: true,
+		isBinary: true,
+		status: "SubmoduleChanged",
+	});
+
+	expect(
+		screen.getByRole("status", { name: "Submodule entry changed." }),
+	).toHaveTextContent("nested repository contents");
+	expect(screen.queryByText("Binary file diff is not available.")).toBeNull();
+});
+
+it("explains a mode-only executable change", () => {
+	renderDiff({
+		hasDifferences: false,
+		status: "ModeChanged",
+	});
+
+	expect(
+		screen.getByRole("status", { name: "File mode changed." }),
+	).toHaveTextContent("executable bit changed");
+});
+
+it("explains a symlink change without renderable text", () => {
+	renderDiff({
+		hasDifferences: false,
+		status: "SymlinkChanged",
+	});
+
+	expect(
+		screen.getByRole("status", { name: "Symbolic link changed." }),
+	).toHaveTextContent("link type or target metadata changed");
+});
+
 it("explains why an oversized diff was intentionally skipped", () => {
 	renderDiff({
 		isTruncated: true,

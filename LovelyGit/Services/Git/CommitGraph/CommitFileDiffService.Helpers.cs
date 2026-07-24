@@ -9,19 +9,7 @@ namespace ExpressThat.LovelyGit.Services.Git.CommitGraph;
 internal sealed partial class CommitFileDiffService : IDisposable
 {
     private static string GetStatus(GitTreeFile? oldFile, GitTreeFile? newFile)
-    {
-        if (oldFile == null)
-        {
-            return "Added";
-        }
-
-        if (newFile == null)
-        {
-            return "Deleted";
-        }
-
-        return oldFile.Mode == newFile.Mode ? "Modified" : "TypeChanged";
-    }
+        => CommitFileChangeStatus.Get(oldFile?.Mode, newFile?.Mode);
 
     private static ILanguage? ResolveLanguage(string path)
     {

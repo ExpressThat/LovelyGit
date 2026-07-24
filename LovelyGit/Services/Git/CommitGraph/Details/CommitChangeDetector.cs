@@ -37,7 +37,7 @@ internal sealed class CommitChangeDetector
                 continue;
             }
 
-            var status = IsSameFileKind(parentFile, currentFile) ? "Modified" : "TypeChanged";
+            var status = CommitFileChangeStatus.Get(parentFile.Mode, currentFile.Mode);
             changedFiles.Add(ChangedFileWorkItem.Compared(
                     status,
                     currentFile.Path,
@@ -195,14 +195,5 @@ internal sealed class CommitChangeDetector
             IsBinary = blob.IsBinary,
         };
     }
-
-    private static bool IsSameFileKind(GitTreeFile left, GitTreeFile right)
-    {
-        return IsSymlink(left) == IsSymlink(right) && IsSubmodule(left) == IsSubmodule(right);
-    }
-
-    private static bool IsSymlink(GitTreeFile file) => file.Mode == "120000";
-
-    private static bool IsSubmodule(GitTreeFile file) => file.Mode == "160000";
 
 }

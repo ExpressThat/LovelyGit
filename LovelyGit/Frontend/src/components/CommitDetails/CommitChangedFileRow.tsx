@@ -1,4 +1,11 @@
-import { File, FilePlus2, FileX2 } from "@/components/icons/lovelyIcons";
+import {
+	Box,
+	File,
+	FilePlus2,
+	FileX2,
+	Link2,
+	SquareTerminal,
+} from "@/components/icons/lovelyIcons";
 import { Button } from "@/components/ui/button";
 import type { CommitChangedFile } from "@/generated/types";
 import { FileHistoryContextMenu } from "../FileHistory/FileHistoryContextMenu";
@@ -6,6 +13,8 @@ import { CommitChangedFileStats } from "./CommitChangedFileStats";
 import {
 	changedFileAccessibleLabel,
 	changedFileDisplayPath,
+	changedFileStatusLabel,
+	shouldDescribeAsBinary,
 } from "./commitChangedFilePresentation";
 
 type Props = {
@@ -54,8 +63,8 @@ export function CommitChangedFileRow({
 						{displayPath}
 					</div>
 					<div className="text-[10px] uppercase text-muted-foreground">
-						{file.status}
-						{file.isBinary ? " binary" : ""}
+						{changedFileStatusLabel(file)}
+						{shouldDescribeAsBinary(file) ? " binary" : ""}
 					</div>
 				</div>
 				<CommitChangedFileStats file={file} visible={hasLineStats} />
@@ -70,6 +79,12 @@ export function changedFileKey(file: CommitChangedFile) {
 
 function statusIcon(status: string) {
 	switch (status) {
+		case "SubmoduleChanged":
+			return Box;
+		case "SymlinkChanged":
+			return Link2;
+		case "ModeChanged":
+			return SquareTerminal;
 		case "Added":
 			return FilePlus2;
 		case "Deleted":
@@ -86,6 +101,9 @@ function statusColor(status: string) {
 		case "Deleted":
 			return "shrink-0 text-red-600 dark:text-red-400";
 		case "Modified":
+		case "ModeChanged":
+		case "SubmoduleChanged":
+		case "SymlinkChanged":
 		case "TypeChanged":
 			return "shrink-0 text-amber-600 dark:text-amber-400";
 		case "Renamed":

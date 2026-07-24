@@ -1,8 +1,11 @@
 import {
 	AlertTriangle,
+	Box,
 	File,
 	FileArchive,
 	FileDiff,
+	Link2,
+	SquareTerminal,
 } from "@/components/icons/lovelyIcons";
 import type {
 	CommitFileDiffLine,
@@ -70,6 +73,18 @@ export function DiffContent({
 		);
 	}
 
+	if (diff.status === "SubmoduleChanged") {
+		return (
+			<DiffMessageState
+				icon={<Box aria-hidden="true" className="size-4" />}
+				title="Submodule entry changed."
+			>
+				Git recorded a different object type or commit for this path. The nested
+				repository contents are not a binary file preview.
+			</DiffMessageState>
+		);
+	}
+
 	if (diff.isBinary) {
 		return (
 			<DiffMessageState
@@ -77,6 +92,29 @@ export function DiffContent({
 				title="Binary file diff is not available."
 			>
 				The file changed, but its binary contents cannot be rendered as text.
+			</DiffMessageState>
+		);
+	}
+
+	if (diff.status === "ModeChanged" && !diff.hasDifferences) {
+		return (
+			<DiffMessageState
+				icon={<SquareTerminal aria-hidden="true" className="size-4" />}
+				title="File mode changed."
+			>
+				The file contents are unchanged; Git metadata such as its executable bit
+				changed.
+			</DiffMessageState>
+		);
+	}
+
+	if (diff.status === "SymlinkChanged" && !diff.hasDifferences) {
+		return (
+			<DiffMessageState
+				icon={<Link2 aria-hidden="true" className="size-4" />}
+				title="Symbolic link changed."
+			>
+				The link type or target metadata changed without a renderable text edit.
 			</DiffMessageState>
 		);
 	}

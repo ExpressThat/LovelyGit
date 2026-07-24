@@ -8,9 +8,8 @@ export function changedFileAccessibleLabel(
 	file: CommitChangedFile,
 	hasLineStats: boolean,
 ) {
-	const status = file.status === "TypeChanged" ? "Type changed" : file.status;
-	const parts = [changedFileDisplayPath(file), status];
-	if (file.isBinary) parts.push("binary");
+	const parts = [changedFileDisplayPath(file), changedFileStatusLabel(file)];
+	if (shouldDescribeAsBinary(file)) parts.push("binary");
 	if (hasLineStats) {
 		parts.push(
 			`${file.additions.toLocaleString()} additions`,
@@ -18,4 +17,23 @@ export function changedFileAccessibleLabel(
 		);
 	}
 	return parts.join(", ");
+}
+
+export function changedFileStatusLabel(file: CommitChangedFile) {
+	switch (file.status) {
+		case "ModeChanged":
+			return "File mode changed";
+		case "SymlinkChanged":
+			return "Symbolic link changed";
+		case "SubmoduleChanged":
+			return "Submodule changed";
+		case "TypeChanged":
+			return "Type changed";
+		default:
+			return file.status;
+	}
+}
+
+export function shouldDescribeAsBinary(file: CommitChangedFile) {
+	return file.isBinary && file.status !== "SubmoduleChanged";
 }
