@@ -1,11 +1,11 @@
-export function gitNameForDisplay(name: string) {
-	return replaceUnsafeCharacters(name, (codePoint) => {
+export function gitTextForDisplay(text: string) {
+	return replaceUnsafeCharacters(text, (codePoint) => {
 		return `[U+${formatCodePoint(codePoint)}]`;
 	});
 }
 
-export function gitNameForAccessibleName(name: string) {
-	return replaceUnsafeCharacters(name, (codePoint) => {
+export function gitTextForAccessibleName(text: string) {
+	return replaceUnsafeCharacters(text, (codePoint) => {
 		const name = controlName(codePoint) ?? invisibleName(codePoint);
 		return name
 			? `[${name}, U+${formatCodePoint(codePoint)}]`
@@ -13,14 +13,27 @@ export function gitNameForAccessibleName(name: string) {
 	});
 }
 
+export function gitMessageForDisplay(message: string) {
+	return replaceUnsafeCharacters(
+		message,
+		(codePoint) => `[U+${formatCodePoint(codePoint)}]`,
+		true,
+	);
+}
+
 function replaceUnsafeCharacters(
-	name: string,
+	text: string,
 	replacement: (codePoint: number) => string,
+	preserveLineBreaks = false,
 ) {
 	let result = "";
 	let changed = false;
-	for (const character of name) {
+	for (const character of text) {
 		const codePoint = character.codePointAt(0);
+		if (preserveLineBreaks && (codePoint === 0x0a || codePoint === 0x0d)) {
+			result += character;
+			continue;
+		}
 		if (codePoint !== undefined && isUnsafePathCharacter(codePoint)) {
 			result += replacement(codePoint);
 			changed = true;
@@ -28,7 +41,7 @@ function replaceUnsafeCharacters(
 			result += character;
 		}
 	}
-	return changed ? result : name;
+	return changed ? result : text;
 }
 
 function isUnsafePathCharacter(codePoint: number) {

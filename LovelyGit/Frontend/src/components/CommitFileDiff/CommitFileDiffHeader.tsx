@@ -3,9 +3,9 @@ import { X } from "@/components/icons/lovelyIcons";
 import { Button } from "@/components/ui/button";
 import type { CommitChangedFile } from "@/generated/types";
 import {
-	gitNameForAccessibleName,
-	gitNameForDisplay,
-} from "@/lib/gitNameDisplay";
+	gitTextForAccessibleName,
+	gitTextForDisplay,
+} from "@/lib/gitTextDisplay";
 import { changedFileStatusLabel } from "../CommitDetails/commitChangedFilePresentation";
 import { DiffToolbarControls } from "./DiffToolbarControls";
 
@@ -23,8 +23,8 @@ export function CommitFileDiffHeader({
 	titleId?: string;
 }) {
 	const displayPath = renamedPath(file);
-	const currentPath = gitNameForDisplay(file.path);
-	const previousPath = file.oldPath ? gitNameForDisplay(file.oldPath) : null;
+	const currentPath = gitTextForDisplay(file.path);
+	const previousPath = file.oldPath ? gitTextForDisplay(file.oldPath) : null;
 	return (
 		<header className="shrink-0 border-b bg-popover text-popover-foreground">
 			<div className="flex h-10 items-center gap-2 px-3">
@@ -82,14 +82,14 @@ export function CommitFileDiffHeader({
 }
 
 function renamedPath(file: CommitChangedFile) {
-	const path = gitNameForDisplay(file.path);
-	return file.oldPath ? `${gitNameForDisplay(file.oldPath)} → ${path}` : path;
+	const path = gitTextForDisplay(file.path);
+	return file.oldPath ? `${gitTextForDisplay(file.oldPath)} → ${path}` : path;
 }
 
 function renamedAccessiblePath(file: CommitChangedFile) {
-	const path = gitNameForAccessibleName(file.path);
+	const path = gitTextForAccessibleName(file.path);
 	return file.oldPath
-		? `${gitNameForAccessibleName(file.oldPath)} → ${path}`
+		? `${gitTextForAccessibleName(file.oldPath)} → ${path}`
 		: path;
 }
 

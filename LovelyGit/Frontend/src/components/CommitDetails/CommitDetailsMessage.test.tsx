@@ -70,4 +70,20 @@ describe("CommitDetailsMessage", () => {
 
 		expect(container).toBeEmptyDOMElement();
 	});
+
+	it("exposes hidden formatting while preserving lines and natural RTL text", () => {
+		render(
+			<CommitDetailsMessage
+				message={
+					"Publish invoice-\u202etxt.exe\n\nzero\u200bwidth\nNatural Arabic: مرحبا"
+				}
+			/>,
+		);
+
+		expect(
+			screen.getByRole("region", { name: "Commit message" }).textContent,
+		).toBe(
+			"Publish invoice-[U+202E]txt.exe\n\nzero[U+200B]width\nNatural Arabic: مرحبا",
+		);
+	});
 });

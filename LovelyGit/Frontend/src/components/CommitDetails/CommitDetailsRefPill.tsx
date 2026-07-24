@@ -1,9 +1,9 @@
 import { Cloud, GitBranch, Tag } from "@/components/icons/lovelyIcons";
 import type { RepositoryRefItem } from "@/generated/types";
 import {
-	gitNameForAccessibleName,
-	gitNameForDisplay,
-} from "@/lib/gitNameDisplay";
+	gitTextForAccessibleName,
+	gitTextForDisplay,
+} from "@/lib/gitTextDisplay";
 import { cn } from "@/lib/utils";
 
 export function CommitDetailsRefPill({
@@ -27,8 +27,8 @@ export function CommitDetailsRefPill({
 			: refItem.kind === "Remote"
 				? "Remote branch"
 				: "Local branch";
-	const displayName = gitNameForDisplay(refItem.name);
-	const accessibleName = gitNameForAccessibleName(refItem.name);
+	const displayName = gitTextForDisplay(refItem.name);
+	const accessibleName = gitTextForAccessibleName(refItem.name);
 	return (
 		<span
 			aria-label={`${kindLabel}: ${accessibleName}`}

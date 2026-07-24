@@ -150,6 +150,36 @@ describe("CommitDetails", () => {
 			"false",
 		);
 	});
+
+	it("exposes hidden controls in metadata while preserving ordinary Unicode", () => {
+		const unsafe = details();
+		unsafe.subject = "Publish invoice-\u202etxt.exe";
+		unsafe.author = "Build \u202eresU";
+		unsafe.email = "zero\u200bwidth@example.test";
+		useCommitDetails.mockReturnValue({
+			retry: vi.fn(),
+			state: {
+				details: unsafe,
+				comparisonParentIndex: 0,
+				isRefreshing: false,
+				refreshError: null,
+				status: "loaded",
+			},
+		});
+
+		renderDetails();
+
+		expect(
+			screen.getByRole("heading", {
+				name: "Publish invoice-[right-to-left override, U+202E]txt.exe",
+			}),
+		).toHaveTextContent("Publish invoice-[U+202E]txt.exe");
+		expect(
+			screen.getByRole("group", {
+				name: "Author: Build [right-to-left override, U+202E]resU, email: zero[zero width space, U+200B]width@example.test",
+			}),
+		).toHaveTextContent("Build [U+202E]resU <zero[U+200B]width@example.test>");
+	});
 });
 
 function renderDetails(parentIndex = 0) {

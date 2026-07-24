@@ -30,6 +30,21 @@ describe("buildCommitDetailsCopyActions", () => {
 		expect(actions.map((action) => action.key)).toContain("message");
 		expect(actions.at(-1)?.value).toBe("Add copy buttons\n\nIncludes details.");
 	});
+
+	it("copies the exact raw metadata rather than its safe presentation", () => {
+		const subject = "Publish invoice-\u202etxt.exe";
+		const message = `${subject}\n\nzero\u200bwidth`;
+		const actions = buildCommitDetailsCopyActions(
+			createDetails({ message, subject }),
+		);
+
+		expect(actions.find((action) => action.key === "subject")?.value).toBe(
+			subject,
+		);
+		expect(actions.find((action) => action.key === "message")?.value).toBe(
+			message,
+		);
+	});
 });
 
 function createDetails(

@@ -1,6 +1,10 @@
 import { useLayoutEffect, useRef } from "react";
 import { CommitSignatureBadge } from "@/components/CommitSignatureBadge";
 import type { CommitChangedFile } from "@/generated/types";
+import {
+	gitTextForAccessibleName,
+	gitTextForDisplay,
+} from "@/lib/gitTextDisplay";
 import { formatDate, shortHash } from "../CommitGraph/utils/format";
 import { CommitDetailsChangedFilesList } from "./CommitDetailsChangedFilesList";
 import { CommitDetailsCopyButtons } from "./CommitDetailsCopyButtons";
@@ -89,7 +93,13 @@ export function CommitDetails({
 	}
 
 	const { details } = state;
-	const title = details.subject || "(no commit message)";
+	const rawTitle = details.subject || "(no commit message)";
+	const title = gitTextForDisplay(rawTitle);
+	const accessibleTitle = gitTextForAccessibleName(rawTitle);
+	const author = gitTextForDisplay(details.author);
+	const email = gitTextForDisplay(details.email || "unknown");
+	const accessibleAuthor = gitTextForAccessibleName(details.author);
+	const accessibleEmail = gitTextForAccessibleName(details.email || "unknown");
 
 	return (
 		<div className="space-y-3 p-3 text-left text-sm min-[1000px]:space-y-4 min-[1000px]:p-4">
@@ -100,14 +110,23 @@ export function CommitDetails({
 					<CommitSignatureBadge kind={details.signatureKind} />
 				</div>
 				<h3
+					aria-label={accessibleTitle}
 					className="break-words text-base font-semibold leading-snug text-foreground outline-none [overflow-wrap:anywhere]"
 					ref={loadedHeadingRef}
 					tabIndex={-1}
 				>
 					{title}
 				</h3>
-				<div className="break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">
-					{details.author} &lt;{details.email || "unknown"}&gt;
+				{/* A fieldset would misrepresent read-only commit metadata. */}
+				{/* biome-ignore lint/a11y/useSemanticElements: this named group exposes both visual fields as one announcement. */}
+				<div
+					aria-label={`Author: ${accessibleAuthor}, email: ${accessibleEmail}`}
+					className="break-words text-xs text-muted-foreground [overflow-wrap:anywhere]"
+					role="group"
+				>
+					<span aria-hidden="true">
+						{author} &lt;{email}&gt;
+					</span>
 				</div>
 				<CommitDetailsCopyButtons details={details} />
 			</section>

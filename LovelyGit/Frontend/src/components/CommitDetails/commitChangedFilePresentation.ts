@@ -1,18 +1,18 @@
 import type { CommitChangedFile } from "@/generated/types";
 import {
-	gitNameForAccessibleName,
-	gitNameForDisplay,
-} from "@/lib/gitNameDisplay";
+	gitTextForAccessibleName,
+	gitTextForDisplay,
+} from "@/lib/gitTextDisplay";
 
 export function changedFileDisplayPath(file: CommitChangedFile) {
-	const path = gitNameForDisplay(file.path);
-	return file.oldPath ? `${gitNameForDisplay(file.oldPath)} → ${path}` : path;
+	const path = gitTextForDisplay(file.path);
+	return file.oldPath ? `${gitTextForDisplay(file.oldPath)} → ${path}` : path;
 }
 
 export function changedFileAccessiblePath(file: CommitChangedFile) {
-	const path = gitNameForAccessibleName(file.path);
+	const path = gitTextForAccessibleName(file.path);
 	return file.oldPath
-		? `${gitNameForAccessibleName(file.oldPath)} → ${path}`
+		? `${gitTextForAccessibleName(file.oldPath)} → ${path}`
 		: path;
 }
 

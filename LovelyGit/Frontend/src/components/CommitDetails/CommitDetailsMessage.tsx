@@ -1,4 +1,5 @@
 import type { KeyboardEvent } from "react";
+import { gitMessageForDisplay } from "@/lib/gitTextDisplay";
 
 const lineScrollDistance = 20;
 
@@ -39,6 +40,7 @@ function handleMessageKeyDown(event: KeyboardEvent<HTMLElement>) {
 
 export function CommitDetailsMessage({ message }: { message: string }) {
 	if (!message) return null;
+	const displayMessage = gitMessageForDisplay(message);
 
 	return (
 		<section
@@ -51,7 +53,7 @@ export function CommitDetailsMessage({ message }: { message: string }) {
 			onKeyDown={handleMessageKeyDown}
 		>
 			<pre className="whitespace-pre-wrap break-words font-mono text-xs leading-5 [overflow-wrap:anywhere]">
-				{message}
+				{displayMessage}
 			</pre>
 		</section>
 	);
