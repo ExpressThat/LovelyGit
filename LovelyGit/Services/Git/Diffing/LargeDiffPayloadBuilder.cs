@@ -26,7 +26,7 @@ internal static class LargeDiffPayloadBuilder
             VirtualTextGzipBase64 = CompressBytes(bytes),
             VirtualTextEncoding = "gzip-base64:utf-8",
             VirtualChangeType = changeType,
-            VirtualLineCount = CountLines(bytes),
+            VirtualLineCount = TextLineCounter.Count(bytes),
         };
     }
     public static CommitFileDiffResponse Build(
@@ -81,7 +81,7 @@ internal static class LargeDiffPayloadBuilder
             VirtualTextGzipBase64 = shouldCompress ? CompressText(text) : null!,
             VirtualTextEncoding = shouldCompress ? "gzip-base64:utf-8" : null!,
             VirtualChangeType = changeType,
-            VirtualLineCount = CountLines(text),
+            VirtualLineCount = TextLineCounter.Count(text.AsSpan()),
         };
     }
 
@@ -101,44 +101,6 @@ internal static class LargeDiffPayloadBuilder
         }
 
         return Convert.ToBase64String(output.GetBuffer(), 0, (int)output.Length);
-    }
-
-    private static int CountLines(string text)
-    {
-        if (text.Length == 0)
-        {
-            return 0;
-        }
-
-        var count = 1;
-        foreach (var character in text)
-        {
-            if (character == '\n')
-            {
-                count++;
-            }
-        }
-
-        return count;
-    }
-
-    private static int CountLines(ReadOnlySpan<byte> bytes)
-    {
-        if (bytes.Length == 0)
-        {
-            return 0;
-        }
-
-        var count = 1;
-        foreach (var value in bytes)
-        {
-            if (value == (byte)'\n')
-            {
-                count++;
-            }
-        }
-
-        return count;
     }
 
 }

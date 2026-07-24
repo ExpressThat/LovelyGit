@@ -68,7 +68,7 @@ public sealed class UntrackedDiffPerformanceTests(ITestOutputHelper output)
         Assert.Equal(viewMode, response.ViewMode);
         Assert.True(response.HasDifferences);
         Assert.Equal(
-            LineCount + 1,
+            LineCount,
             response.Lines.Count + response.CompactLineCount + response.VirtualLineCount);
         return elapsed;
     }

@@ -109,6 +109,32 @@ public sealed class LargeDiffPayloadBuilderTests
     }
 
     [Fact]
+    public void Build_DoesNotCountAFinalTerminatorAsAPhantomLine()
+    {
+        var lines = Enumerable.Range(1, DiffInputGuard.VirtualTextInputLines)
+            .Select(index => $"line {index}");
+        var newText = string.Join('\n', lines) + '\n';
+
+        var response = LargeDiffPayloadBuilder.Build(
+            "hash", "large.txt", "Added", CommitDiffViewMode.SideBySide,
+            false, string.Empty, newText);
+
+        Assert.Equal(DiffInputGuard.VirtualTextInputLines, response.VirtualLineCount);
+    }
+
+    [Fact]
+    public void BuildVirtualTextBytes_DoesNotCountAFinalTerminatorAsAPhantomLine()
+    {
+        var bytes = "one\ntwo\n"u8.ToArray();
+
+        var response = LargeDiffPayloadBuilder.BuildVirtualTextBytes(
+            "hash", "large.txt", "Added", CommitDiffViewMode.Combined,
+            "Inserted", bytes);
+
+        Assert.Equal(2, response.VirtualLineCount);
+    }
+
+    [Fact]
     public void Build_CompressesLargeAddedVirtualText()
     {
         var newText = new string('x', DiffInputGuard.VirtualTextInputCharacters);

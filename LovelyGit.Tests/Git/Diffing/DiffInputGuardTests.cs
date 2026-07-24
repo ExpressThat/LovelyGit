@@ -48,6 +48,16 @@ public sealed class DiffInputGuardTests
     }
 
     [Fact]
+    public void ShouldUseVirtualText_DoesNotTreatAFinalTerminatorAsAnotherLine()
+    {
+        var text = string.Join(
+            '\n',
+            Enumerable.Repeat("x", DiffInputGuard.VirtualTextInputLines - 1)) + '\n';
+
+        Assert.False(DiffInputGuard.ShouldUseVirtualText(string.Empty, text));
+    }
+
+    [Fact]
     public void ShouldUseVirtualText_PreservesRichDiffForTwoSidedInputs()
     {
         var text = new string('x', DiffInputGuard.VirtualTextInputCharacters);
