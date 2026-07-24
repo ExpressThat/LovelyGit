@@ -136,7 +136,7 @@ export function CommitDetails({
 				stats={details.stats}
 			/>
 
-			<CommitDetailsRefs refs={refs} />
+			<CommitDetailsRefs key={commitHash} refs={refs} />
 
 			<div
 				aria-busy={state.isRefreshing}
@@ -145,6 +145,7 @@ export function CommitDetails({
 				<CommitDetailsChangedFilesList
 					files={details.changedFiles}
 					hasLineStats={details.hasLineStats}
+					key={`${details.hash}:${state.comparisonParentIndex}`}
 					onOpenBlame={onOpenFileBlame}
 					onOpenHistory={onOpenFileHistory}
 					onSelectFile={onSelectFile}
