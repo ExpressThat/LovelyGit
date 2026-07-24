@@ -59,17 +59,24 @@ export function ConflictResultPanel({
 			}}
 		>
 			<div className="flex h-7 shrink-0 items-center gap-2 border-b bg-muted/25 px-3 text-[10px] text-muted-foreground">
-				<span className="font-semibold uppercase tracking-wide text-foreground">
+				<span className="shrink-0 whitespace-nowrap font-semibold uppercase tracking-wide text-foreground">
 					Editable result
 				</span>
-				<span>
+				<span
+					className="min-w-0 flex-1 truncate"
+					title={
+						isManualResult
+							? "Manual editing is active. Reset to use source controls again."
+							: "Base content remains until you deliberately resolve each conflict."
+					}
+				>
 					{isManualResult
 						? "Manual editing is active. Reset to use source controls again."
 						: "Base content remains until you deliberately resolve each conflict."}
 				</span>
 				<span
 					className={cn(
-						"ml-auto rounded-full px-2 py-0.5",
+						"shrink-0 whitespace-nowrap rounded-full px-2 py-0.5",
 						isResolved
 							? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-300"
 							: "bg-amber-500/10 text-amber-600 dark:text-amber-300",

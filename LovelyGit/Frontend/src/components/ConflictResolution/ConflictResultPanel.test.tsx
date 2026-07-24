@@ -108,4 +108,30 @@ describe("ConflictResultPanel", () => {
 		});
 		expect(buildLineStarts("one\n")).toEqual([0, 4]);
 	});
+
+	it("keeps the compact result status strip on one line", () => {
+		render(
+			<ConflictResultPanel
+				isManualResult={false}
+				isResolved={false}
+				onEdit={vi.fn()}
+				value="result"
+				wrapLines={false}
+			/>,
+		);
+
+		expect(screen.getByText("Editable result")).toHaveClass(
+			"shrink-0",
+			"whitespace-nowrap",
+		);
+		expect(
+			screen.getByText(
+				"Base content remains until you deliberately resolve each conflict.",
+			),
+		).toHaveClass("min-w-0", "flex-1", "truncate");
+		expect(screen.getByText("Resolution required")).toHaveClass(
+			"shrink-0",
+			"whitespace-nowrap",
+		);
+	});
 });
