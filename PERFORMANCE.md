@@ -200,6 +200,7 @@ Measured through the same Git commands LovelyGit uses, primarily in a disposable
 | Open/delete a remote tag among 500 tags | 311.3 ms cold DOM / 316.7 ms paint to 17.6 / 23.2 ms; deletion busy paint 17.6 ms and exact completion 241.8 ms |
 | Complete backend regression gate | 1,054 tests in 64.87 s to 58.38-55.97 s; ref-heavy external-mergetool preflight fixture 2.75 s to 0.92 s |
 | Hydrate/mutate among 10,001 known repositories | Hydration: >10 s timeout / missing tabs to 55.6 ms exact native round trip; removal settles at a 26.2 ms repeated median; command repository-ID setup falls from 1.2182 ms / 1.01 MB to 0.00275 ms / 513 bytes |
+| Parse 200,000 graph commits with declared message encodings | Same-machine `HEAD` control 273.59 ms to 357.38 ms with ISO-8859-1 recognition; allocation remains exactly 368 bytes/commit. The 0.42 μs/commit CPU cost is retained for correct Commit Details text and recorded for a future parser pass. |
 
 ## Rejected or Deferred Experiments
 
@@ -246,5 +247,4 @@ Measured through the same Git commands LovelyGit uses, primarily in a disposable
 | Defer or disable worktree watcher notifications during remote Pull | Pull remained 5.08-5.13 s and showed no repeatable improvement | Git Trace2 attributes the delay to Git's unpack/checkout work; both watcher experiments added lifecycle complexity and were fully reverted. |
 | Batch the 10,000-record normalized-path migration into 128-entry transactions | Migration regressed from 279.6 ms / 207.5 MB allocated / 6.0 MB storage growth to 459.7 ms / 330.9 MB / 18.9 MB, with no retained-private-memory benefit | BLite's single atomic migration is faster and substantially more storage-efficient; upgrade-only aggressive collection solves transient retention instead. |
 | Disable React Compiler across the frontend | Root JavaScript falls from 711.61 to 638.10 kB minified and from 227.57 to 200.33 kB gzip; six-launch process-to-FCP medians move only from 1,080.0 to 1,069.0 ms while navigation-relative FCP moves from 272 to 284 ms | The startup movement is contradictory/noise, matched graph heap rises about 0.4 MB, and four 240-position virtual-scroll runs worsen median p95 frame completion from 18.4 to 19.35 ms. Interaction speed remains the priority, so React Compiler stays enabled. |
-## Next Measurement Area
-- Repeat packaged startup on slower storage; the available machine exposes only its NVMe system volume.
+| Eagerly rescan every commit header/body for an encoding declaration | Correct variants measured 363.17-415.65 ms for 200,000 graph commits with the same 368 bytes/commit | The retained split header parser is the least costly correct variant at 357.38 ms; eager secondary scans and dynamic decoding were removed. |
