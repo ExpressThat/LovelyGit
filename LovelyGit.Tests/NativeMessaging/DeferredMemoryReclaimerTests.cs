@@ -99,7 +99,6 @@ public sealed class DeferredMemoryReclaimerTests
             TimeSpan.FromMilliseconds(30),
             () => Interlocked.Increment(ref collections));
         reclaimer.Schedule(DeferredMemoryReclaimer.MinimumPayloadCharacters);
-        await Task.Delay(15);
 
         reclaimer.BeginOperation();
         await Task.Delay(40);
