@@ -15,10 +15,35 @@ const file = {
 
 describe("CommitChangedFileStats", () => {
 	it("renders exact file totals when available", () => {
-		render(<CommitChangedFileStats file={file} visible />);
+		render(
+			<button type="button">
+				<CommitChangedFileStats file={file} visible />
+			</button>,
+		);
 
 		expect(screen.getByText("+8")).toBeInTheDocument();
 		expect(screen.getByText("-3")).toBeInTheDocument();
+		expect(screen.getByRole("button")).toHaveAccessibleName(
+			"8 additions, 3 deletions",
+		);
+		expect(screen.getByText("+8")).toHaveAttribute("aria-hidden", "true");
+	});
+
+	it("groups large totals for sighted and screen-reader users", () => {
+		render(
+			<button type="button">
+				<CommitChangedFileStats
+					file={{ ...file, additions: 12_345, deletions: 6_789 }}
+					visible
+				/>
+			</button>,
+		);
+
+		expect(screen.getByText("+12,345")).toBeInTheDocument();
+		expect(screen.getByText("-6,789")).toBeInTheDocument();
+		expect(screen.getByRole("button")).toHaveAccessibleName(
+			"12,345 additions, 6,789 deletions",
+		);
 	});
 
 	it("hides zero placeholders when totals are deferred", () => {

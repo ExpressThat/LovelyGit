@@ -16,6 +16,7 @@ describe("CommitDetailsStats", () => {
 
 		expect(screen.getByText("+12")).toBeInTheDocument();
 		expect(screen.getByText("-4")).toBeInTheDocument();
+		expect(screen.getByLabelText("Commit change summary").tagName).toBe("DL");
 		expect(screen.queryByText(/totals are deferred/i)).not.toBeInTheDocument();
 	});
 
@@ -29,6 +30,7 @@ describe("CommitDetailsStats", () => {
 		);
 
 		expect(screen.getAllByText("Deferred")).toHaveLength(2);
+		expect(screen.getByText("3,003")).toBeInTheDocument();
 		expect(screen.getByText(/totals are deferred/i)).toBeInTheDocument();
 		expect(screen.queryByText("+0")).not.toBeInTheDocument();
 	});

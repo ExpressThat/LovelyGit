@@ -22,6 +22,13 @@ describe("CommitDetailsRefs", () => {
 		expect(screen.getByTitle("main")).toBeVisible();
 		expect(screen.getByTitle("origin/main")).toBeVisible();
 		expect(screen.getByTitle("v1")).toBeVisible();
+		expect(screen.getByTitle("main")).toHaveAccessibleName(
+			"Local branch: main",
+		);
+		expect(screen.getByTitle("origin/main")).toHaveAccessibleName(
+			"Remote branch: origin/main",
+		);
+		expect(screen.getByTitle("v1")).toHaveAccessibleName("Tag: v1");
 		expect(
 			screen.getByRole("button", { name: "Show all 3 references" }),
 		).toHaveClass("min-[1000px]:hidden");

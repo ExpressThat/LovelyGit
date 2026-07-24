@@ -9,10 +9,21 @@ export function CommitChangedFileStats({
 }) {
 	return visible ? (
 		<div className="shrink-0 font-mono text-xs">
-			<span className="text-emerald-600 dark:text-emerald-400">
-				+{file.additions}
+			<span className="sr-only">
+				{file.additions.toLocaleString()} additions,{" "}
+			</span>
+			<span
+				aria-hidden="true"
+				className="text-emerald-600 dark:text-emerald-400"
+			>
+				+{file.additions.toLocaleString()}
 			</span>{" "}
-			<span className="text-red-600 dark:text-red-400">-{file.deletions}</span>
+			<span className="sr-only">
+				{file.deletions.toLocaleString()} deletions
+			</span>
+			<span aria-hidden="true" className="text-red-600 dark:text-red-400">
+				-{file.deletions.toLocaleString()}
+			</span>
 		</div>
 	) : null;
 }

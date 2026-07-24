@@ -5,6 +5,10 @@ import { Button } from "@/components/ui/button";
 import type { CommitChangedFile } from "@/generated/types";
 import { FileHistoryContextMenu } from "../FileHistory/FileHistoryContextMenu";
 import { CommitChangedFileStats } from "./CommitChangedFileStats";
+import {
+	changedFileAccessibleLabel,
+	changedFileDisplayPath,
+} from "./commitChangedFilePresentation";
 
 const ROW_HEIGHT = 42;
 const MAX_VISIBLE_ROWS = 10;
@@ -181,6 +185,7 @@ function ChangedFileRow({
 
 	return (
 		<Button
+			aria-label={changedFileAccessibleLabel(file, hasLineStats)}
 			className="h-[42px] min-w-0 w-full justify-start gap-2 overflow-hidden rounded-none border-b px-0 py-1.5 font-normal hover:bg-accent/60"
 			onClick={onSelect}
 			title={displayPath}
@@ -200,10 +205,6 @@ function ChangedFileRow({
 			<CommitChangedFileStats file={file} visible={hasLineStats} />
 		</Button>
 	);
-}
-
-function changedFileDisplayPath(file: CommitChangedFile) {
-	return file.oldPath ? `${file.oldPath} → ${file.path}` : file.path;
 }
 
 function changedFileKey(file: CommitChangedFile) {

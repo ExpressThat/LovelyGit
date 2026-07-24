@@ -74,22 +74,47 @@ describe("CommitDetailsChangedFilesList", () => {
 		const row = screen.getByTitle(label);
 		expect(row).toHaveTextContent(label);
 		expect(row).toHaveTextContent("Renamed");
+		expect(row).toHaveAccessibleName(`${label}, Renamed`);
 		row.click();
 		expect(onSelectFile).toHaveBeenCalledWith(renamed);
+	});
+
+	it("announces status and grouped line totals for an exact file row", () => {
+		render(
+			<List
+				files={[
+					{
+						additions: 12_345,
+						deletions: 6_789,
+						isBinary: false,
+						oldPath: null,
+						path: "src/large.ts",
+						status: "Modified",
+					},
+				]}
+				hasLineStats
+			/>,
+		);
+
+		expect(screen.getByRole("button")).toHaveAccessibleName(
+			"src/large.ts, Modified, 12,345 additions, 6,789 deletions",
+		);
 	});
 });
 
 function List({
 	files: changedFiles,
+	hasLineStats = false,
 	onSelectFile = vi.fn(),
 }: {
 	files: CommitChangedFile[];
+	hasLineStats?: boolean;
 	onSelectFile?: (file: CommitChangedFile) => void;
 }) {
 	return (
 		<CommitDetailsChangedFilesList
 			files={changedFiles}
-			hasLineStats={false}
+			hasLineStats={hasLineStats}
 			onOpenBlame={vi.fn()}
 			onOpenHistory={vi.fn()}
 			onSelectFile={onSelectFile}
