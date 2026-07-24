@@ -90,3 +90,21 @@ it("shows the complete original and destination paths for a rename", () => {
 		screen.queryByRole("toolbar", { name: "Diff display controls" }),
 	).not.toBeInTheDocument();
 });
+
+it("exposes invisible path controls without changing the file identity", () => {
+	render(
+		<CommitFileDiffHeader
+			file={{ ...file, path: "src/invoice-\u202etxt\u200b.exe" }}
+			onClose={vi.fn()}
+		/>,
+	);
+
+	expect(
+		screen.getByTitle("src/invoice-[U+202E]txt[U+200B].exe"),
+	).toHaveTextContent("src/invoice-[U+202E]txt[U+200B].exe");
+	expect(
+		screen.getByTitle("src/invoice-[U+202E]txt[U+200B].exe"),
+	).toHaveAccessibleName(
+		"src/invoice-[right-to-left override, U+202E]txt[zero width space, U+200B].exe",
+	);
+});

@@ -12,6 +12,7 @@ import { FileHistoryContextMenu } from "../FileHistory/FileHistoryContextMenu";
 import { CommitChangedFileStats } from "./CommitChangedFileStats";
 import {
 	changedFileAccessibleLabel,
+	changedFileAccessiblePath,
 	changedFileDisplayPath,
 	changedFileStatusLabel,
 	shouldDescribeAsBinary,
@@ -36,16 +37,23 @@ export function CommitChangedFileRow({
 }: Props) {
 	const Icon = statusIcon(file.status);
 	const displayPath = changedFileDisplayPath(file);
+	const accessiblePath = changedFileAccessiblePath(file);
 
 	return (
 		<FileHistoryContextMenu
+			accessiblePath={accessiblePath}
+			displayPath={displayPath}
 			enableKeyboardTrigger
 			onOpenBlame={() => onOpenBlame(file)}
 			onOpen={() => onOpenHistory(file)}
 			path={file.path}
 		>
 			<Button
-				aria-label={changedFileAccessibleLabel(file, hasLineStats)}
+				aria-label={changedFileAccessibleLabel(
+					file,
+					hasLineStats,
+					accessiblePath,
+				)}
 				className="h-[42px] min-w-0 w-full justify-start gap-2 overflow-hidden rounded-none border-b px-0 py-1.5 font-normal hover:bg-accent/60"
 				data-changed-file-index={index}
 				onClick={() => onSelectFile(file)}

@@ -1,14 +1,29 @@
 import type { CommitChangedFile } from "@/generated/types";
+import {
+	repositoryPathForAccessibleName,
+	repositoryPathForDisplay,
+} from "@/lib/repositoryPathDisplay";
 
 export function changedFileDisplayPath(file: CommitChangedFile) {
-	return file.oldPath ? `${file.oldPath} → ${file.path}` : file.path;
+	const path = repositoryPathForDisplay(file.path);
+	return file.oldPath
+		? `${repositoryPathForDisplay(file.oldPath)} → ${path}`
+		: path;
+}
+
+export function changedFileAccessiblePath(file: CommitChangedFile) {
+	const path = repositoryPathForAccessibleName(file.path);
+	return file.oldPath
+		? `${repositoryPathForAccessibleName(file.oldPath)} → ${path}`
+		: path;
 }
 
 export function changedFileAccessibleLabel(
 	file: CommitChangedFile,
 	hasLineStats: boolean,
+	accessiblePath = changedFileAccessiblePath(file),
 ) {
-	const parts = [changedFileDisplayPath(file), changedFileStatusLabel(file)];
+	const parts = [accessiblePath, changedFileStatusLabel(file)];
 	if (shouldDescribeAsBinary(file)) parts.push("binary");
 	if (hasLineStats) {
 		parts.push(

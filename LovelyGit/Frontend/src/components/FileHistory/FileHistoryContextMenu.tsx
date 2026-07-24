@@ -18,21 +18,25 @@ import { preloadFileBlameDialog } from "@/lib/fileBlameDialogLoader";
 
 export function FileHistoryContextMenu({
 	children,
-	canBlame = true,
-	enableKeyboardTrigger = false,
 	onOpenBlame,
 	onOpen,
 	path,
+	displayPath = path,
+	accessiblePath = displayPath,
+	canBlame = true,
+	enableKeyboardTrigger = false,
 	blameLabel = "View line blame…",
 	onIgnoreLocal,
 	onIgnoreShared,
 }: {
 	children: ReactNode;
+	accessiblePath?: string;
 	canBlame?: boolean;
 	enableKeyboardTrigger?: boolean;
 	onOpenBlame: () => void;
 	onOpen: () => void;
 	path: string;
+	displayPath?: string;
 	blameLabel?: string;
 	onIgnoreLocal?: () => void;
 	onIgnoreShared?: () => void;
@@ -101,10 +105,13 @@ export function FileHistoryContextMenu({
 			>
 				{children}
 			</ContextMenuTrigger>
-			<ContextMenuContent aria-label={`Actions for ${path}`} id={menuId}>
+			<ContextMenuContent
+				aria-label={`Actions for ${accessiblePath}`}
+				id={menuId}
+			>
 				<ContextMenuGroup>
-					<ContextMenuLabel className="max-w-64 truncate" title={path}>
-						{path}
+					<ContextMenuLabel className="max-w-64 truncate" title={displayPath}>
+						{displayPath}
 					</ContextMenuLabel>
 				</ContextMenuGroup>
 				<ContextMenuItem aria-label="View file history" onClick={onOpen}>

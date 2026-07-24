@@ -2,6 +2,10 @@ import type { Ref } from "react";
 import { X } from "@/components/icons/lovelyIcons";
 import { Button } from "@/components/ui/button";
 import type { CommitChangedFile } from "@/generated/types";
+import {
+	repositoryPathForAccessibleName,
+	repositoryPathForDisplay,
+} from "@/lib/repositoryPathDisplay";
 import { changedFileStatusLabel } from "../CommitDetails/commitChangedFilePresentation";
 import { DiffToolbarControls } from "./DiffToolbarControls";
 
@@ -19,33 +23,38 @@ export function CommitFileDiffHeader({
 	titleId?: string;
 }) {
 	const displayPath = renamedPath(file);
+	const currentPath = repositoryPathForDisplay(file.path);
+	const previousPath = file.oldPath
+		? repositoryPathForDisplay(file.oldPath)
+		: null;
 	return (
 		<header className="shrink-0 border-b bg-popover text-popover-foreground">
 			<div className="flex h-10 items-center gap-2 px-3">
-				<div
+				<h2
+					aria-label={renamedAccessiblePath(file)}
 					className="flex min-w-0 flex-1 items-baseline font-mono text-sm text-muted-foreground"
 					id={titleId}
 					title={displayPath}
 				>
-					{file.oldPath ? (
+					{previousPath ? (
 						<>
-							<span className="min-w-0 truncate">{file.oldPath}</span>
+							<span className="min-w-0 truncate">{previousPath}</span>
 							<span className="shrink-0 px-1 text-primary">→</span>
 							<span className="max-w-[55%] shrink-0 truncate font-semibold text-foreground">
-								{file.path}
+								{currentPath}
 							</span>
 						</>
 					) : (
 						<>
 							<span className="min-w-0 truncate">
-								{folderPrefix(file.path)}
+								{folderPrefix(currentPath)}
 							</span>
 							<span className="max-w-[72%] shrink-0 truncate font-semibold text-foreground">
-								{fileName(file.path)}
+								{fileName(currentPath)}
 							</span>
 						</>
 					)}
-				</div>
+				</h2>
 				<div className="hidden items-center gap-2 text-[10px] uppercase text-muted-foreground md:flex">
 					<span>{changedFileStatusLabel(file)}</span>
 					{showStats ? (
@@ -75,7 +84,17 @@ export function CommitFileDiffHeader({
 }
 
 function renamedPath(file: CommitChangedFile) {
-	return file.oldPath ? `${file.oldPath} → ${file.path}` : file.path;
+	const path = repositoryPathForDisplay(file.path);
+	return file.oldPath
+		? `${repositoryPathForDisplay(file.oldPath)} → ${path}`
+		: path;
+}
+
+function renamedAccessiblePath(file: CommitChangedFile) {
+	const path = repositoryPathForAccessibleName(file.path);
+	return file.oldPath
+		? `${repositoryPathForAccessibleName(file.oldPath)} → ${path}`
+		: path;
 }
 
 function folderPrefix(path: string) {

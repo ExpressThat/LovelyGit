@@ -105,6 +105,29 @@ describe("CommitDetailsChangedFilesList", () => {
 		expect(onSelectFile).toHaveBeenCalledWith(renamed);
 	});
 
+	it("shows and announces invisible path controls explicitly", () => {
+		render(
+			<List
+				files={[
+					{
+						additions: 1,
+						deletions: 0,
+						isBinary: false,
+						oldPath: null,
+						path: "src/invoice-\u202etxt\u200b.exe",
+						status: "Added",
+					},
+				]}
+			/>,
+		);
+
+		const row = screen.getByTitle("src/invoice-[U+202E]txt[U+200B].exe");
+		expect(row).toHaveTextContent("src/invoice-[U+202E]txt[U+200B].exe");
+		expect(row).toHaveAccessibleName(
+			"src/invoice-[right-to-left override, U+202E]txt[zero width space, U+200B].exe, Added",
+		);
+	});
+
 	it("announces status and grouped line totals for an exact file row", () => {
 		render(
 			<List
