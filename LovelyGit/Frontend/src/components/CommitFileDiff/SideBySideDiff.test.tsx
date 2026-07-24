@@ -27,7 +27,9 @@ describe("SideBySideDiff", () => {
 		).toBeVisible();
 		expect(screen.getAllByText("before unique value")).toHaveLength(1);
 		expect(screen.getAllByText("after unique value")).toHaveLength(1);
-		expect(document.querySelector('[aria-hidden="true"]')).toBeNull();
+		expect(
+			screen.getAllByText(/^[-+]$/).map((element) => element.textContent),
+		).toEqual(["-", "+"]);
 	});
 
 	it("names the combined diff scroll viewport", () => {

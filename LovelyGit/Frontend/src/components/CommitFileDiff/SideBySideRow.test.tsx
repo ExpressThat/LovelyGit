@@ -7,6 +7,36 @@ import type { CommitFileDiffLine } from "@/generated/types";
 import { SideBySideRow } from "./SideBySideRow";
 
 describe("SideBySideRow partial-stage controls", () => {
+	it("labels inserted and deleted gutters without relying on diff colors", () => {
+		const { rerender } = render(
+			<SideBySideRow line={line} scrollLeft={0} side="new" wrapLines={false} />,
+		);
+
+		expect(screen.getByText("Inserted line")).toHaveClass("sr-only");
+		expect(screen.getByText("+")).toHaveAttribute("aria-hidden", "true");
+
+		rerender(
+			<SideBySideRow line={line} scrollLeft={0} side="old" wrapLines={false} />,
+		);
+
+		expect(screen.getByText("Deleted line")).toHaveClass("sr-only");
+		expect(screen.getByText("-")).toHaveAttribute("aria-hidden", "true");
+	});
+
+	it("does not mark unchanged context as inserted or deleted", () => {
+		render(
+			<SideBySideRow
+				line={{ ...line, changeType: "Unchanged" }}
+				scrollLeft={0}
+				side="new"
+				wrapLines={false}
+			/>,
+		);
+
+		expect(screen.queryByText("Inserted line")).not.toBeInTheDocument();
+		expect(screen.queryByText("Deleted line")).not.toBeInTheDocument();
+	});
+
 	it("keeps individual-line and whole-hunk actions distinct", async () => {
 		const user = userEvent.setup();
 		const onLine = vi.fn();

@@ -53,22 +53,26 @@ export function SideBySideRow({
 	wrapLines: boolean;
 }) {
 	const isOld = side === "old";
+	const variant = isOld
+		? oldSideVariant(line.changeType)
+		: newSideVariant(line.changeType);
 	return (
 		<div
 			className={`relative grid min-w-0 select-text ${lineAction ? "grid-cols-[4rem_minmax(0,1fr)_5rem]" : "grid-cols-[4rem_minmax(0,1fr)]"} ${lineBackground(line.changeType)}`}
 			style={rowHeight === undefined ? undefined : { minHeight: rowHeight }}
 		>
-			<LineNumber value={isOld ? line.oldLineNumber : line.newLineNumber} />
+			<LineNumber
+				marker={
+					variant === "deleted" ? "-" : variant === "inserted" ? "+" : undefined
+				}
+				value={isOld ? line.oldLineNumber : line.newLineNumber}
+			/>
 			<CodeCell
 				changeSpans={isOld ? line.oldChangeSpans : line.newChangeSpans}
 				scrollLeft={scrollLeft}
 				spans={isOld ? line.oldSyntaxSpans : line.newSyntaxSpans}
 				text={isOld ? line.oldText : line.newText}
-				variant={
-					isOld
-						? oldSideVariant(line.changeType)
-						: newSideVariant(line.changeType)
-				}
+				variant={variant}
 				wrapLines={wrapLines}
 			/>
 			{lineAction ? (

@@ -4,10 +4,26 @@ import type {
 } from "@/generated/types";
 import { getVisibleCharacterRange } from "./DiffLineViewport";
 
-export function LineNumber({ value }: { value?: number | null }) {
+export function LineNumber({
+	marker,
+	value,
+}: {
+	marker?: "+" | "-";
+	value?: number | null;
+}) {
 	return (
-		<div className="select-none border-r bg-card/45 px-2 text-right text-muted-foreground">
-			{value ?? ""}
+		<div className="flex select-none justify-end gap-1 border-r bg-card/45 px-2 text-right text-muted-foreground">
+			{marker ? (
+				<>
+					<span className="sr-only">
+						{marker === "-" ? "Deleted line" : "Inserted line"}
+					</span>
+					<span aria-hidden="true" className="font-semibold">
+						{marker}
+					</span>
+				</>
+			) : null}
+			<span>{value ?? ""}</span>
 		</div>
 	);
 }
