@@ -48,6 +48,44 @@ describe("CommitDetails metadata", () => {
 		).not.toBeInTheDocument();
 	});
 
+	it("names a commit whose subject is only whitespace", () => {
+		const noSubject = details();
+		noSubject.subject = "   ";
+		noSubject.body = "   \n\nMeaningful body survives";
+		noSubject.message = noSubject.body;
+		load(noSubject);
+
+		renderDetails();
+
+		expect(
+			screen.getByRole("heading", { name: "(no commit subject)" }),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole("region", { name: "Commit message" }),
+		).toHaveTextContent("Meaningful body survives");
+		expect(screen.queryByRole("button", { name: "Copy subject" })).toBeNull();
+		expect(
+			screen.getByRole("button", { name: "Copy message" }),
+		).toBeInTheDocument();
+	});
+
+	it("distinguishes a completely empty commit message", () => {
+		const emptyMessage = details();
+		emptyMessage.subject = "";
+		emptyMessage.body = "";
+		emptyMessage.message = "";
+		load(emptyMessage);
+
+		renderDetails();
+
+		expect(
+			screen.getByRole("heading", { name: "(no commit message)" }),
+		).toBeInTheDocument();
+		expect(screen.queryByRole("region", { name: "Commit message" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "Copy subject" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "Copy message" })).toBeNull();
+	});
+
 	it("keeps extreme metadata compact until the user expands it", async () => {
 		const user = userEvent.setup();
 		const longDetails = details();

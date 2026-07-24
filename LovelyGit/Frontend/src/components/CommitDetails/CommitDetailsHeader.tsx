@@ -27,7 +27,7 @@ export function CommitDetailsHeader({
 	const reduceMotion = useReducedMotion();
 	const subjectId = useId();
 	const identityId = useId();
-	const rawTitle = details.subject || "(no commit message)";
+	const rawTitle = commitTitle(details.subject, details.message);
 	const title = gitTextForDisplay(rawTitle);
 	const accessibleTitle = gitTextForAccessibleName(rawTitle);
 	const author = gitTextForDisplay(details.author);
@@ -95,4 +95,11 @@ export function CommitDetailsHeader({
 			<CommitDetailsCopyButtons details={details} />
 		</section>
 	);
+}
+
+function commitTitle(subject: string, message: string) {
+	if (subject.trim().length > 0) return subject;
+	return message.trim().length > 0
+		? "(no commit subject)"
+		: "(no commit message)";
 }
