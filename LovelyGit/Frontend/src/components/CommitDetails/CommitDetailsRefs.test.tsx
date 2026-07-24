@@ -59,6 +59,8 @@ describe("CommitDetailsRefs", () => {
 		);
 		expect(list).toBeInTheDocument();
 		expect(list?.querySelector("ul")).toHaveAccessibleName("All references");
+		expect(list?.querySelector("ul")).toHaveAttribute("role", "list");
+		expect(list?.querySelector("li")).toHaveAttribute("role", "listitem");
 		expect(list?.querySelector("li")).toHaveAttribute("aria-setsize", "10000");
 		expect(list?.querySelectorAll("[title]").length).toBeLessThanOrEqual(10);
 		const navigation = screen.getByRole("region", {
