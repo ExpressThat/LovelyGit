@@ -9,39 +9,42 @@ export function useCommitSearchRefs(
 	repositoryId: string | null,
 	enabled: boolean,
 ) {
-	const [refs, setRefs] = useState<RepositoryRefItem[]>([]);
-	const [isLoading, setIsLoading] = useState(false);
-	const [loadFailed, setLoadFailed] = useState(false);
+	const id = enabled ? repositoryId : null;
+	const [loaded, setLoaded] = useState<{
+		id: string;
+		refs: RepositoryRefItem[];
+		loadFailed: boolean;
+	} | null>(null);
 
 	useEffect(() => {
-		if (!enabled || !repositoryId) return;
-		let active = true;
-		const cached = getCachedRepositoryRefs(repositoryId);
+		if (!id) {
+			setLoaded(null);
+			return;
+		}
+		const cached = getCachedRepositoryRefs(id);
 		if (cached) {
-			setRefs(cached.refs);
-			setLoadFailed(false);
+			setLoaded({ id, refs: cached.refs, loadFailed: false });
 			return;
 		}
 
-		setIsLoading(true);
-		setLoadFailed(false);
-		void loadRepositoryRefs(repositoryId)
-			.then((response) => {
-				if (active) setRefs(response.refs);
+		let active = true;
+		setLoaded(null);
+		void loadRepositoryRefs(id)
+			.then(({ refs }) => {
+				if (active) setLoaded({ id, refs, loadFailed: false });
 			})
 			.catch(() => {
-				if (active) {
-					setRefs([]);
-					setLoadFailed(true);
-				}
-			})
-			.finally(() => {
-				if (active) setIsLoading(false);
+				if (active) setLoaded({ id, refs: [], loadFailed: true });
 			});
 		return () => {
 			active = false;
 		};
-	}, [enabled, repositoryId]);
+	}, [id]);
 
-	return { isLoading, loadFailed, refs };
+	const current = loaded?.id === id ? loaded : null;
+	return {
+		isLoading: Boolean(id && !current),
+		loadFailed: current?.loadFailed ?? false,
+		refs: current?.refs ?? [],
+	};
 }

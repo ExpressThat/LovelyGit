@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { CommitSearchResponse } from "@/generated/types";
 import {
 	sendRequestWithoutResponse,
@@ -23,20 +23,45 @@ export function useCommitSearch(
 	filters: CommitSearchFilters = emptyCommitSearchFilters,
 	scopeIsValid = true,
 ) {
-	const [response, setResponse] = useState<CommitSearchResponse | null>(null);
-	const [error, setError] = useState<string | null>(null);
-	const [isLoading, setIsLoading] = useState(false);
 	const normalizedQuery = query.trim();
 	const normalizedAuthor = filters.author.trim();
 	const normalizedScope = filters.scope.trim();
-	const boundaries = toSearchBoundaries(filters);
+	const { afterUnixSeconds, beforeUnixSeconds } = toSearchBoundaries(filters);
 	const canSearch =
 		(normalizedQuery.length >= MINIMUM_QUERY_LENGTH ||
 			hasCommitSearchFilter(filters)) &&
 		(normalizedAuthor.length === 0 ||
 			normalizedAuthor.length >= MINIMUM_QUERY_LENGTH) &&
 		isCommitSearchDateRangeValid(filters);
-	const requestIsValid = canSearch && scopeIsValid;
+	const requestIsValid = enabled && canSearch && scopeIsValid;
+	// The same identity drives the debounce and gates selection during render.
+	const request = useMemo(() => {
+		if (!requestIsValid || !repositoryId) return null;
+		return {
+			afterUnixSeconds,
+			author: normalizedAuthor,
+			beforeUnixSeconds,
+			deep,
+			knownRepositoryId: repositoryId,
+			limit: deep ? 100 : 50,
+			query: normalizedQuery,
+			scope: normalizedScope,
+		};
+	}, [
+		afterUnixSeconds,
+		beforeUnixSeconds,
+		requestIsValid,
+		deep,
+		normalizedAuthor,
+		normalizedQuery,
+		normalizedScope,
+		repositoryId,
+	]);
+	const [completed, setCompleted] = useState<{
+		request: NonNullable<typeof request>;
+		response: CommitSearchResponse | null;
+		error: string | null;
+	} | null>(null);
 
 	useEffect(() => {
 		if (!enabled || !repositoryId) return;
@@ -49,48 +74,22 @@ export function useCommitSearch(
 	}, [enabled, repositoryId]);
 
 	useEffect(() => {
-		if (!enabled || !repositoryId || !requestIsValid) {
-			setResponse(null);
-			setError(null);
-			setIsLoading(false);
-			return;
-		}
-
+		setCompleted(null);
+		if (!request) return;
 		let active = true;
-		setIsLoading(true);
-		setError(null);
 		const timer = window.setTimeout(() => {
 			void sendRequestWithResponse(
-				{
-					arguments: {
-						afterUnixSeconds: boundaries.afterUnixSeconds,
-						author: normalizedAuthor,
-						beforeUnixSeconds: boundaries.beforeUnixSeconds,
-						deep,
-						knownRepositoryId: repositoryId,
-						limit: deep ? 100 : 50,
-						query: normalizedQuery,
-						scope: normalizedScope,
-					},
-					commandType: "SearchCommits",
-				},
-				deep ? { timeoutMs: 12_000 } : undefined,
+				{ arguments: request, commandType: "SearchCommits" },
+				request.deep ? { timeoutMs: 12_000 } : undefined,
 			)
-				.then((nextResponse) => {
-					if (active) setResponse(nextResponse);
+				.then((response) => {
+					if (active) setCompleted({ request, response, error: null });
 				})
 				.catch((reason) => {
-					if (active) {
-						setResponse(null);
-						setError(
-							reason instanceof Error
-								? reason.message
-								: "Commit search failed.",
-						);
-					}
-				})
-				.finally(() => {
-					if (active) setIsLoading(false);
+					if (!active) return;
+					const error =
+						reason instanceof Error ? reason.message : "Commit search failed.";
+					setCompleted({ request, response: null, error });
 				});
 		}, SEARCH_DEBOUNCE_MS);
 
@@ -98,22 +97,13 @@ export function useCommitSearch(
 			active = false;
 			window.clearTimeout(timer);
 		};
-	}, [
-		boundaries.afterUnixSeconds,
-		boundaries.beforeUnixSeconds,
-		requestIsValid,
-		deep,
-		enabled,
-		normalizedAuthor,
-		normalizedQuery,
-		normalizedScope,
-		repositoryId,
-	]);
+	}, [request]);
 
+	const current = completed?.request === request ? completed : null;
 	return {
-		error,
-		isLoading,
+		error: current?.error ?? null,
+		isLoading: Boolean(request && !current),
 		minimumQueryLength: MINIMUM_QUERY_LENGTH,
-		response,
+		response: current?.response ?? null,
 	};
 }

@@ -11,6 +11,7 @@ import { invalidateRepositoryRefs } from "@/lib/repositoryRefsCache";
 import { status as syncStatus } from "@/test/remoteSync";
 import { graphResponse } from "../stories/fixtures/graph";
 import { bisectRequest } from "./bisectFixture";
+import { searchHistory } from "./commitSearchFixture";
 import { operationRequest } from "./operationFixture";
 import { inspectionDetails, manageStash, stashRefs } from "./stashFixture";
 
@@ -122,6 +123,8 @@ export async function requestNativeMessage(
 				);
 			return {};
 		}
+		case "SearchCommits":
+			return searchHistory(body as NativeRequestBodies["SearchCommits"]);
 		case "CommitGraph":
 			return historySource();
 		case "GetCommitDetails":
@@ -144,6 +147,7 @@ export async function requestNativeMessage(
 			};
 		case "GetAllSettings":
 			return { CurrentGitRepositoryId: sampleRepository.id };
+		case "CancelCommitSearch":
 		case "SetSetting":
 		case "SetMultipleSettings":
 		case "RemoveKnownGitRepositorys":

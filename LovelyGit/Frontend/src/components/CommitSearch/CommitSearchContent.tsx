@@ -1,3 +1,4 @@
+import { shortHash } from "@/components/CommitGraph/utils/format";
 import { AlertTriangle, Search } from "@/components/icons/lovelyIcons";
 import { Button } from "@/components/ui/button";
 import type { CommitSearchResponse } from "@/generated/types";
@@ -21,7 +22,10 @@ export type CommitSearchContentProps = {
 export function CommitSearchContent(props: CommitSearchContentProps) {
 	if (props.error) {
 		return (
-			<p className="flex gap-2 rounded-lg border border-destructive/30 bg-destructive/8 p-3 text-destructive">
+			<p
+				role="alert"
+				className="flex gap-2 rounded-lg border border-destructive/30 bg-destructive/8 p-3 text-destructive"
+			>
 				<AlertTriangle aria-hidden="true" className="size-4 shrink-0" />
 				{props.error}
 			</p>
@@ -117,7 +121,10 @@ function SearchSkeleton() {
 			role="status"
 		>
 			{[1, 2, 3, 4, 5].map((key) => (
-				<div className="h-[68px] animate-pulse rounded-lg bg-card" key={key} />
+				<div
+					className="h-[68px] motion-safe:animate-pulse rounded-lg bg-card"
+					key={key}
+				/>
 			))}
 		</div>
 	);
@@ -125,15 +132,34 @@ function SearchSkeleton() {
 
 export function CommitSearchStatus({
 	response,
+	isLoading,
+	selectedIndex,
 }: {
 	response: CommitSearchResponse | null;
+	isLoading: boolean;
+	selectedIndex: number;
 }) {
-	if (!response) return <span aria-live="polite">Ready</span>;
+	const selected = response?.results[selectedIndex];
 	return (
-		<span aria-live="polite">
-			{response.results.length} of {response.matchingCommitCount} matches ·{" "}
-			{response.scannedCommitCount.toLocaleString()} commits
-			{response.isPartial ? " (bounded)" : ""}
+		<span aria-live="polite" aria-atomic="true">
+			{response ? (
+				<>
+					{response.results.length} of {response.matchingCommitCount} matches ·{" "}
+					{response.scannedCommitCount.toLocaleString()} commits
+					{response.isPartial ? " (bounded)" : ""}
+					{selected ? (
+						<span className="sr-only">
+							{" "}
+							Selected {selectedIndex + 1} of {response.results.length},{" "}
+							{shortHash(selected.hash)}, {selected.subject}
+						</span>
+					) : null}
+				</>
+			) : isLoading ? (
+				"Searching…"
+			) : (
+				"Ready"
+			)}
 		</span>
 	);
 }

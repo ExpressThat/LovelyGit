@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
 	CornerDownLeft,
 	LoaderCircle,
@@ -36,12 +36,16 @@ export function CommitSearchDialog({
 	open: boolean;
 	repositoryId: string | null;
 }) {
+	const inputRef = useRef<HTMLInputElement>(null);
 	const [query, setQuery] = useState("");
 	const [deep, setDeep] = useState(false);
 	const [filters, setFilters] = useState(emptyCommitSearchFilters);
 	const [filtersOpen, setFiltersOpen] = useState(false);
 	const [selectedIndex, setSelectedIndex] = useState(0);
-	const searchRefs = useCommitSearchRefs(repositoryId, open && filtersOpen);
+	const searchRefs = useCommitSearchRefs(
+		repositoryId,
+		open && (filtersOpen || Boolean(filters.scope.trim())),
+	);
 	const { error, isLoading, minimumQueryLength, response } = useCommitSearch(
 		repositoryId,
 		query,
@@ -58,11 +62,17 @@ export function CommitSearchDialog({
 	useEffect(() => {
 		if (!open) {
 			setQuery("");
+			setSelectedIndex(0);
 			setDeep(false);
 			setFilters(emptyCommitSearchFilters);
 			setFiltersOpen(false);
 		}
 	}, [open]);
+	const changeFilters = (next: typeof filters) => {
+		setFilters(next);
+		setDeep(false);
+		setSelectedIndex(0);
+	};
 	const selectResult = (index: number) => {
 		const result = results[index];
 		if (!result) return;
@@ -71,7 +81,10 @@ export function CommitSearchDialog({
 	};
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-3xl">
+			<DialogContent
+				initialFocus={inputRef}
+				className="flex max-h-[calc(100%-2rem)] flex-col gap-0 overflow-y-auto p-0 sm:max-w-3xl"
+			>
 				<DialogHeader className="gap-1 border-b px-4 py-3 pr-12">
 					<DialogTitle className="flex items-center gap-2">
 						<Search aria-hidden="true" className="size-5 text-primary" />
@@ -90,8 +103,8 @@ export function CommitSearchDialog({
 						className="absolute left-5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
 					/>
 					<Input
+						ref={inputRef}
 						aria-label="Search commit history"
-						autoFocus
 						className="h-10 pl-9 pr-24 text-sm"
 						onChange={(event) => {
 							setQuery(event.currentTarget.value);
@@ -104,6 +117,7 @@ export function CommitSearchDialog({
 							setDeep(false);
 						}}
 						onKeyDown={(event) => {
+							if (event.nativeEvent.isComposing) return;
 							if (event.key === "ArrowDown") {
 								event.preventDefault();
 								setSelectedIndex((index) =>
@@ -125,7 +139,7 @@ export function CommitSearchDialog({
 					{isLoading ? (
 						<LoaderCircle
 							aria-label="Searching commits"
-							className="absolute right-5 top-1/2 size-4 -translate-y-1/2 animate-spin text-primary"
+							className="absolute right-5 top-1/2 size-4 -translate-y-1/2 motion-safe:animate-spin text-primary"
 						/>
 					) : null}
 					<Button
@@ -141,17 +155,13 @@ export function CommitSearchDialog({
 				</div>
 				<AdvancedCommitSearchFilters
 					filters={filters}
-					onChange={(next) => {
-						setFilters(next);
-						setDeep(false);
-						setSelectedIndex(0);
-					}}
-					onClear={() => setFilters(emptyCommitSearchFilters)}
+					onChange={changeFilters}
+					onClear={() => changeFilters(emptyCommitSearchFilters)}
 					open={filtersOpen}
 					refs={searchRefs.refs}
 					refsLoading={searchRefs.isLoading}
 				/>
-				<div className="h-[min(58vh,520px)] min-h-0 p-2">
+				<div className="h-[min(58vh,520px)] min-h-32 overflow-y-auto p-2">
 					<CommitSearchContent
 						error={error}
 						isLoading={isLoading}
@@ -159,7 +169,11 @@ export function CommitSearchDialog({
 						minimumQueryLength={minimumQueryLength}
 						onSelect={selectResult}
 						onSelectIndex={setSelectedIndex}
-						onSearchDeeper={() => setDeep(true)}
+						onSearchDeeper={() => {
+							inputRef.current?.focus();
+							setDeep(true);
+							setSelectedIndex(0);
+						}}
 						query={query}
 						reduceMotion={Boolean(reduceMotion)}
 						response={response}
@@ -167,7 +181,11 @@ export function CommitSearchDialog({
 					/>
 				</div>
 				<div className="flex items-center justify-between border-t bg-muted/30 px-4 py-2 text-muted-foreground text-[11px]">
-					<CommitSearchStatus response={response} />
+					<CommitSearchStatus
+						response={response}
+						isLoading={isLoading}
+						selectedIndex={activeIndex}
+					/>
 					<span className="flex items-center gap-2">
 						↑↓ Navigate
 						<span className="flex items-center gap-1">
