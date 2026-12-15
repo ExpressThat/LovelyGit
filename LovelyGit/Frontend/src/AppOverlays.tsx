@@ -110,6 +110,7 @@ export function AppOverlays({
 			) : null}
 			{retainPalette ? (
 				<PrimaryCommandPalette
+					repositoryReady={Boolean(repositoryId)}
 					onCreateBranch={() => onCreateBranchOpenChange(true)}
 					onManageRemotes={() => onRemoteManagerOpenChange(true)}
 					onManageStashes={() => onStashOpenChange(true)}

@@ -28,6 +28,30 @@ describe("isCommandPaletteShortcut", () => {
 });
 
 describe("CommandPaletteList", () => {
+	it("scrolls ordinary results to the active command without transferring focus", () => {
+		const items = paletteItems(30);
+		const view = render(
+			<CommandPaletteList
+				activeIndex={0}
+				items={items}
+				onActiveIndexChange={vi.fn()}
+			/>,
+		);
+		const last = screen.getByRole("button", { name: /Command 29/ });
+		const scroll = vi.fn();
+		last.scrollIntoView = scroll;
+		view.rerender(
+			<CommandPaletteList
+				activeIndex={29}
+				items={items}
+				onActiveIndexChange={vi.fn()}
+			/>,
+		);
+		expect(last.parentElement).toHaveClass("overflow-y-auto");
+		expect(scroll).toHaveBeenCalledWith({ block: "nearest" });
+		expect(last).not.toHaveFocus();
+	});
+
 	it("bounds a large collection and runs visible items", () => {
 		const items = paletteItems(100);
 		const view = render(

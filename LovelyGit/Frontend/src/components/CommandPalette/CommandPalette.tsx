@@ -23,6 +23,7 @@ import {
 } from "./commandPaletteItems";
 
 export function CommandPalette({
+	repositoryReady = true,
 	onOpenChange,
 	onOpenCommitSearch,
 	onCreateBranch,
@@ -33,6 +34,7 @@ export function CommandPalette({
 	onRefreshRepository,
 	open,
 }: {
+	repositoryReady?: boolean;
 	onOpenChange: (open: boolean) => void;
 	onOpenCommitSearch: () => void;
 	onCreateBranch: () => void;
@@ -45,10 +47,11 @@ export function CommandPalette({
 }) {
 	const {
 		currentRepository,
-		currentRepositoryId,
+		currentRepositoryId: selectedRepositoryId,
 		repositories,
 		setCurrentRepositoryId,
 	} = useRepositoryContext();
+	const currentRepositoryId = repositoryReady ? selectedRepositoryId : null;
 	const [query, setQuery] = useState("");
 	const [activeIndex, setActiveIndex] = useState(0);
 	const items = useMemo(

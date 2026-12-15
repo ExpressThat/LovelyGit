@@ -117,6 +117,11 @@ export function deferCachedCommitGraphRefresh(runLoader: () => void) {
 	};
 }
 
+export function invalidateCommitGraphSession(repositoryId: string) {
+	cachedViews.delete(repositoryId);
+	if (session.repositoryId === repositoryId) session = createSession(null);
+}
+
 export function resetCommitGraphSessionCacheForTests() {
 	cachedViews.clear();
 	session = createSession(null);

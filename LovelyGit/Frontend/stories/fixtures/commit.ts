@@ -1,6 +1,10 @@
-import type { CommitDetailsResponse, RepositoryRefItem } from "@/generated/types";
+import type {
+	CommitDetailsResponse,
+	RepositoryRefItem,
+	RepositoryRefsResponse,
+} from "@/generated/types";
 
-export const commit = {
+export const commit: CommitDetailsResponse = {
 	hash: "c7a33f5a263883c4332289789bcbc104a212ab25",
 	parents: ["0".repeat(40), "1".repeat(40)],
 	author: "Jo Ellis",
@@ -31,7 +35,7 @@ export const commit = {
 			isBinary: false,
 		},
 	],
-} as CommitDetailsResponse;
+};
 
 export const refs: RepositoryRefItem[] = Array.from(
 	{ length: 32 },
@@ -43,3 +47,14 @@ export const refs: RepositoryRefItem[] = Array.from(
 	}),
 );
 
+export const repositoryRefs: RepositoryRefsResponse = {
+	refs,
+	currentBranchName: "main",
+	remotePrefixes: [],
+	compactRefsGzipBase64: null,
+	tagLimit: 100,
+	isTagLimitReached: false,
+	worktrees: [],
+	stashes: [],
+	branchUpstreams: [],
+};

@@ -100,7 +100,8 @@ export function TopNavBar({
 					</button>
 					<button
 						aria-label="Open working changes"
-						className="relative inline-flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+						disabled={!repositoryId}
+						className="relative inline-flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-40"
 						onClick={onOpenWorkingChanges}
 						title="Working changes"
 						type="button"

@@ -10,7 +10,7 @@ public sealed class KnownRepositoryPathIndexTests
     [Fact]
     public async Task AddedRepository_IsFoundThroughNormalizedPathKey()
     {
-        using var fixture = new DataFixture();
+        using var fixture = new KnownRepositoryFixture();
         var storedPath = CaseVariant(fixture.RepositoryPath, upper: false);
         var lookupPath = CaseVariant(fixture.RepositoryPath, upper: true);
         var added = await fixture.Repositories.AddAsync(Repository(storedPath));
@@ -25,7 +25,7 @@ public sealed class KnownRepositoryPathIndexTests
     [Fact]
     public async Task FindById_PreservesExistingAndMissingContracts()
     {
-        using var fixture = new DataFixture();
+        using var fixture = new KnownRepositoryFixture();
         var expected = await fixture.Repositories.AddAsync(Repository(fixture.RepositoryPath));
 
         var found = await fixture.Repositories.FindByIdAsync(expected.Id);
@@ -39,7 +39,7 @@ public sealed class KnownRepositoryPathIndexTests
     [Fact]
     public async Task LegacyRepositories_AreIndexedOnceAndConcurrentLookupsRemainExact()
     {
-        using var fixture = new DataFixture();
+        using var fixture = new KnownRepositoryFixture();
         var first = Repository(fixture.RepositoryPath);
         var second = Repository(Path.Combine(fixture.RootPath, "second"));
         Directory.CreateDirectory(second.Path!);
@@ -60,7 +60,7 @@ public sealed class KnownRepositoryPathIndexTests
     [Fact]
     public async Task RemovedRepository_DoesNotLeaveAPathMatch()
     {
-        using var fixture = new DataFixture();
+        using var fixture = new KnownRepositoryFixture();
         var repository = await fixture.Repositories.AddAsync(Repository(fixture.RepositoryPath));
 
         await fixture.Repositories.RemoveAsync(repository.Id);
@@ -138,41 +138,5 @@ public sealed class KnownRepositoryPathIndexTests
     {
         var normalized = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
         return OperatingSystem.IsWindows() ? normalized.ToUpperInvariant() : normalized;
-    }
-
-    private sealed class DataFixture : IDisposable
-    {
-        private readonly string? _previousDataDirectory;
-        private readonly DirectoryInfo _root;
-
-        public DataFixture()
-        {
-            _root = Directory.CreateTempSubdirectory("lovelygit-path-index-");
-            RepositoryPath = Directory.CreateDirectory(Path.Combine(_root.FullName, "Repository")).FullName;
-            _previousDataDirectory = Environment.GetEnvironmentVariable(
-                LovelyGitDataDirectory.OverrideEnvironmentVariable);
-            Environment.SetEnvironmentVariable(
-                LovelyGitDataDirectory.OverrideEnvironmentVariable,
-                Path.Combine(_root.FullName, "data"));
-            AppDbContext.RegisterBsonKeys();
-            Context = new AppDbContext();
-            Repositories = new KnownGitRepositorysRepository(
-                Context,
-                new KnownGitRepositoryOrderRepository(Context));
-        }
-
-        public AppDbContext Context { get; }
-        public string RepositoryPath { get; }
-        public string RootPath => _root.FullName;
-        public KnownGitRepositorysRepository Repositories { get; }
-
-        public void Dispose()
-        {
-            Context.Dispose();
-            Environment.SetEnvironmentVariable(
-                LovelyGitDataDirectory.OverrideEnvironmentVariable,
-                _previousDataDirectory);
-            _root.Delete(recursive: true);
-        }
     }
 }

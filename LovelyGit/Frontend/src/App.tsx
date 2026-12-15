@@ -11,6 +11,7 @@ import {
 	commitDetailsDrillInMotion,
 	workspaceDrillInLayerClassName,
 } from "./components/layout/workspaceLayering";
+import { RepositoryUnavailable } from "./components/RepositoryUnavailable";
 import { TopNavBar } from "./components/TopNavBar/TopNavBar";
 import { useWorkingTreeChanges } from "./components/WorkingChanges/useWorkingTreeChanges";
 import type { CommitGraphRow } from "./generated/types";
@@ -20,14 +21,16 @@ import { useApplyTheme } from "./lib/settings/theme/useApplyTheme";
 import { NewTabSurface } from "./NewTabSurface";
 import { useAppOverlayState } from "./useAppOverlayState";
 import { useFileDiscoveryTargets } from "./useFileDiscoveryTargets";
+import { useRepositoryAvailability } from "./useRepositoryAvailability";
 import { createRepositoryRefreshAction } from "./useRepositoryRefresh";
 import { useRepositoryScopedDetailsPanel } from "./useRepositoryScopedDetailsPanel";
 
 function App() {
 	useApplyTheme();
 	useApplyFont();
-	const { currentRepositoryId: currentGitRepositoryId } =
-		useRepositoryContext();
+	const { currentRepositoryId: selectedId } = useRepositoryContext();
+	const availability = useRepositoryAvailability(selectedId);
+	const currentGitRepositoryId = availability.readyId;
 	const [commitGraphRefreshToken, setCommitGraphRefreshToken] = useState(0);
 	const overlays = useAppOverlayState(Boolean(currentGitRepositoryId));
 	const fileDiscovery = useFileDiscoveryTargets();
@@ -159,7 +162,23 @@ function App() {
 								</AnimatePresence>
 							</>
 						)}
-						{!currentGitRepositoryId && (
+						{selectedId && availability.error && (
+							<RepositoryUnavailable
+								key={selectedId}
+								error={availability.error}
+								checking={availability.checking}
+								retry={availability.retry}
+							/>
+						)}
+						{selectedId && !currentGitRepositoryId && !availability.error && (
+							<p
+								role="status"
+								className="p-6 text-center text-sm text-muted-foreground"
+							>
+								Checking repository…
+							</p>
+						)}
+						{!selectedId && (
 							<motion.div
 								animate={{ opacity: 1 }}
 								className="absolute inset-0 min-w-0 overflow-hidden"

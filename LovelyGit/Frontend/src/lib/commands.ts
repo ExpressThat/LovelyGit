@@ -6,6 +6,7 @@ import {
 	requestNativeMessage,
 	subscribeNativeMessage,
 } from "@/lib/nativeMessaging";
+import { reportRepositoryFailure } from "@/lib/repositoryCommandFailures";
 
 type CommandInput<TCommand extends NativeMessageTypesWithRequest> = {
 	commandType: TCommand;
@@ -53,8 +54,19 @@ export async function sendRequestWithResponse<
 		toNativeBody(command) as NativeRequestBodies[TCommand],
 		options?.timeoutMs,
 	);
-	const response =
-		requestResult instanceof Promise ? await requestResult : undefined;
+	let response: unknown;
+	try {
+		response =
+			requestResult instanceof Promise ? await requestResult : undefined;
+	} catch (error) {
+		if (
+			command.commandType !== "CheckRepositoryAvailability" &&
+			command.commandType !== "RemoveKnownGitRepositorys"
+		) {
+			reportRepositoryFailure(command.arguments);
+		}
+		throw error;
+	}
 	return response as TCommand extends keyof NativeResponseBodies
 		? NativeResponseBodies[TCommand]
 		: undefined;

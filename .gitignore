@@ -24,6 +24,11 @@ mono_crash.*
 [Dd]ebug/
 [Dd]ebugPublic/
 [Rr]elease/
+
+# Private signing identities used by the release workflow
+*.p12
+*.p8
+*.keychain-db
 [Rr]eleases/
 x64/
 x86/

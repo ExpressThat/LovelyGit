@@ -1,1 +1,50 @@
 # LovelyGit
+
+LovelyGit is a desktop Git client for Windows, macOS and Linux. Start with the commit graph, inspect a change in context, and stage the lines you want to ship.
+
+[Release signing and secrets](docs/releasing/README.md) · [Performance measurements](docs/performance/workflow-coverage.md) · [Accessibility audit](VISUAL_ACCESSIBILITY_AUDIT.md)
+
+## Working with a repository
+
+- Open an existing working tree, clone a remote, or initialize a new repository. Switch between projects with the tab bar.
+- Search history with **Ctrl+F** or open the command palette with **Ctrl+K**. Inspect merge parents, file history, blame and side-by-side diffs.
+- Stage files, hunks or individual lines. Commit, amend, stash, compare branches and resolve conflicts in the same workspace.
+- Manage worktrees, interactive rebases, remotes, tags, submodules, sparse checkout and Git LFS.
+
+If a saved folder moves or a drive disconnects, the tab keeps its saved path. Restore the folder and choose **Try again**, or choose **Open another repository** to open its new location. **Remove entry** forgets the saved location and leaves files on disk.
+
+## Build locally
+
+Use the .NET 10 SDK, Node.js 24, pnpm 11.3.0 and Git. CI also installs the .NET 8 SDK. Run these commands from the repository root in PowerShell.
+
+```powershell
+Set-Location LovelyGit
+dotnet tool restore
+Set-Location Frontend
+pnpm install --frozen-lockfile
+pnpm prod
+Set-Location ..
+dotnet run --launch-profile http
+```
+
+The production frontend build generates TypeScript contracts and writes the web assets to `LovelyGit/wwwroot`. The desktop host loads those assets in an InfiniFrame window. The debug profile enables WebView2 diagnostics on port 9333. For the same Git binaries used in distribution, see [Bundled Git](LovelyGit/BundledTools/Git/README.md).
+
+## Architecture and tests
+
+React and TypeScript communicate with the .NET backend through [typed native messages](LovelyGit/Services/NativeMessaging/NativeMessageType.cs). A [native Git parser](LovelyGit/Services/Git/LovelyFastGitParser) reads objects and refs for history browsing. Git handles operations such as committing, merging and synchronizing with remotes. BLite stores local settings, known repositories and disposable cache data.
+
+Run `pnpm test` from `LovelyGit/Frontend`. On Windows, run the following from the repository root for backend verification.
+
+```powershell
+./scripts/Test-LovelyGitSessionHealth.ps1
+./scripts/Invoke-LovelyGitTestGate.ps1
+./scripts/Test-FileLength.ps1
+```
+
+See [AGENTS.md](AGENTS.md) for the disposable-repository rules and real desktop test workflow.
+
+## Releases
+
+The [release workflow](.github/workflows/release.yml) packages x64 and ARM64 builds for each supported OS. Before tagging a release, follow the [illustrated signing guide](docs/releasing/README.md) for [Azure](docs/releasing/windows.md) and [Apple](docs/releasing/macos.md).
+
+Licensed under the [MIT License](LICENSE).

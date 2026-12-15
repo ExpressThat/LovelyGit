@@ -45,6 +45,8 @@ namespace ExpressThat.LovelyGit.Services.NativeMessaging
         // Repository discovery, tabs, local launching, and cloning.
         [NativeMessageContract(typeof(EmptyCommandArguments), typeof(KnownGitRepositoriesResponse))]
         KnownGitRepositorys,
+        [NativeMessageContract(typeof(CheckRepositoryAvailabilityArguments), typeof(EmptyCommandArguments))]
+        CheckRepositoryAvailability,
         [NativeMessageContract(typeof(EmptyCommandArguments), typeof(KnownGitRepository))]
         AddKnownGitRepositorys,
         [NativeMessageContract(typeof(RemoveKnownGitRepositorysCommandArguments), typeof(EmptyCommandArguments))]

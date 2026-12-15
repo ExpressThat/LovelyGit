@@ -7,6 +7,8 @@ import type { PaletteItem } from "./commandPaletteItems";
 const ESTIMATED_ROW_HEIGHT = 52;
 const INITIAL_WINDOW = 10;
 const VIRTUAL_ITEM_THRESHOLD = 30;
+const resultsClass =
+	"custom-scrollbar max-h-[min(420px,calc(78dvh-6rem))] overflow-y-auto";
 
 export function CommandPaletteList({
 	activeIndex,
@@ -17,6 +19,15 @@ export function CommandPaletteList({
 	items: PaletteItem[];
 	onActiveIndexChange: (index: number) => void;
 }) {
+	const results = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		if (items[activeIndex]) {
+			results.current?.children[activeIndex]?.scrollIntoView?.({
+				block: "nearest",
+			});
+		}
+	}, [activeIndex, items]);
+
 	if (items.length === 0) {
 		return (
 			<div className="px-3 py-8 text-center text-sm text-muted-foreground">
@@ -25,14 +36,18 @@ export function CommandPaletteList({
 		);
 	}
 	if (items.length <= VIRTUAL_ITEM_THRESHOLD) {
-		return items.map((item, index) => (
-			<PaletteRow
-				active={activeIndex === index}
-				item={item}
-				key={item.id}
-				onHover={() => onActiveIndexChange(index)}
-			/>
-		));
+		return (
+			<div className={resultsClass} ref={results}>
+				{items.map((item, index) => (
+					<PaletteRow
+						active={activeIndex === index}
+						item={item}
+						key={item.id}
+						onHover={() => onActiveIndexChange(index)}
+					/>
+				))}
+			</div>
+		);
 	}
 	return (
 		<VirtualPaletteItems
@@ -81,7 +96,7 @@ function VirtualPaletteItems({
 
 	return (
 		<div
-			className="custom-scrollbar h-[min(420px,60vh)] overflow-y-auto"
+			className={cn(resultsClass, "h-[min(420px,60vh)]")}
 			data-command-palette-list="virtual"
 			ref={scrollRef}
 		>

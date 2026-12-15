@@ -39,6 +39,10 @@ describe("TopNavBar", () => {
 			/>,
 		);
 		const search = screen.getByRole("button", { name: "Search commits" });
+		const changes = screen.getByRole("button", {
+			name: "Open working changes",
+		});
+		expect(changes).toBeEnabled();
 		await user.click(search);
 		expect(onSearchCommits).toHaveBeenCalledOnce();
 
@@ -58,6 +62,7 @@ describe("TopNavBar", () => {
 			/>,
 		);
 		expect(search).toBeDisabled();
+		expect(changes).toBeDisabled();
 	});
 
 	it("moves toolbar groups onto a second row at narrow widths", () => {

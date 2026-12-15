@@ -40,40 +40,40 @@
 - Run every CMG Git workflow against a purpose-built disposable repository under `artifacts/` or the operating system's temporary directory. Seed it with isolated test commits, give the journey exclusive ownership, verify the expected Git state directly, and remove it from LovelyGit and disk after the journey. Never switch branches, create commits or branches, rebase, reset, merge, cherry-pick, stash, discard changes, or otherwise alter a real repository merely to exercise the UI.
 
 ## Project Shape
-- Single .NET solution: `LovelyGit.slnx` contains `LovelyGit/LovelyGit.csproj`, a `net10.0` Web SDK app with warnings treated as errors and AOT publishing enabled.
+- `LovelyGit.slnx` includes the .NET 10 Web SDK desktop app, `LovelyGit.BLiteGenerators`, and `LovelyGit.Tests`. The app treats warnings as errors and enables Native AOT publishing.
 - Frontend lives under `LovelyGit/Frontend` and is a Vite + React 19 + TypeScript app; production frontend assets are copied into `LovelyGit/wwwroot` by the frontend build.
-- App startup is `LovelyGit/Program.cs`; it hosts InfiniFrame, serves `/` from `wwwroot/index.html`, maps SignalR at `/commsHub`, and initializes the versioned Git cache when its schema changes.
+- `LovelyGit/Program.cs` starts InfiniFrame, serves `/` from `wwwroot/index.html`, enables native messaging, and coordinates database initialization.
 
 ## Where Code Lives
-- `LovelyGit/Program.cs` wires the desktop web host, window settings, static assets, SignalR hub, startup update check, and cache cleanup.
-- `LovelyGit/Services/Hubs` is the backend command layer: `CommsHub` receives frontend commands, `CommandResolver` dispatches them to feature `CommandResponder<TArguments>` implementations.
-- `LovelyGit/Services/Hubs/CommandResolvers/*` contains feature command handlers for known repositories, commit graph/details, and settings.
+- `LovelyGit/Program.cs` also wires window settings, the startup update check, and cache cleanup.
+- In `LovelyGit/Services/NativeMessaging`, `NativeMessaging` receives app messages and `Commands/CommandResolver` dispatches each request to its registered `CommandResponder<TArguments>`.
+- `LovelyGit/Services/NativeMessaging/CommandResolvers/*` contains feature handlers and their JSON source-generation contexts.
 - `LovelyGit/Services/Git` contains git parsing and commit graph construction; `LovelyFastGitParser` reads repository objects and `CommitGraph` builds paged graph responses.
 - `LovelyGit/Services/Data` contains BLite persistence for known repositories, settings, and the transient commit graph cache.
-- `LovelyGit/Frontend/src/main.tsx` bootstraps SignalR before rendering `App`; `src/App.tsx` switches between the new-tab view and the commit graph/details UI.
-- `LovelyGit/Frontend/src/components` holds React UI by feature, `src/lib` holds shared SignalR, settings, repository context, and utility code, and `src/generated` is codegen output.
+- `LovelyGit/Frontend/src/main.tsx` calls `bootstrapApp.tsx` to initialize settings and appearance before rendering. `App.tsx` selects the new-tab, repository recovery, or graph workspace.
+- `LovelyGit/Frontend/src/components` holds React UI by feature. `src/lib` holds native messaging, settings, repository context, and utilities. `src/generated` is codegen output.
 
 ## What The App Does
-- LovelyGit is a desktop Git client shell: InfiniFrame hosts an ASP.NET Core backend and a React frontend inside the app window.
-- The frontend talks to the backend through typed SignalR commands at `/commsHub`; responses are correlated with `commandUniqueId` in `registerSignalR.ts`.
-- Users add/select known git repositories, then the backend opens the repository path, pages commit graph data, caches traversal state in `LovelyGit.Cache.blite`, and returns rows for the virtualized commit graph UI.
+- LovelyGit is a desktop Git client with an ASP.NET Core backend and a React frontend hosted by InfiniFrame.
+- The frontend sends typed requests through `src/lib/commands.ts`. `src/lib/nativeMessaging/client.ts` correlates responses by message type and ID and routes server notifications.
+- A saved repository ID identifies a tab. `useRepositoryAvailability` checks the selected root before enabling the workspace. The backend pages commit graph data for the virtualized UI.
 - Selecting a commit sends a commit-details command and displays changed-file/detail data in the sliding details panel.
-- Settings are persisted in `LovelyGit.blite`; generated frontend setting types mirror backend `SettingDefinition<T>` declarations.
+- Settings are persisted in `LovelyGit.blite`. Keep the frontend settings model and defaults aligned with backend `SettingDefinition<T>` declarations.
 
 ## Commands
 - Restore .NET local tools from `LovelyGit`: `dotnet tool restore`.
 - Install frontend deps from `LovelyGit/Frontend`: `pnpm install --frozen-lockfile` (repo pins `pnpm@11.3.0`).
 - Regenerate frontend C# contracts from `LovelyGit/Frontend`: `pnpm generate:csharp-types`.
-- Build frontend for shipping from `LovelyGit/Frontend`: `pnpm prod` (runs codegen, `tsc -b`, `vite build`, then copies `dist` to `../wwwroot`).
+- Run `pnpm prod` from `LovelyGit/Frontend` to generate contracts, type-check, and build the Vite assets into `../wwwroot`.
 - Format/lint frontend from `LovelyGit/Frontend`: `pnpm lint` or `pnpm lint:fix` (both run Biome with writes).
 - Build backend from repo root: `dotnet build LovelyGit/LovelyGit.csproj`.
 - Publish like CI: build frontend first, then `dotnet publish LovelyGit/LovelyGit.csproj --configuration Release --framework net10.0 --runtime <rid> --self-contained true`.
 
 ## Codegen And Contracts
 - Do not hand-edit `LovelyGit/Frontend/src/generated/**`; Biome intentionally excludes it.
-- C# types exported to TypeScript need Tapper/source-generation wiring: use `[TranspilationSource]` where appropriate and include serializable response/argument types in the relevant `*JsonSerializerContext`.
-- New SignalR commands need all pieces kept in sync: `CommsHubCommandType`, a `CommandResponder<TArguments>`, DI registration in the feature `*ServiceCollectionExtensions`, JSON source-generation entries, then rerun `pnpm generate:csharp-types`.
-- Settings frontend typing is generated by `Frontend/scripts/generate-command-contracts.ts` by scanning `public static readonly SettingDefinition<T>` declarations under `LovelyGit/Services`.
+- Mark exported C# contract types with `[TypeSharp]` and include serializable arguments and responses in the feature's `*JsonSerializerContext`.
+- For each new request, add a `[NativeMessageContract]` entry to `NativeMessageType`, implement `CommandResponder<TArguments>`, register it in the feature's service collection extension, and rerun `pnpm generate:csharp-types`.
+- The generation script runs TypeSharp, `scripts/generate-native-message-contracts.mjs` and the theme palette generator. Update `Frontend/src/lib/settings/Settings.ts` separately when adding settings in `Services/Settings`.
 
 ## Frontend Notes
 - Use the `@/*` alias for `Frontend/src/*`; it is configured in Vite and TS configs.
@@ -146,5 +146,6 @@
 - Coverage thresholds are a ratchet, not a target. Never lower or remove the configured frontend or backend coverage gates to accommodate new code; add meaningful tests and raise the thresholds as coverage improves. A passing global percentage does not excuse leaving newly changed behavior uncovered.
 
 ## Release/Runtime Gotchas
+- See [release signing setup](docs/releasing/README.md) for the Windows and Apple secret names, provisioning steps, and screenshots. Keep this guide in sync with `.github/workflows/release.yml`.
 - Release CI requires Node 24, .NET 10.x and 8.x, restored .NET tools, frozen pnpm install, frontend `pnpm run prod`, then runtime-specific `dotnet publish` and Velopack packaging.
 - App data is stored in `%LOCALAPPDATA%/LovelyGit/LovelyGit.blite`; the cache DB `%LOCALAPPDATA%/LovelyGit/LovelyGit.Cache.blite` persists across launches and is rebuilt when `CacheSchemaVersion` changes.

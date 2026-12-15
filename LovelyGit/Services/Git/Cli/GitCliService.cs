@@ -37,7 +37,7 @@ internal sealed partial class GitCliService
                 .Add(ParallelCheckoutThreshold)
                 .Add(arguments))
             .WithEnvironmentVariables(environment =>
-                ConfigureEnvironment(environment, installation, environmentVariables));
+                ConfigureEnvironment(environment, installation, workingDirectory, environmentVariables));
 
         if (!string.IsNullOrWhiteSpace(workingDirectory))
         {
@@ -65,10 +65,17 @@ internal sealed partial class GitCliService
     private void ConfigureEnvironment(
         EnvironmentVariablesBuilder environment,
         GitCliInstallation installation,
+        string? workingDirectory,
         IReadOnlyDictionary<string, string?>? additionalVariables)
     {
         environment.Set("GIT_TERMINAL_PROMPT", "0");
         environment.Set("PATH", BuildPathValue(installation.PathDirectories));
+        // A vanished nested worktree must never redirect a command into its parent.
+        if (!string.IsNullOrWhiteSpace(workingDirectory) &&
+            Directory.GetParent(workingDirectory) is { } parent)
+        {
+            environment.Set("GIT_CEILING_DIRECTORIES", parent.FullName);
+        }
         ApplyVariables(environment, _defaultEnvironmentVariables);
         ApplyVariables(environment, additionalVariables);
     }
