@@ -6,10 +6,34 @@ function Get-VisualTestStatePath {
 function Get-ProcessPath {
     param([Parameter(Mandatory)] [Diagnostics.Process] $Process)
     try {
-        return [IO.Path]::GetFullPath($Process.Path)
+        $file = $Process.Path
+        if ([string]::IsNullOrWhiteSpace($file)) { return $null }
+        return [IO.Path]::GetFullPath($file)
     } catch {
         return $null
     }
+}
+
+function Resolve-LaunchedExecutable {
+    param(
+        [Parameter(Mandatory)] [Diagnostics.Process] $Process,
+        [Parameter(Mandatory)] [long] $StartTicks
+    )
+    # Refresh the process snapshot while the loader initializes. Never use this
+    # fallback when reading a saved record with an absent or mismatched path.
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    $candidate = $Process
+    do {
+        if ($null -eq $candidate -or $candidate.HasExited -or
+            $candidate.StartTime.ToUniversalTime().Ticks -ne $StartTicks) {
+            throw "Process $($Process.Id) exited or changed identity during launch."
+        }
+        $path = Get-ProcessPath -Process $candidate
+        if (-not [string]::IsNullOrWhiteSpace($path)) { return $path }
+        Start-Sleep -Milliseconds 50
+        $candidate = Get-Process -Id $Process.Id -ErrorAction SilentlyContinue
+    } while ($timer.Elapsed.TotalSeconds -lt 3)
+    throw "Cannot verify the executable path for process $($Process.Id). Close the test window manually."
 }
 
 function Read-VisualTestState {
@@ -52,12 +76,14 @@ function Write-VisualTestState {
         [Parameter(Mandatory)] [int] $DebugPort
     )
     $directory = Split-Path -Parent $StatePath
+    $startTicks = $Process.StartTime.ToUniversalTime().Ticks
+    $executable = Resolve-LaunchedExecutable -Process $Process -StartTicks $startTicks
     New-Item -ItemType Directory -Path $directory -Force | Out-Null
     $state = [ordered]@{
         Schema = 1
         ProcessId = $Process.Id
-        StartTimeUtcTicks = $Process.StartTime.ToUniversalTime().Ticks
-        ExecutablePath = Get-ProcessPath -Process $Process
+        StartTimeUtcTicks = $startTicks
+        ExecutablePath = $executable
         Mode = $Mode
         DebugPort = $DebugPort
     }

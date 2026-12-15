@@ -72,6 +72,54 @@ try {
         -ArgumentList @('-NoProfile', '-Command', 'Start-Sleep -Seconds 120') `
         -WindowStyle Hidden `
         -PassThru
+    # On Windows, Start-Process can return before the executable path is available.
+    & (Get-Module VisualTestProcess) {
+        param($RecordPath, $Early)
+        $getPath = ${function:Get-ProcessPath}
+        function Get-ProcessPath {
+            param($Process)
+            if ([object]::ReferenceEquals($Process, $Early)) { return $null }
+            return & $getPath -Process $Process
+        }
+        Write-VisualTestState -StatePath $RecordPath -Process $Early -Mode test -DebugPort 0
+    } $statePath $sleeper
+    $saved = Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json
+    if ([string]::IsNullOrWhiteSpace($saved.ExecutablePath) -or
+        $saved.ExecutablePath -ne (Get-Process -Id $sleeper.Id).Path -or
+        (Get-TrackedVisualTestProcess -StatePath $statePath).Id -ne $sleeper.Id) {
+        throw 'A delayed executable path left the test launch untracked.'
+    }
+    & (Get-Module VisualTestProcess) {
+        param($Candidate)
+        try {
+            Resolve-LaunchedExecutable -Process $Candidate -StartTicks ($Candidate.StartTime.ToUniversalTime().Ticks + 1)
+            throw 'A different start time was accepted during launch.'
+        } catch {
+            if ($_.Exception.Message -notlike '*changed identity during launch*') { throw }
+        }
+    } $sleeper
+    $priorRecord = [IO.File]::ReadAllText($statePath)
+    & (Get-Module VisualTestProcess) {
+        param($RecordPath, $Candidate)
+        function Get-ProcessPath { param($Process) return $null }
+        try {
+            Write-VisualTestState -StatePath $RecordPath -Process $Candidate -Mode test -DebugPort 1
+            throw 'An inaccessible process path was published.'
+        } catch {
+            if ($_.Exception.Message -notlike 'Cannot verify the executable path*') { throw }
+        }
+    } $statePath $sleeper
+    if ([IO.File]::ReadAllText($statePath) -ne $priorRecord -or $sleeper.HasExited) {
+        throw 'An unresolved launch changed the previous record or terminated a process.'
+    }
+    foreach ($invalidPath in @($null, '', 'C:\wrong\example.exe')) {
+        $saved.ExecutablePath = $invalidPath
+        [IO.File]::WriteAllText($statePath, ($saved | ConvertTo-Json))
+        if (Stop-TrackedVisualTest -StatePath $statePath) {
+            throw 'An invalid executable path authorized process termination.'
+        }
+        if ($sleeper.HasExited) { throw 'Path validation stopped an unrelated process.' }
+    }
     Write-VisualTestState -StatePath $statePath -Process $sleeper -Mode test -DebugPort 0
     $forged = Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json
     $forged.StartTimeUtcTicks = [long]$forged.StartTimeUtcTicks + 1
