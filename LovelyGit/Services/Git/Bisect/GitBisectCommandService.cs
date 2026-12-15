@@ -21,7 +21,8 @@ internal sealed class GitBisectCommandService
         string repositoryPath,
         GitBisectAction action,
         string? goodCommit,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? expectedStateId = null)
     {
         var before = await _reader.ReadAsync(repositoryPath, cancellationToken).ConfigureAwait(false);
         if (action == GitBisectAction.Start && before.IsActive)
@@ -32,6 +33,18 @@ internal sealed class GitBisectCommandService
         if (action != GitBisectAction.Start && !before.IsActive)
         {
             throw new InvalidOperationException("No bisect session is active.");
+        }
+        if (before.IsActive)
+        {
+            if (string.IsNullOrEmpty(expectedStateId) || before.StateId != expectedStateId)
+                throw new InvalidOperationException("The bisect session changed. Reload it and check the revision.");
+            if (action != GitBisectAction.Reset)
+            {
+                if (before.FirstBadCommit != null)
+                    throw new InvalidOperationException("Bisect has already found the first bad commit.");
+                if (before.RevisionError != null)
+                    throw new InvalidOperationException(before.RevisionError);
+            }
         }
 
         var arguments = action == GitBisectAction.Start

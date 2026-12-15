@@ -33,7 +33,7 @@ public sealed class GitBisectServicesTests
                 repository.Path,
                 currentIndex >= 2 ? GitBisectAction.MarkBad : GitBisectAction.MarkGood,
                 goodCommit: null,
-                CancellationToken.None);
+                CancellationToken.None, state.StateId);
         }
 
         Assert.Equal(commits[2], state.FirstBadCommit);
@@ -42,7 +42,7 @@ public sealed class GitBisectServicesTests
             repository.Path,
             GitBisectAction.Reset,
             goodCommit: null,
-            CancellationToken.None);
+            CancellationToken.None, state.StateId);
         Assert.False(reset.IsActive);
         AssertOnMain(repository);
     }
@@ -110,7 +110,7 @@ public sealed class GitBisectServicesTests
             repository.Path,
             GitBisectAction.Skip,
             goodCommit: null,
-            CancellationToken.None);
+            CancellationToken.None, started.StateId);
 
         Assert.True(skipped.IsActive);
         Assert.NotEqual(started.CurrentCommit, skipped.CurrentCommit);
@@ -118,7 +118,7 @@ public sealed class GitBisectServicesTests
             repository.Path,
             GitBisectAction.Reset,
             goodCommit: null,
-            CancellationToken.None);
+            CancellationToken.None, skipped.StateId);
     }
 
     [Theory]

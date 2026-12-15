@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import type { CommitGraphRow } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
+import { gitTextForDisplay } from "@/lib/gitTextDisplay";
 import { toast } from "@/lib/toast";
 import { shortHash } from "../utils/format";
 
@@ -28,30 +29,38 @@ export function StartBisectDialog({
 	repositoryId: string | null;
 }) {
 	const [isStarting, setIsStarting] = useState(false);
+	const [failure, setFailure] = useState<string | null>(null);
 	const start = async () => {
 		if (!commit || !repositoryId || isStarting) return;
 		setIsStarting(true);
+		setFailure(null);
 		const toastId = toast.loading("Starting bisect session…");
 		try {
-			await sendRequestWithResponse(
+			const result = await sendRequestWithResponse(
 				{
 					commandType: "ManageBisect",
 					arguments: {
 						action: "Start",
 						goodCommit: commit.commit.hash,
+						expectedStateId: null,
 						repositoryId,
 					},
 				},
 				{ timeoutMs: 30_000 },
 			);
 			onRepositoryChanged();
-			toast.success("Bisect started at the midpoint", { id: toastId });
-			onOpenChange(false);
-		} catch (error) {
-			toast.error(
-				error instanceof Error ? error.message : "Git could not start bisect.",
+			toast.success(
+				result.firstBadCommit
+					? "First bad commit found"
+					: "Bisect started at the midpoint",
 				{ id: toastId },
 			);
+			onOpenChange(false);
+		} catch (error) {
+			const message =
+				error instanceof Error ? error.message : "Git could not start bisect.";
+			setFailure(message);
+			toast.error(message, { id: toastId });
 		} finally {
 			setIsStarting(false);
 		}
@@ -59,7 +68,11 @@ export function StartBisectDialog({
 	const subject = commit?.commit.message;
 	return (
 		<AlertDialog
-			onOpenChange={(open) => !isStarting && onOpenChange(open)}
+			onOpenChange={(open) => {
+				if (isStarting) return;
+				if (!open) setFailure(null);
+				onOpenChange(open);
+			}}
 			open={commit !== null}
 		>
 			<AlertDialogContent>
@@ -73,15 +86,22 @@ export function StartBisectDialog({
 						<span className="font-mono text-foreground">
 							{commit ? shortHash(commit.commit.hash) : "this commit"}
 						</span>{" "}
-						as good, then check out the first midpoint to test.
+						as good, then check out a midpoint if more testing is needed.
 					</AlertDialogDescription>
 				</AlertDialogHeader>
 				{subject ? (
 					<div className="rounded-md border bg-card p-3">
 						<p className="text-muted-foreground text-xs">Known-good revision</p>
-						<p className="mt-1 font-medium text-sm">{subject}</p>
+						<p className="mt-1 font-medium text-sm [overflow-wrap:anywhere]">
+							{gitTextForDisplay(subject)}
+						</p>
 					</div>
 				) : null}
+				{failure && (
+					<p role="alert" className="text-sm [overflow-wrap:anywhere]">
+						{failure}
+					</p>
+				)}
 				<AlertDialogFooter>
 					<AlertDialogCancel disabled={isStarting}>Cancel</AlertDialogCancel>
 					<AlertDialogAction

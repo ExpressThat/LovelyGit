@@ -27,3 +27,7 @@ export function setCachedBisectState(
 export function clearBisectStateCache() {
 	entries.clear();
 }
+
+export function invalidateBisectState(repositoryId: string) {
+	entries.delete(repositoryId);
+}

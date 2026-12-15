@@ -19,6 +19,9 @@ public enum GitBisectAction
 public sealed record GitBisectState
 {
     public bool IsActive { get; set; }
+    public bool IsNoCheckout { get; set; }
+    public string? StateId { get; set; }
+    public string? RevisionError { get; set; }
     public string? StartingReference { get; set; }
     public string? CurrentCommit { get; set; }
     public string? CurrentSubject { get; set; }

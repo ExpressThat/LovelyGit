@@ -3,6 +3,7 @@ import type { GitBisectState } from "@/generated/types";
 import {
 	clearBisectStateCache,
 	getCachedBisectState,
+	invalidateBisectState,
 	setCachedBisectState,
 } from "./bisectStateCache";
 
@@ -17,6 +18,13 @@ describe("bisectStateCache", () => {
 		expect(getCachedBisectState("missing")).toBeNull();
 	});
 
+	it("invalidates only the changed repository", () => {
+		setCachedBisectState("one", state("main"));
+		setCachedBisectState("two", state("secondary"));
+		invalidateBisectState("one");
+		expect(getCachedBisectState("one")).toBeNull();
+		expect(getCachedBisectState("two")?.startingReference).toBe("secondary");
+	});
 	it("evicts the least recently used repository", () => {
 		for (const name of ["a", "b", "c", "d"]) {
 			setCachedBisectState(name, state(name));
@@ -35,6 +43,9 @@ function state(startingReference: string): GitBisectState {
 		currentCommit: null,
 		currentSubject: null,
 		firstBadCommit: null,
+		isNoCheckout: false,
+		revisionError: null,
+		stateId: null,
 		goodCommits: [],
 		isActive: false,
 		startingReference,

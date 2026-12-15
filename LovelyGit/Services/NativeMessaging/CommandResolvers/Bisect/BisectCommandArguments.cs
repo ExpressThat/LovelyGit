@@ -15,4 +15,5 @@ public sealed record ManageBisectCommandArguments
     public Guid RepositoryId { get; set; }
     public GitBisectAction Action { get; set; }
     public string? GoodCommit { get; set; }
+    public string? ExpectedStateId { get; set; }
 }

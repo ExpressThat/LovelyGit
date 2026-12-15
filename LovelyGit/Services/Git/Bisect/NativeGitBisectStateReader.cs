@@ -1,3 +1,6 @@
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
 using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser.Refs;
 
@@ -9,6 +12,7 @@ internal sealed class NativeGitBisectStateReader
         string repositoryPath,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var paths = await GitRepositoryDiscovery
             .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
             .ConfigureAwait(false);
@@ -18,33 +22,73 @@ internal sealed class NativeGitBisectStateReader
         var objectFormat = await GitRepositoryDiscovery
             .ReadObjectFormatAsync(paths.GitDirectory, cancellationToken)
             .ConfigureAwait(false);
-        var currentHash = await GitHeadReader
-            .ResolveAsync(
-                paths.WorktreeGitDirectory,
-                paths.GitDirectory,
-                objectFormat,
-                cancellationToken)
-            .ConfigureAwait(false);
-        var currentSubject = currentHash.HasValue
-            ? await ReadSubjectAsync(paths.GitDirectory, objectFormat, currentHash.Value, cancellationToken)
-                .ConfigureAwait(false)
-            : null;
+        // In --no-checkout sessions HEAD stays on the user's branch.
+        // A malformed BISECT_HEAD must never fall back to that unrelated commit.
+        var candidate = Path.Combine(paths.WorktreeGitDirectory, "BISECT_HEAD");
+        var noCheckout = Path.Exists(candidate);
+        GitObjectId? currentHash = null;
+        string? currentSubject = null;
+        try
+        {
+            currentHash = noCheckout
+                ? GitLooseRefReader.TryReadObjectId(candidate, objectFormat, out var id) ? id : null
+                : await GitHeadReader.ResolveAsync(
+                    paths.WorktreeGitDirectory, paths.GitDirectory, objectFormat, cancellationToken)
+                    .ConfigureAwait(false);
+            if (currentHash.HasValue)
+            {
+                currentSubject = await ReadSubjectAsync(paths.GitDirectory, objectFormat, currentHash.Value, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+        }
+        catch (Exception error) when (LovelyGitRepository.IsCommitReadFailure(error, cancellationToken))
+        {
+            // Preserve the active session and its reset action when an object disappears.
+        }
+        var logPath = Path.Combine(paths.WorktreeGitDirectory, "BISECT_LOG");
         var (badCommit, goodCommits) = ReadBisectRefs(
             paths.WorktreeGitDirectory, objectFormat, cancellationToken);
-        return new GitBisectState
+        var state = new GitBisectState
         {
             IsActive = true,
+            IsNoCheckout = noCheckout,
+            RevisionError = currentSubject == null
+                ? "The revision under test is missing or unreadable. Restore access and reload, or reset the session."
+                : null,
             StartingReference = await ReadTrimmedAsync(startPath, cancellationToken).ConfigureAwait(false),
             CurrentCommit = currentHash?.ToString(),
             CurrentSubject = currentSubject,
             BadCommit = badCommit,
             GoodCommits = goodCommits,
-            FirstBadCommit = await ReadFirstBadCommitAsync(
-                    Path.Combine(paths.WorktreeGitDirectory, "BISECT_LOG"),
-                    objectFormat,
-                    cancellationToken)
-                .ConfigureAwait(false),
         };
+
+        using var review = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        if (File.Exists(logPath))
+        {
+            await PooledTextLineReader.ReadAsync(logPath, (review, state, objectFormat),
+                static (line, context) =>
+                {
+                    context.review.AppendData(MemoryMarshal.AsBytes(line));
+                    context.review.AppendData("\n"u8);
+                    ReadFirstBadCommit(line, context.objectFormat, context.state);
+                }, cancellationToken, bufferSize: 4096).ConfigureAwait(false);
+        }
+        state.StateId = ReviewId(review, paths, startPath, state);
+        return state;
+    }
+
+    private static string ReviewId(IncrementalHash review, GitRepositoryPaths paths, string start, GitBisectState state)
+    {
+        // Skip can change the session even if the same candidate is selected again.
+        var identity = new StringBuilder()
+            .Append(paths.WorkTreeDirectory).Append('\0').Append(paths.WorktreeGitDirectory).Append('\0')
+            .Append(File.GetLastWriteTimeUtc(start).Ticks).Append(':')
+            .Append(state.StartingReference).Append('\0')
+            .Append(state.IsNoCheckout).Append(':').Append(state.CurrentCommit).Append(':')
+            .Append(state.BadCommit).Append(':').Append(state.FirstBadCommit).Append(':')
+            .AppendJoin(',', state.GoodCommits);
+        review.AppendData(Encoding.UTF8.GetBytes(identity.ToString()));
+        return Convert.ToHexString(review.GetHashAndReset());
     }
 
     private static async Task<string> ReadSubjectAsync(
@@ -93,29 +137,22 @@ internal sealed class NativeGitBisectStateReader
         return value.Length == 0 ? null : value;
     }
 
-    private static async Task<string?> ReadFirstBadCommitAsync(
-        string logPath,
-        GitObjectFormat objectFormat,
-        CancellationToken cancellationToken)
+    private static void ReadFirstBadCommit(
+        ReadOnlySpan<char> line,
+        GitObjectFormat format,
+        GitBisectState state)
     {
-        if (!File.Exists(logPath)) return null;
         const string legacy = "# first bad commit: [";
         const string quoted = "# first 'bad' commit: [";
-        string? result = null;
-        using var reader = new StreamReader(logPath);
-        while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
+        var start = line.StartsWith(quoted, StringComparison.Ordinal) ? quoted.Length
+            : line.StartsWith(legacy, StringComparison.Ordinal) ? legacy.Length
+            : 0;
+        if (start == 0) return;
+        var remainder = line[start..];
+        var end = remainder.IndexOf(']');
+        if (end > 0 && GitObjectId.TryParse(remainder[..end], format, out var id))
         {
-            var start = line.StartsWith(quoted, StringComparison.Ordinal) ? quoted.Length
-                : line.StartsWith(legacy, StringComparison.Ordinal) ? legacy.Length
-                : 0;
-            if (start == 0) continue;
-            var end = line.IndexOf(']', start);
-            if (end > start && GitObjectId.TryParse(line.AsSpan(start, end - start), objectFormat, out var id))
-            {
-                result = id.ToString();
-            }
+            state.FirstBadCommit = id.ToString();
         }
-
-        return result;
     }
 }

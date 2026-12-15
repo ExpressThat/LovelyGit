@@ -48,7 +48,8 @@ internal sealed class ManageBisectCommandResolver
                     repository.Path,
                     command.Arguments.Action,
                     command.Arguments.GoodCommit,
-                    CancellationToken.None)
+                    CancellationToken.None,
+                    command.Arguments.ExpectedStateId)
                 .ConfigureAwait(false);
             return new CommandResponse<GitBisectState>
             {

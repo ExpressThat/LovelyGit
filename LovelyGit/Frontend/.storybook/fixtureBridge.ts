@@ -7,6 +7,7 @@ import type {
 import { status as syncStatus } from "@/test/remoteSync";
 import { commit, repositoryRefs } from "../stories/fixtures/commit";
 import { graphResponse } from "../stories/fixtures/graph";
+import { bisectRequest } from "./bisectFixture";
 import { operationRequest } from "./operationFixture";
 
 export const slowCommitRepositoryId = "39c07fab-a19f-4c16-964c-355a5fe828aa";
@@ -24,6 +25,9 @@ export async function requestNativeMessage(
 	body: unknown,
 ) {
 	switch (command) {
+		case "GetBisectState":
+		case "ManageBisect":
+			return bisectRequest(command, body);
 		case "ReviewWorkingTreeDiscard":
 			return { review: "fixture-review" };
 		case "DiscardWorkingTreeChanges": {

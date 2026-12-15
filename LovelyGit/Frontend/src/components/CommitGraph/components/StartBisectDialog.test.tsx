@@ -9,13 +9,21 @@ import { StartBisectDialog } from "./StartBisectDialog";
 
 vi.mock("@/lib/commands", () => ({ sendRequestWithResponse: vi.fn() }));
 vi.mock("@/lib/toast", () => ({
-	toast: { error: vi.fn(), loading: vi.fn(() => "toast"), success: vi.fn() },
+	toast: {
+		error: vi.fn(),
+		loading: vi.fn(() => "toast"),
+		dismiss: vi.fn(),
+		success: vi.fn(),
+	},
 }));
 
 describe("StartBisectDialog", () => {
 	beforeEach(() => vi.clearAllMocks());
 
-	it("marks the selected commit good and HEAD bad", async () => {
+	it.each([
+		null,
+		"b".repeat(40),
+	])("marks the selected commit good and reports the result %s", async (firstBadCommit) => {
 		const user = userEvent.setup();
 		const onOpenChange = vi.fn();
 		const onRepositoryChanged = vi.fn();
@@ -23,7 +31,10 @@ describe("StartBisectDialog", () => {
 			badCommit: "b".repeat(40),
 			currentCommit: "c".repeat(40),
 			currentSubject: "Midpoint",
-			firstBadCommit: null,
+			firstBadCommit,
+			isNoCheckout: false,
+			revisionError: null,
+			stateId: "candidate-a",
 			goodCommits: ["a".repeat(40)],
 			isActive: true,
 			startingReference: "main",
@@ -45,12 +56,19 @@ describe("StartBisectDialog", () => {
 					arguments: {
 						action: "Start",
 						goodCommit: row.commit.hash,
+						expectedStateId: null,
 						repositoryId: "repo",
 					},
 					commandType: "ManageBisect",
 				},
 				{ timeoutMs: 30_000 },
 			),
+		);
+		expect(toast.success).toHaveBeenCalledWith(
+			firstBadCommit
+				? "First bad commit found"
+				: "Bisect started at the midpoint",
+			{ id: "toast" },
 		);
 		expect(onOpenChange).toHaveBeenCalledWith(false);
 		expect(onRepositoryChanged).toHaveBeenCalledOnce();
@@ -81,6 +99,9 @@ describe("StartBisectDialog", () => {
 			),
 		);
 		expect(screen.getByRole("button", { name: "Start bisect" })).toBeEnabled();
+		expect(screen.getByRole("alert")).toHaveTextContent(
+			"Local changes would be overwritten",
+		);
 		expect(onRepositoryChanged).not.toHaveBeenCalled();
 		expect(onOpenChange).not.toHaveBeenCalled();
 	});

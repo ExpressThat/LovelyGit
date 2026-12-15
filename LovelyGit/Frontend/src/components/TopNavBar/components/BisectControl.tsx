@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { DeferredPrimaryOverlay } from "@/AppPrimaryOverlays";
 import { SearchCode } from "@/components/icons/lovelyIcons";
+import { Button } from "@/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
@@ -57,7 +58,7 @@ export function BisectControl({
 					/>
 				) : null}
 			</DialogTrigger>
-			<DialogContent className="overflow-hidden sm:max-w-xl">
+			<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
 				<DialogHeader>
 					<DialogTitle className="flex items-center gap-2">
 						<SearchCode className="size-5 text-primary" /> Git bisect
@@ -66,7 +67,21 @@ export function BisectControl({
 						Narrow down the exact commit that introduced a regression.
 					</DialogDescription>
 				</DialogHeader>
-				{open ? (
+				{session.error && (
+					<div className="space-y-2 rounded-lg border border-destructive/40 bg-card p-3 text-foreground text-sm">
+						<p className="[overflow-wrap:anywhere]" role="alert">
+							{session.error}
+						</p>
+						<Button
+							disabled={!!session.busyAction || session.isLoading}
+							onClick={() => void session.load()}
+							variant="outline"
+						>
+							Reload bisect session
+						</Button>
+					</div>
+				)}
+				{open && (!session.error || session.state) ? (
 					<DeferredPrimaryOverlay
 						fallback={
 							<div className="h-32 animate-pulse rounded-lg bg-muted" />
@@ -76,6 +91,7 @@ export function BisectControl({
 							busyAction: session.busyAction,
 							isLoading: session.isLoading,
 							onRun: (action) => void session.run(action),
+							onReload: session.error ? undefined : () => void session.load(),
 							state: session.state,
 						}}
 					/>

@@ -19,6 +19,7 @@ describe("BisectControl", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		session.mockReturnValue({
+			error: null,
 			busyAction: null,
 			isLoading: false,
 			load,
@@ -35,6 +36,28 @@ describe("BisectControl", () => {
 
 		expect(await screen.findByText("Bisect session loaded")).toBeVisible();
 		expect(load).toHaveBeenCalledOnce();
+	});
+
+	it("offers a fresh read when the repository disappears", async () => {
+		const user = userEvent.setup();
+		session.mockReturnValue({
+			error: "Checkout unavailable",
+			busyAction: null,
+			isLoading: false,
+			load,
+			run,
+			state: null,
+		});
+		render(<BisectControl onRepositoryChanged={vi.fn()} repositoryId="repo" />);
+
+		await user.click(screen.getByRole("button", { name: "Manage bisect" }));
+		expect(screen.getByRole("alert")).toHaveTextContent("Checkout unavailable");
+		expect(screen.queryByText("Bisect session loaded")).toBeNull();
+		await user.click(
+			screen.getByRole("button", { name: "Reload bisect session" }),
+		);
+		expect(load).toHaveBeenCalledTimes(2);
+		expect(run).not.toHaveBeenCalled();
 	});
 
 	it("stays disabled when no repository is selected", () => {

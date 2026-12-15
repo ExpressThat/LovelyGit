@@ -79,6 +79,33 @@ public sealed class NativeGitBisectStateReaderPerformanceTests(ITestOutputHelper
         }
     }
 
+    [Fact]
+    public async Task ReadAsync_ScansLongLogWithoutAllocatingPerLine()
+    {
+        var (directory, commit) = ReadTemplate.CreateCopy("lovelygit-bisect-log-");
+        try
+        {
+            var log = Path.Combine(directory.FullName, ".git", "BISECT_LOG");
+            var skipped = $"# possible first bad commit: [{new string('d', 40)}] skipped";
+            File.WriteAllLines(log, Enumerable.Repeat(skipped, 10_000));
+            File.AppendAllText(log, $"# first 'bad' commit: [{commit}] subject\r\n{skipped}");
+            var reader = new NativeGitBisectStateReader();
+            var before = GC.GetTotalAllocatedBytes(true);
+            var started = Stopwatch.GetTimestamp();
+            var result = await reader.ReadAsync(directory.FullName, CancellationToken.None);
+            var elapsed = Stopwatch.GetElapsedTime(started);
+            var bytes = GC.GetTotalAllocatedBytes(true) - before;
+
+            output.WriteLine($"LongLogMs={elapsed.TotalMilliseconds:F2}; AllocatedBytes={bytes:N0}");
+            Assert.Equal(commit, result.FirstBadCommit);
+            Assert.True(bytes < 700_000, $"Long log allocated {bytes:N0} bytes.");
+        }
+        finally
+        {
+            RepositoryTemplateLifetime.DeleteDirectory(directory);
+        }
+    }
+
     private static void SeedSession(string repositoryPath, string commit, int extraRefCount)
     {
         var gitDirectory = Path.Combine(repositoryPath, ".git");
