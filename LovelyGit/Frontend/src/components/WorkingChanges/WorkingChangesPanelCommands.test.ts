@@ -33,6 +33,7 @@ describe("working changes commit commands", () => {
 				arguments: {
 					amend: true,
 					expectedHeadHash: "a".repeat(40),
+					expectedHeadReference: "refs/heads/main",
 					body: "Updated body",
 					repositoryId: "repo",
 					sign: true,
@@ -90,6 +91,7 @@ function createCommitHarness({ amend }: { amend: boolean }) {
 	return {
 		amend,
 		expectedHeadHash: amend ? "a".repeat(40) : null,
+		expectedHeadReference: amend ? "refs/heads/main" : null,
 		changes: emptyChanges(),
 		commitBody: "Updated body",
 		commitTitle: "Updated title",

@@ -27,11 +27,14 @@ internal static class GitHeadReader
         string headGitDirectory,
         string commonGitDirectory,
         GitObjectFormat objectFormat,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool forCommitEdit = false)
     {
         var text = GitWorktreeMetadata.ReadHead(headGitDirectory, current: true, cancellationToken);
         var head = ParseHead(text, objectFormat, out var reference);
         if (reference == null) return head;
+        if (forCommitEdit && head.BranchName == null)
+            throw new InvalidOperationException("Check out a local branch before editing this commit.");
         var target = await ResolveRefAsync(commonGitDirectory, reference, objectFormat, cancellationToken)
             .ConfigureAwait(false);
         return head with { Target = target };
@@ -131,4 +134,7 @@ internal static class GitHeadReader
     }
 }
 
-internal readonly record struct GitHeadState(string? BranchName, GitObjectId? Target);
+internal readonly record struct GitHeadState(string? BranchName, GitObjectId? Target)
+{
+    internal string ReviewReference => BranchName == null ? "HEAD" : $"refs/heads/{BranchName}";
+}

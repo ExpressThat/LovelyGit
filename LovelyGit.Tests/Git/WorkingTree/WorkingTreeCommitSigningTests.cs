@@ -42,7 +42,7 @@ public sealed class WorkingTreeCommitSigningTests
             amend: true,
             sign: true,
             CancellationToken.None,
-            originalHead);
+            originalHead, "refs/heads/master");
 
         var amendedHead = repository.ReadDefaultBranchHead();
         var commit = await GitOutputAsync(repository, "cat-file", "-p", "HEAD");

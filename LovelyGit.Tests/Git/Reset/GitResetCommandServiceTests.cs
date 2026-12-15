@@ -162,7 +162,7 @@ public sealed partial class GitResetCommandServiceTests
                 paths,
                 repository.FirstCommitHash,
                 repository.FirstCommitHash,
-                CancellationToken.None));
+                "refs/heads/main", CancellationToken.None));
 
         Assert.Equal(repository.SecondCommitHash, repository.HeadHash);
         Assert.Equal(index, File.ReadAllBytes(Path.Combine(repository.Path, ".git", "index")));

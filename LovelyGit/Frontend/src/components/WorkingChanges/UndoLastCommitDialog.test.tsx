@@ -33,6 +33,18 @@ describe("UndoLastCommitDialog", () => {
 		expect(screen.getByText(/merge commit.*first parent/i)).toBeVisible();
 	});
 
+	it("shows the reviewed branch and announces errors", () => {
+		renderDialog({ preview: head(), error: "The branch changed." });
+		expect(screen.getByText("main")).toBeVisible();
+		expect(screen.getByRole("alert")).toHaveTextContent("The branch changed.");
+	});
+
+	it("does not offer branch undo for a detached HEAD", () => {
+		renderDialog({ preview: head({ headReference: "HEAD" }) });
+		expect(screen.getByText(/Check out a local branch/)).toBeVisible();
+		expect(screen.getByRole("button", { name: "Undo commit" })).toBeDisabled();
+	});
+
 	it("disables undo for the initial commit", () => {
 		renderDialog({ preview: head({ firstParentHash: null, parentCount: 0 }) });
 		expect(screen.getByText(/initial commit has no parent/i)).toBeVisible();
@@ -77,6 +89,7 @@ function head(
 ): HeadCommitMessageResponse {
 	return {
 		body: "Original body",
+		headReference: "refs/heads/main",
 		firstParentHash: "b".repeat(40),
 		hash: "a".repeat(40),
 		parentCount: 1,

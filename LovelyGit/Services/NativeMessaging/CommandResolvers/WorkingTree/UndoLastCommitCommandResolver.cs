@@ -40,7 +40,8 @@ internal sealed class UndoLastCommitCommandResolver
             }
 
             var result = await _repositories.WithVerifiedCheckoutAsync(arguments.RepositoryId, resolve =>
-                    _undo.UndoAsync(resolve, arguments.ExpectedHeadHash, CancellationToken.None))
+                    _undo.UndoAsync(resolve, arguments.ExpectedHeadHash, arguments.ExpectedHeadReference,
+                        CancellationToken.None))
                 .ConfigureAwait(false);
             return new CommandResponse<HeadCommitMessageResponse>
             {

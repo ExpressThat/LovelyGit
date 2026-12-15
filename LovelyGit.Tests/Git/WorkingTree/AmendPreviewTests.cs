@@ -77,7 +77,7 @@ public sealed class AmendPreviewTests
         var message = await new HeadCommitMessageService().GetAsync(repository.Path, CancellationToken.None);
         Assert.Equal("Meanwhile", message.Title);
         await service.CommitStagedChangesAsync(TestCheckout.At(repository.Path), "Reword", "", true, false,
-            CancellationToken.None, message.Hash);
+            CancellationToken.None, message.Hash, message.HeadReference);
         var updated = await new HeadCommitMessageService().GetAsync(repository.Path, CancellationToken.None);
         Assert.Equal("Reword", updated.Title);
         Assert.Equal(preview, updated.FirstParentHash);

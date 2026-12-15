@@ -75,6 +75,7 @@ public record CommitStagedChangesCommandArguments
     public string Body { get; set; } = string.Empty;
     public bool Amend { get; set; }
     public string? ExpectedHeadHash { get; set; }
+    public string? ExpectedHeadReference { get; set; }
     public bool Sign { get; set; }
 }
 
@@ -106,6 +107,7 @@ public record UndoLastCommitCommandArguments
 {
     public Guid RepositoryId { get; set; }
     public string ExpectedHeadHash { get; set; } = string.Empty;
+    public string ExpectedHeadReference { get; set; } = string.Empty;
 }
 
 [TypeSharp]

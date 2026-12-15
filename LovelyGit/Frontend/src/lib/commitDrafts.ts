@@ -4,7 +4,7 @@ type Message = { title: string; body: string };
 export type CommitDraft = {
 	closing?: boolean;
 	normal: Message;
-	amend: (Message & { hash: string }) | null;
+	amend: ReadonlyMap<string, Message & { hash: string }> | null;
 	pending: symbol | null;
 	error: string | null;
 };
@@ -46,20 +46,29 @@ export function forgetCommitDraft(id: string) {
 	if (drafts.has(id)) publish(id, empty);
 }
 
-export function editCommitDraft(id: string, message: Message, hash?: string) {
+export function editCommitDraft(
+	id: string,
+	message: Message,
+	hash?: string,
+	reference = "HEAD",
+) {
 	const current = getCommitDraft(id);
 	if (current.pending || current.closing) return;
 	publish(
 		id,
 		hash
-			? { ...current, error: null, amend: { ...message, hash } }
+			? {
+					...current,
+					error: null,
+					amend: new Map(current.amend).set(reference, { ...message, hash }),
+				}
 			: { ...current, error: null, normal: message },
 	);
 }
 
 // Keep ownership of an in-flight command after its panel unmounts. A late
 // response must never clear text typed after the tab was removed.
-export function commitDraftSubmission(id: string, amending: boolean) {
+export function commitDraftSubmission(id: string, amending: string | false) {
 	const token = Symbol();
 	function update(change: (draft: CommitDraft) => CommitDraft) {
 		const current = getCommitDraft(id);
@@ -75,9 +84,12 @@ export function commitDraftSubmission(id: string, amending: boolean) {
 			update((current) => ({ ...current, error }));
 		},
 		onCommitted() {
-			update((current) =>
-				amending ? { ...current, amend: null } : { ...current, normal: blank },
-			);
+			update((current) => {
+				if (!amending) return { ...current, normal: blank };
+				const remaining = new Map(current.amend);
+				remaining.delete(amending);
+				return { ...current, amend: remaining.size ? remaining : null };
+			});
 		},
 	};
 }

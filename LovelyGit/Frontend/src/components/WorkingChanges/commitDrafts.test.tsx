@@ -19,6 +19,7 @@ const head = {
 	title: "Existing",
 	body: "Description",
 	hash: "a".repeat(40),
+	headReference: "refs/heads/main",
 	firstParentHash: null,
 	parentCount: 0,
 };
@@ -133,6 +134,7 @@ it("requires a fresh amend opt-in and reuses edits only for the same preview has
 			arguments: expect.objectContaining({
 				amend: true,
 				expectedHeadHash: head.hash,
+				expectedHeadReference: head.headReference,
 				body: "My edit",
 			}),
 		}),

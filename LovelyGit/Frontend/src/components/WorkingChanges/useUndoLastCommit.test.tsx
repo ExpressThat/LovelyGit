@@ -28,7 +28,11 @@ describe("useUndoLastCommit", () => {
 		expect(send).toHaveBeenLastCalledWith(
 			{
 				commandType: "UndoLastCommit",
-				arguments: { expectedHeadHash: message.hash, repositoryId: "repo" },
+				arguments: {
+					expectedHeadHash: message.hash,
+					expectedHeadReference: message.headReference,
+					repositoryId: "repo",
+				},
 			},
 			{ timeoutMs: gitMutationTimeoutMs },
 		);
@@ -45,6 +49,46 @@ describe("useUndoLastCommit", () => {
 
 		expect(send).toHaveBeenCalledOnce();
 		expect(result.current.isOpen).toBe(true);
+	});
+
+	it("ignores a late preview after cancelling and reopening on another branch", async () => {
+		let finish!: (value: HeadCommitMessageResponse) => void;
+		send.mockReturnValueOnce(
+			new Promise((done) => {
+				finish = done;
+			}),
+		);
+		const { result } = renderUndo(vi.fn());
+		let prior!: Promise<void>;
+		act(() => {
+			prior = result.current.open();
+		});
+		act(() => result.current.close());
+		const newer = head({ headReference: "refs/heads/second" });
+		send.mockResolvedValueOnce(newer);
+		await act(() => result.current.open());
+		await act(async () => {
+			finish(head());
+			await prior;
+		});
+		expect(result.current.preview).toEqual(newer);
+		expect(result.current.isOpen).toBe(true);
+	});
+
+	it("drops the review on a tab change even when both tabs have identical commits", async () => {
+		const onSuccess = vi.fn();
+		const { result, rerender } = renderHook(
+			(repositoryId: string) => useUndoLastCommit({ repositoryId, onSuccess }),
+			{ initialProps: "one" },
+		);
+		send.mockResolvedValueOnce(head());
+		await act(() => result.current.open());
+		rerender("two");
+		await act(() => result.current.confirm());
+		expect(send).toHaveBeenCalledOnce();
+		expect(result.current.preview).toBeNull();
+		expect(result.current.isOpen).toBe(false);
+		expect(onSuccess).not.toHaveBeenCalled();
 	});
 
 	it("restores focus to the action that opened a cancelled dialog", async () => {
@@ -153,6 +197,7 @@ function head(
 ): HeadCommitMessageResponse {
 	return {
 		body: "Original body",
+		headReference: "refs/heads/main",
 		firstParentHash: "b".repeat(40),
 		hash: "a".repeat(40),
 		parentCount: 1,

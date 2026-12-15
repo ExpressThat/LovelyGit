@@ -110,6 +110,8 @@ export const StaleAmend: Story = {
 			canvas.getByRole("switch", { name: "Amend last commit" });
 		await userEvent.click(amend());
 		await waitFor(() => expect(title).toHaveValue("Update harbor map"));
+		await expectFullyVisible(await canvas.findByText("harbor"));
+		await expect(canvas.getByText(/· aaaaaaaa/)).toBeVisible();
 		await userEvent.click(canvas.getByRole("button", { name: "Amend commit" }));
 		await expect(await canvas.findByRole("alert")).toHaveTextContent(
 			"HEAD changed",
@@ -123,6 +125,35 @@ export const StaleAmend: Story = {
 			expect(canvas.queryByText(/Amending replaces/)).not.toBeInTheDocument(),
 		);
 		await expectFullyVisible(await canvas.findByText(/Quinn Ellis/));
+	},
+};
+
+export const ReviewUndo: Story = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"Open Undo to check the branch and commit. Escape cancels the review, preserves the draft and restores focus. A late preview cannot replace a more recent one.",
+			},
+		},
+	},
+	play: async ({ canvas, canvasElement, userEvent, args }) => {
+		await userEvent.click(
+			canvas.getByRole("button", { name: /Commit staged changes/ }),
+		);
+		const body = within(canvasElement.ownerDocument.body);
+		const title = canvas.getByRole("textbox", { name: "Commit title" });
+		await userEvent.type(title, "Keep my note");
+		const trigger = canvas.getByRole("button", { name: "Undo last commit" });
+		await userEvent.click(trigger);
+		const dialog = within(await body.findByRole("alertdialog"));
+		await expectFullyVisible(await dialog.findByText("harbor"));
+		await expectFocused(dialog.getByRole("button", { name: "Cancel" }));
+		await userEvent.keyboard("{Escape}");
+		await expectOverlayCleanup(canvasElement);
+		await expectFocused(trigger);
+		await expect(title).toHaveValue("Keep my note");
+		await expect(args.onCommitSuccess).not.toHaveBeenCalled();
 	},
 };
 

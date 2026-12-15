@@ -47,7 +47,8 @@ export function useCommitComposer(
 
 	function currentMessage(state: typeof draft) {
 		if (!preview) return state.normal;
-		return state.amend?.hash === preview.hash ? state.amend : preview;
+		const saved = state.amend?.get(preview.headReference);
+		return saved?.hash === preview.hash ? saved : preview;
 	}
 	const active = currentMessage(draft);
 	function edit(field: "body" | "title", value: string) {
@@ -57,6 +58,7 @@ export function useCommitComposer(
 			repositoryId,
 			{ title: source.title, body: source.body, [field]: value },
 			preview?.hash,
+			preview?.headReference,
 		);
 	}
 	async function toggleAmend(enabled: boolean) {
@@ -93,10 +95,14 @@ export function useCommitComposer(
 		)
 			return;
 		const request = generation.current;
-		const submission = commitDraftSubmission(repositoryId, Boolean(preview));
+		const submission = commitDraftSubmission(
+			repositoryId,
+			preview?.headReference ?? false,
+		);
 		await commitStagedChanges({
 			amend: Boolean(preview),
 			expectedHeadHash: preview?.hash ?? null,
+			expectedHeadReference: preview?.headReference ?? null,
 			changes,
 			commitTitle: active.title,
 			commitBody: active.body,
@@ -128,6 +134,7 @@ export function useCommitComposer(
 		isCommitting: Boolean(draft.pending),
 		isClosing: Boolean(draft.closing),
 		isAmending: Boolean(preview),
+		amendPreview: preview,
 		isLoadingAmendMessage: loading,
 		isSigningCommit: sign ?? signByDefault,
 		setIsSigningCommit: setSign,

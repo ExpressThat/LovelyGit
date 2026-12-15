@@ -76,7 +76,12 @@ public sealed partial class GitResetCommandServiceTests
                         {
                             CommandUniqueId = "undo",
                             CommandType = action,
-                            Arguments = new() { RepositoryId = saved.Id, ExpectedHeadHash = repository.SecondCommitHash },
+                            Arguments = new()
+                            {
+                                RepositoryId = saved.Id,
+                                ExpectedHeadHash = repository.SecondCommitHash,
+                                ExpectedHeadReference = "refs/heads/main",
+                            },
                         }),
                 _ => discard.Resolve(new NativeCommand<DiscardWorkingTreeChangesCommandArguments>
                 {

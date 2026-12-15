@@ -11,7 +11,7 @@ const meta = {
 		docs: {
 			description: {
 				component:
-					"The parent owns the message and staged count. A collapsed composer shows Draft without revealing text. Expand to focus the title. Shift+Tab returns to the collapse control. A normal commit requires staged changes and a nonblank title. Amend can replace a message without staging files. Sign and Undo are separate actions.",
+					"The parent owns the message, staged count and amend preview. A collapsed composer shows Draft without revealing text. Expand to focus the title. Shift+Tab returns to the collapse control. A normal commit requires staged changes and a nonblank title. Amend announces the reviewed branch or detached HEAD and short commit ID. It can replace a message without staging files. Sign and Undo are separate actions.",
 			},
 		},
 	},
@@ -29,7 +29,7 @@ const meta = {
 		commitTitle: "Mark the west pier",
 		commitBody: "Add the missing label.",
 		isBusy: false,
-		isAmending: false,
+		amendPreview: null,
 		isCommitting: false,
 		isLoadingAmendMessage: false,
 		isSigningCommit: false,
@@ -108,7 +108,10 @@ export const Signing: Story = {
 };
 
 export const Amend: Story = {
-	args: { stagedCount: 0, isAmending: true },
+	args: {
+		stagedCount: 0,
+		amendPreview: { headReference: "refs/heads/harbor", hash: "a".repeat(40) },
+	},
 	play: async ({ canvas }) => {
 		await expectFullyVisible(await canvas.findByText(/Quinn Ellis/));
 		await expect(
@@ -117,8 +120,26 @@ export const Amend: Story = {
 		await expect(canvas.getByRole("status")).toHaveTextContent(
 			"changes its hash",
 		);
+		await expect(canvas.getByRole("status")).toHaveTextContent(
+			"harbor · aaaaaaaa",
+		);
 		await expect(
 			canvas.getByRole("button", { name: "Amend commit" }),
 		).toBeEnabled();
+	},
+};
+
+export const DetachedAmend: Story = {
+	globals: { theme: "Midnight" },
+	args: {
+		stagedCount: 0,
+		amendPreview: { headReference: "HEAD", hash: "b".repeat(40) },
+	},
+	play: async ({ canvas }) => {
+		await expectFullyVisible(await canvas.findByText(/Quinn Ellis/));
+		await expect(canvas.getByRole("status")).toHaveTextContent(
+			"Detached HEAD · bbbbbbbb",
+		);
+		await expectFits(canvas.getByRole("status"));
 	},
 };

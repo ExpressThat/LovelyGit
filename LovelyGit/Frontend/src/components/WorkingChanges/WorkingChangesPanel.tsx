@@ -97,7 +97,7 @@ export function WorkingChangesPanel({
 		discardWorkingChanges,
 		isBusy,
 		ignorePath,
-		isAmending,
+		amendPreview,
 		isCommitting,
 		isLoadingAmendMessage,
 		isSigningCommit,
@@ -216,13 +216,13 @@ export function WorkingChangesPanel({
 			{conflictFiles.length === 0 ? (
 				<CommitStagedForm
 					canCommit={
-						(paging?.stagedCount ?? stagedFiles.length) > 0 || isAmending
+						(paging?.stagedCount ?? stagedFiles.length) > 0 || !!amendPreview
 					}
 					commitBody={commitBody}
 					commitTitle={commitTitle}
 					isBusy={controlsBusy}
 					isExpanded={isCommitComposerOpen}
-					isAmending={isAmending}
+					amendPreview={amendPreview}
 					isCommitting={isCommitting}
 					isLoadingAmendMessage={isLoadingAmendMessage}
 					isSigningCommit={isSigningCommit}

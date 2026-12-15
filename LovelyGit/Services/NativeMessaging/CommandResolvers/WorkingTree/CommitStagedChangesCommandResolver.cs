@@ -46,7 +46,8 @@ internal sealed class CommitStagedChangesCommandResolver : CommandResponder<Comm
                     command.Arguments.Amend,
                     command.Arguments.Sign,
                     CancellationToken.None,
-                    command.Arguments.ExpectedHeadHash))
+                    command.Arguments.ExpectedHeadHash,
+                    command.Arguments.ExpectedHeadReference))
                 .ConfigureAwait(false);
             return Success(command);
         }

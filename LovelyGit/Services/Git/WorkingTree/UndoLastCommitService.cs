@@ -20,6 +20,7 @@ internal sealed class UndoLastCommitService
     public async Task<HeadCommitMessageResponse> UndoAsync(
         ResolveSavedCheckout resolve,
         string expectedHeadHash,
+        string expectedHeadReference,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -32,6 +33,8 @@ internal sealed class UndoLastCommitService
                 "HEAD changed after the undo confirmation opened. Review the latest commit and try again.");
         }
 
+        if (head.HeadReference != expectedHeadReference)
+            throw new InvalidOperationException("The branch changed. Reopen Undo to review the current branch.");
         if (head.FirstParentHash is null)
         {
             throw new InvalidOperationException(
@@ -43,6 +46,7 @@ internal sealed class UndoLastCommitService
                 paths,
                 head.Hash,
                 head.FirstParentHash,
+                head.HeadReference,
                 cancellationToken)
             .ConfigureAwait(false);
         return head;

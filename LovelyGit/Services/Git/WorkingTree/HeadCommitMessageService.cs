@@ -23,14 +23,14 @@ internal sealed class HeadCommitMessageService
         var objectFormat = await GitRepositoryDiscovery
             .ReadObjectFormatAsync(paths.GitDirectory, cancellationToken)
             .ConfigureAwait(false);
-        var headTarget = await GitHeadReader
-            .ResolveAsync(
+        var head = await GitHeadReader
+            .ReadAsync(
                 paths.WorktreeGitDirectory,
                 paths.GitDirectory,
                 objectFormat,
-                cancellationToken)
+                cancellationToken, forCommitEdit: true)
             .ConfigureAwait(false);
-        if (headTarget is not { } commitId)
+        if (head.Target is not { } commitId)
         {
             throw new InvalidOperationException("The repository does not have a commit to amend.");
         }
@@ -48,6 +48,7 @@ internal sealed class HeadCommitMessageService
         return new HeadCommitMessageResponse
         {
             Hash = commitId.ToString(),
+            HeadReference = head.ReviewReference,
             FirstParentHash = commit.ParentHashCount > 0
                 ? commit.GetParentHash(0).ToString()
                 : null,

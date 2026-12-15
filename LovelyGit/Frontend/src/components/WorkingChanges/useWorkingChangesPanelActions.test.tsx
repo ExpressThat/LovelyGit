@@ -29,9 +29,33 @@ describe("useWorkingChangesPanelActions amend state", () => {
 		expect(result.current.isSigningCommit).toBe(false);
 	});
 
+	it("keeps separate amend drafts when two branches share a tip", async () => {
+		const { result } = renderActions();
+		async function review(branch: string) {
+			await act(() => result.current.toggleAmend(false));
+			vi.mocked(loadHeadCommitMessage).mockResolvedValueOnce({
+				body: "Body",
+				headReference: `refs/heads/${branch}`,
+				firstParentHash: "b".repeat(40),
+				hash: "c".repeat(40),
+				parentCount: 1,
+				title: "Original",
+			});
+			await act(() => result.current.toggleAmend(true));
+		}
+		await review("first");
+		act(() => result.current.setCommitTitle("First edit"));
+		await review("other");
+		expect(result.current.commitTitle).toBe("Original");
+		act(() => result.current.setCommitTitle("Other edit"));
+		await review("first");
+		expect(result.current.commitTitle).toBe("First edit");
+	});
+
 	it("loads HEAD and restores the user's draft when amend is disabled", async () => {
 		vi.mocked(loadHeadCommitMessage).mockResolvedValueOnce({
 			body: "Existing body",
+			headReference: "refs/heads/main",
 			firstParentHash: "b".repeat(40),
 			hash: "a".repeat(40),
 			parentCount: 1,

@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from "react";
+import { type ReactNode, type Ref, useState } from "react";
 import {
 	MinusSquare,
 	RefreshCw,
@@ -109,6 +109,7 @@ export function ActionButton({
 	ariaLabel,
 	buttonRef,
 	disabled,
+	preserveFocus = false,
 	icon,
 	label,
 	onClick,
@@ -116,17 +117,26 @@ export function ActionButton({
 	ariaLabel?: string;
 	buttonRef?: Ref<HTMLButtonElement>;
 	disabled: boolean;
+	preserveFocus?: boolean;
 	icon: ReactNode;
 	label: string;
 	onClick: () => void;
 }) {
+	const [focused, setFocused] = useState(false);
+	// Native disabled drops focus. Keep an already focused action inert while
+	// status refreshes, then resume normal tab order as soon as it is ready.
+	const suspended = preserveFocus && focused && disabled;
 	return (
 		<button
 			aria-label={ariaLabel}
-			className="inline-flex h-7 items-center gap-1.5 rounded-md border bg-background px-2 text-xs font-medium text-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40"
-			disabled={disabled}
-			onClick={onClick}
+			aria-disabled={suspended || undefined}
+			className="inline-flex h-7 items-center gap-1.5 rounded-md border bg-background px-2 text-xs font-medium text-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 aria-disabled:pointer-events-none aria-disabled:opacity-40"
+			disabled={disabled && !suspended}
+			onBlur={preserveFocus ? () => setFocused(false) : undefined}
+			onClick={disabled ? undefined : onClick}
+			onFocus={preserveFocus ? () => setFocused(true) : undefined}
 			ref={buttonRef}
+			tabIndex={suspended ? -1 : undefined}
 			type="button"
 		>
 			{icon}

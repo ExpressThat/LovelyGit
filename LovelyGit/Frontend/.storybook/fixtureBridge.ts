@@ -118,6 +118,7 @@ export async function requestNativeMessage(
 			};
 		case "GetHeadCommitMessage":
 			return {
+				headReference: "refs/heads/harbor",
 				hash: "a".repeat(40),
 				firstParentHash: "b".repeat(40),
 				parentCount: 1,

@@ -115,7 +115,14 @@ describe("CommitStagedForm", () => {
 	});
 
 	it("describes the rewritten hash and changes the primary action", () => {
-		renderForm({ isAmending: true });
+		renderForm({
+			amendPreview: {
+				hash: "a".repeat(40),
+				headReference: "refs/heads/feature/harbor",
+			},
+		});
+		expect(screen.getByRole("status")).toHaveTextContent("feature/harbor");
+		expect(screen.getByRole("status")).toHaveTextContent("aaaaaaaa");
 
 		expect(
 			screen.getByText(
@@ -166,6 +173,23 @@ describe("CommitStagedForm", () => {
 		expect(onUndo).toHaveBeenCalledOnce();
 	});
 
+	it("keeps focus on Undo across a second status refresh without allowing another undo", async () => {
+		const user = userEvent.setup();
+		const props = formProps();
+		const { rerender } = render(<CommitStagedForm {...props} />);
+		const undo = screen.getByRole("button", { name: "Undo last commit" });
+		await user.click(undo);
+		rerender(<CommitStagedForm {...props} isBusy />);
+		expect(undo).toHaveAttribute("aria-disabled", "true");
+		expect(undo).toHaveFocus();
+		await user.keyboard("{Enter} ");
+		expect(props.onUndo).toHaveBeenCalledTimes(1);
+		rerender(<CommitStagedForm {...props} />);
+		expect(undo).toHaveFocus();
+		await user.keyboard("{Enter}");
+		expect(props.onUndo).toHaveBeenCalledTimes(2);
+	});
+
 	it("allows signing to be overridden for this commit", async () => {
 		const user = userEvent.setup();
 		const onSigningChange = vi.fn();
@@ -188,7 +212,7 @@ function formProps() {
 		canCommit: true,
 		commitBody: "Body",
 		commitTitle: "Title",
-		isAmending: false,
+		amendPreview: null,
 		isBusy: false,
 		isCommitting: false,
 		isLoadingAmendMessage: false,

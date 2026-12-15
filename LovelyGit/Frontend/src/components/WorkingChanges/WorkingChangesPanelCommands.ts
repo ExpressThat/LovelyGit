@@ -102,6 +102,7 @@ function indexSuccessMessage(
 export async function commitStagedChanges({
 	amend,
 	expectedHeadHash,
+	expectedHeadReference,
 	changes,
 	commitBody,
 	commitTitle,
@@ -114,6 +115,7 @@ export async function commitStagedChanges({
 }: {
 	amend: boolean;
 	expectedHeadHash: string | null;
+	expectedHeadReference: string | null;
 	changes: WorkingTreeChangesResponse | null;
 	commitBody: string;
 	commitTitle: string;
@@ -132,7 +134,7 @@ export async function commitStagedChanges({
 		return;
 	}
 
-	if (amend && !expectedHeadHash) {
+	if (amend && (!expectedHeadHash || !expectedHeadReference)) {
 		setActionError("Load a valid commit preview before amending.");
 		return;
 	}
@@ -146,6 +148,7 @@ export async function commitStagedChanges({
 				arguments: {
 					amend,
 					expectedHeadHash,
+					expectedHeadReference,
 					body: commitBody,
 					repositoryId,
 					sign,

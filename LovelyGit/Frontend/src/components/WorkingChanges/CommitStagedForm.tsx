@@ -1,4 +1,4 @@
-import { type Ref, useId } from "react";
+import { useId } from "react";
 import {
 	ChevronDown,
 	ChevronUp,
@@ -10,6 +10,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { AnimatePresence, motion, useReducedMotion } from "@/lib/motion";
 import { CommitIdentityControl } from "./CommitIdentityControl";
+import type { CommitStagedFormProps } from "./CommitStagedFormProps";
 import { COMMIT_TITLE_LIMIT, commitTitleGuidance } from "./commitTitleGuidance";
 import { useComposerFocus } from "./useComposerFocus";
 import { ActionButton } from "./WorkingChangesPanelParts";
@@ -20,7 +21,7 @@ export function CommitStagedForm({
 	commitTitle,
 	isBusy,
 	isExpanded = true,
-	isAmending,
+	amendPreview,
 	isCommitting,
 	isLoadingAmendMessage,
 	isSigningCommit,
@@ -34,27 +35,8 @@ export function CommitStagedForm({
 	repositoryId,
 	stagedCount = 0,
 	undoButtonRef,
-}: {
-	canCommit: boolean;
-	commitBody: string;
-	commitTitle: string;
-	isBusy: boolean;
-	isExpanded?: boolean;
-	isAmending: boolean;
-	isCommitting: boolean;
-	isLoadingAmendMessage: boolean;
-	isSigningCommit: boolean;
-	onAmendChange: (enabled: boolean) => void;
-	onCommit: () => void;
-	onCommitBodyChange: (value: string) => void;
-	onCommitTitleChange: (value: string) => void;
-	onExpandedChange?: (expanded: boolean) => void;
-	onSigningChange: (enabled: boolean) => void;
-	onUndo: () => void;
-	repositoryId: string;
-	stagedCount?: number;
-	undoButtonRef?: Ref<HTMLButtonElement>;
-}) {
+}: CommitStagedFormProps) {
+	const isAmending = !!amendPreview;
 	const focus = useComposerFocus(isExpanded, onExpandedChange);
 	const reduceMotion = useReducedMotion();
 	const formId = useId();
@@ -196,7 +178,18 @@ export function CommitStagedForm({
 						exit={{ opacity: 0, y: reduceMotion ? 0 : -3 }}
 						initial={{ opacity: 0, y: reduceMotion ? 0 : -3 }}
 					>
-						Amending replaces the current commit and changes its hash.
+						<span className="block break-all font-mono text-primary">
+							<bdi>
+								{amendPreview.headReference === "HEAD"
+									? "Detached HEAD"
+									: amendPreview.headReference.slice("refs/heads/".length)}
+							</bdi>
+							{" · "}
+							{amendPreview.hash.slice(0, 8)}
+						</span>
+						<span>
+							Amending replaces the current commit and changes its hash.
+						</span>
 					</motion.p>
 				) : null}
 			</AnimatePresence>
@@ -225,6 +218,7 @@ export function CommitStagedForm({
 					icon={<Undo2 aria-hidden="true" size={14} />}
 					label="Undo last commit"
 					onClick={onUndo}
+					preserveFocus
 				/>
 				<ActionButton
 					disabled={isBusy || !canCommit || commitTitle.trim().length === 0}

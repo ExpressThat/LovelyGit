@@ -88,7 +88,7 @@ it("passes the reviewed amend draft only after consent and shows errors on retry
 	expect(screen.getByRole("alert")).toHaveTextContent(
 		"Worktree contains changes",
 	);
-	expect(getCommitDraft(id).amend?.title).toBe("Edited");
+	expect(getCommitDraft(id).amend?.get("HEAD")?.title).toBe("Edited");
 	await user.click(force());
 	await user.click(remove());
 	expect(onConfirm).toHaveBeenLastCalledWith(true, getCommitDraft(id));

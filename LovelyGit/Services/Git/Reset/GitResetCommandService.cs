@@ -41,18 +41,22 @@ internal sealed class GitResetCommandService
         GitRepositoryPaths paths,
         string currentCommitHash,
         string parentCommitHash,
+        string expectedHeadReference,
         CancellationToken cancellationToken)
     {
+        await resolve.RecheckAsync(paths, cancellationToken).ConfigureAwait(false);
         var branchName = await EnsureResetAllowedAsync(paths, cancellationToken)
             .ConfigureAwait(false);
-        await resolve.RecheckAsync(paths, cancellationToken).ConfigureAwait(false);
+        var reference = $"refs/heads/{branchName}";
+        if (reference != expectedHeadReference)
+            throw new InvalidOperationException("The branch changed. Reopen Undo to review the current branch.");
         await _operations.ExecuteRequiredBufferedAsync(
             $"Undo last commit on {branchName}",
             [
                 "update-ref",
                 "-m",
                 "reset: undo last commit",
-                "HEAD",
+                reference,
                 NormalizeCommitHash(parentCommitHash),
                 NormalizeCommitHash(currentCommitHash),
             ],

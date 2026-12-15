@@ -35,7 +35,10 @@ export function UndoLastCommitDialog({
 	preview: HeadCommitMessageResponse | null;
 }) {
 	const reduceMotion = useReducedMotion();
-	const canUndo = Boolean(preview?.firstParentHash);
+	const branch = preview?.headReference?.startsWith("refs/heads/")
+		? preview.headReference.slice("refs/heads/".length)
+		: null;
+	const canUndo = Boolean(branch && preview?.firstParentHash);
 	const contentTransition = { duration: reduceMotion ? 0 : 0.1 };
 	return (
 		<AlertDialog onOpenChange={(open) => !open && onClose()} open={isOpen}>
@@ -65,11 +68,17 @@ export function UndoLastCommitDialog({
 					) : preview ? (
 						<motion.div
 							animate={{ opacity: 1, y: 0 }}
-							className="grid gap-1 rounded-md border bg-card p-3"
+							className="grid min-w-0 gap-1 rounded-md border bg-card p-3"
 							initial={{ opacity: 0, y: reduceMotion ? 0 : 4 }}
 							key={preview.hash}
 							transition={contentTransition}
 						>
+							<div
+								role="status"
+								className="break-all font-mono text-xs text-primary"
+							>
+								<bdi>{branch ?? "Detached HEAD"}</bdi>
+							</div>
 							<div className="flex min-w-0 items-center gap-2">
 								<GitCommitHorizontal className="size-4 shrink-0 text-primary" />
 								<span
@@ -91,15 +100,19 @@ export function UndoLastCommitDialog({
 								</p>
 							) : null}
 							{preview.parentCount > 1 ? (
-								<p className="text-amber-600 text-xs dark:text-amber-400">
+								<p className="text-xs font-medium text-foreground">
 									This merge commit will move to its first parent.
 								</p>
 							) : null}
 						</motion.div>
 					) : null}
 				</AnimatePresence>
-				{preview && !canUndo ? (
-					<p className="rounded-md border border-amber-500/30 bg-amber-500/10 p-2 text-amber-700 text-xs dark:text-amber-300">
+				{preview && !branch ? (
+					<p role="status" className="text-sm text-muted-foreground">
+						Check out a local branch before undoing a commit.
+					</p>
+				) : preview && !canUndo ? (
+					<p className="rounded-md border bg-muted p-2 text-xs text-foreground">
 						The initial commit has no parent and cannot be undone.
 					</p>
 				) : null}
@@ -110,7 +123,10 @@ export function UndoLastCommitDialog({
 					</p>
 				) : null}
 				{error ? (
-					<p className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-destructive text-xs">
+					<p
+						role="alert"
+						className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-destructive text-xs"
+					>
 						{error}
 					</p>
 				) : null}

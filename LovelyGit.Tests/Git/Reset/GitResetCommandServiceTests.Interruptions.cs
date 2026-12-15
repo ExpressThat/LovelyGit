@@ -93,7 +93,7 @@ public sealed partial class GitResetCommandServiceTests
                     "reset" => original.Service.ResetCurrentBranchToCommitAsync(
                         Resolve, original.FirstCommitHash, GitResetMode.Hard, default),
                     "undo" => new UndoLastCommitService(new HeadCommitMessageService(), original.Service)
-                        .UndoAsync(Resolve, original.SecondCommitHash, default),
+                        .UndoAsync(Resolve, original.SecondCommitHash, "refs/heads/main", default),
                     "review" => WorkingTreeIndexService.ReviewDiscardAsync(Resolve, files, default),
                     _ => service.DiscardChangesAsync(Resolve, files, default, review),
                 };

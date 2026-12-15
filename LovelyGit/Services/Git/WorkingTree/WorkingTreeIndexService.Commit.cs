@@ -13,7 +13,8 @@ internal sealed partial class WorkingTreeIndexService
         bool amend,
         bool sign,
         CancellationToken cancellationToken,
-        string? expectedHeadHash = null)
+        string? expectedHeadHash = null,
+        string? expectedHeadReference = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var trimmedTitle = title.Trim();
@@ -36,14 +37,18 @@ internal sealed partial class WorkingTreeIndexService
                 .ReadObjectFormatAsync(repositoryPaths.GitDirectory, cancellationToken)
                 .ConfigureAwait(false);
             await resolve.RecheckAsync(repositoryPaths, cancellationToken).ConfigureAwait(false);
-            var current = await GitHeadReader.ResolveAsync(
-                repositoryPaths.WorktreeGitDirectory, repositoryPaths.GitDirectory, format, cancellationToken)
+            var current = await GitHeadReader.ReadAsync(
+                repositoryPaths.WorktreeGitDirectory, repositoryPaths.GitDirectory, format, cancellationToken,
+                forCommitEdit: true)
                 .ConfigureAwait(false);
-            if (current != expected)
+            if (current.Target != expected)
             {
                 throw new InvalidOperationException(
                     "HEAD changed since you opened the preview. Turn Amend off and on to review the latest commit.");
             }
+            if (current.ReviewReference != expectedHeadReference)
+                throw new InvalidOperationException(
+                    "The branch changed. Turn Amend off and on to review the current branch before amending.");
         }
 
         var result = await _gitCliService

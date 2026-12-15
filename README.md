@@ -51,7 +51,9 @@ When discarding a mix of tracked and untracked files, LovelyGit restores the tra
 
 Open **Working Changes** and expand **Commit staged changes**. Your title and body stay in memory for that repository when you collapse the composer, close the panel, switch tabs, or temporarily lose the folder. Look for **Draft** when you return. A failed commit keeps the text for retry. A successful commit clears the submitted draft, even if refreshing the graph fails.
 
-Enable **Amend last commit** to review HEAD. Switching it off restores your regular draft. Reopening the panel starts in normal mode. Enable Amend again to resume edits for the same commit. LovelyGit checks the previewed hash immediately before starting Git and asks you to review again if HEAD has changed.
+Enable **Amend last commit** to review the branch and short commit ID. Switching it off restores your regular draft. Reopening the panel starts in normal mode. Enable Amend again to resume the draft for that branch and commit. Two branches pointing to the same commit keep separate amend drafts. If you switch branches elsewhere, turn Amend off and on again to review the new target. An amend reviewed on a detached HEAD leaves local branches untouched.
+
+Choose **Undo last commit** to review the branch, commit and message. **Cancel** receives focus first. Press Escape to cancel or Tab to **Undo commit** and press Enter to confirm. Undo moves the reviewed branch to its first parent and keeps the changes staged. It is unavailable on a detached HEAD or an initial commit. If the branch or commit changed, close the dialog and reopen it to review again.
 
 If a commit times out, Git may still be running a hook or waiting for a signature. Check the commit history before retrying.
 

@@ -21,8 +21,27 @@ export function useUndoLastCommit({
 	const returnFocusRef = useRef<HTMLElement | null>(null);
 	const restoreAfterMutationRef = useRef(false);
 	const triggerRef = useRef<HTMLButtonElement>(null);
+	const generation = useRef(0);
+	const activeRepository = useRef<string | null>(null);
+
+	useLayoutEffect(() => {
+		activeRepository.current = repositoryId;
+		setPreview(null);
+		setIsLoading(false);
+		setIsUndoing(false);
+		setError(null);
+		setIsOpen(false);
+		return () => {
+			activeRepository.current = null;
+			generation.current++;
+			returnFocusRef.current = null;
+			restoreAfterMutationRef.current = false;
+		};
+	}, [repositoryId]);
 
 	const closeDialog = (clearFocus = true) => {
+		generation.current++;
+		setIsLoading(false);
 		setIsOpen(false);
 		restoreUndoFocus(triggerRef, returnFocusRef, clearFocus);
 	};
@@ -35,6 +54,8 @@ export function useUndoLastCommit({
 	}, [isOpen, isUndoing]);
 
 	const open = async () => {
+		if (activeRepository.current !== repositoryId || isUndoing) return;
+		const request = ++generation.current;
 		returnFocusRef.current =
 			document.activeElement instanceof HTMLElement
 				? document.activeElement
@@ -48,18 +69,28 @@ export function useUndoLastCommit({
 				commandType: "GetHeadCommitMessage",
 				arguments: { repositoryId },
 			});
+			if (request !== generation.current) return;
 			if (!message)
 				throw new Error("The repository does not have a commit to undo.");
 			setPreview(message);
 		} catch (reason) {
-			setError(errorMessage(reason, "Failed to load the last commit."));
+			if (request === generation.current)
+				setError(errorMessage(reason, "Failed to load the last commit."));
 		} finally {
-			setIsLoading(false);
+			if (request === generation.current) setIsLoading(false);
 		}
 	};
 
 	const confirm = async () => {
-		if (!preview?.firstParentHash || isUndoing) return;
+		if (
+			activeRepository.current !== repositoryId ||
+			!isOpen ||
+			!preview?.firstParentHash ||
+			!preview.headReference?.startsWith("refs/heads/") ||
+			isUndoing
+		)
+			return;
+		const request = generation.current;
 		setIsUndoing(true);
 		setError(null);
 		try {
@@ -68,11 +99,13 @@ export function useUndoLastCommit({
 					commandType: "UndoLastCommit",
 					arguments: {
 						expectedHeadHash: preview.hash,
+						expectedHeadReference: preview.headReference,
 						repositoryId,
 					},
 				},
 				{ timeoutMs: gitMutationTimeoutMs },
 			);
+			if (request !== generation.current) return;
 			if (!message) throw new Error("Git did not return the undone commit.");
 			restoreAfterMutationRef.current = true;
 			setIsOpen(false);
@@ -83,9 +116,10 @@ export function useUndoLastCommit({
 				// The undo is already authoritative. Refresh state owns its own error UI.
 			}
 		} catch (reason) {
-			setError(errorMessage(reason, "Failed to undo the last commit."));
+			if (request === generation.current)
+				setError(errorMessage(reason, "Failed to undo the last commit."));
 		} finally {
-			setIsUndoing(false);
+			if (request === generation.current) setIsUndoing(false);
 		}
 	};
 
