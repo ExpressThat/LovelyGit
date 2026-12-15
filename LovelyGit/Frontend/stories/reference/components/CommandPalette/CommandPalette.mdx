@@ -8,11 +8,13 @@ import code from "@/components/CommandPalette/CommandPalette.tsx?raw";
 
 <SourceReference source="src/components/CommandPalette/CommandPalette.tsx" />
 
-**Composes**  `CommandPaletteList`, `Dialog`, `DialogContent`, `DialogDescription`, `DialogHeader`, `DialogTitle`, `Input`, `Search`
+**Composes**  `Button`, `CommandPaletteList`, `Dialog`, `DialogContent`, `DialogDescription`, `DialogHeader`, `DialogTitle`, `Input`, `Search`
 
-**Accessibility attributes**  `aria-hidden`, `aria-label`
+**Explicit roles**  `alert`, `status`
 
-**Event bindings**  `onActiveIndexChange`, `onInput`, `onKeyDown`, `onOpenChange`
+**Accessibility attributes**  `aria-atomic`, `aria-hidden`, `aria-label`, `aria-pressed`
+
+**Event bindings**  `onActiveIndexChange`, `onClick`, `onInput`, `onKeyDown`, `onOpenChange`
 
 ## Implementation
 

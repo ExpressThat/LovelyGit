@@ -1,5 +1,5 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { motion, useReducedMotion } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { PaletteItem } from "./commandPaletteItems";
@@ -12,10 +12,12 @@ const resultsClass =
 
 export function CommandPaletteList({
 	activeIndex,
+	empty = "No matching commands",
 	items,
 	onActiveIndexChange,
 }: {
 	activeIndex: number;
+	empty?: ReactNode;
 	items: PaletteItem[];
 	onActiveIndexChange: (index: number) => void;
 }) {
@@ -31,7 +33,7 @@ export function CommandPaletteList({
 	if (items.length === 0) {
 		return (
 			<div className="px-3 py-8 text-center text-sm text-muted-foreground">
-				No matching commands
+				{empty}
 			</div>
 		);
 	}
@@ -72,12 +74,13 @@ function VirtualPaletteItems({
 		count: items.length,
 		estimateSize: () => ESTIMATED_ROW_HEIGHT,
 		getScrollElement: () => scrollRef.current,
-		initialOffset: activeIndex * ESTIMATED_ROW_HEIGHT,
+		initialOffset: Math.max(0, activeIndex) * ESTIMATED_ROW_HEIGHT,
 		overscan: 3,
 	});
 	useEffect(() => {
-		virtualizer.scrollToIndex(activeIndex, { align: "auto" });
-	}, [activeIndex, virtualizer]);
+		if (items[activeIndex])
+			virtualizer.scrollToIndex(activeIndex, { align: "auto" });
+	}, [activeIndex, items, virtualizer]);
 	const measuredRows = virtualizer.getVirtualItems();
 	const initialStart = Math.min(
 		Math.max(0, activeIndex - Math.floor(INITIAL_WINDOW / 2)),
@@ -145,7 +148,9 @@ function PaletteRow({
 			data-command-palette-row
 			disabled={item.disabled}
 			onClick={item.run}
-			onMouseEnter={onHover}
+			onFocus={onHover}
+			onPointerMove={item.disabled ? undefined : onHover}
+			title={item.repositoryName !== undefined ? item.description : undefined}
 			type="button"
 			whileTap={reduceMotion ? undefined : { scale: 0.99 }}
 		>
@@ -153,10 +158,13 @@ function PaletteRow({
 				aria-hidden="true"
 				className="size-4 shrink-0 text-muted-foreground"
 			/>
-			<span className="min-w-0">
+			<span className="min-w-0 flex-1">
 				<span className="block truncate text-sm font-medium">{item.label}</span>
-				<span className="block truncate text-xs text-muted-foreground">
-					{item.description}
+				<span
+					dir={item.repositoryName !== undefined ? "rtl" : undefined}
+					className="block truncate text-left text-xs text-muted-foreground"
+				>
+					<bdi>{item.description}</bdi>
 				</span>
 			</span>
 		</motion.button>

@@ -11,6 +11,12 @@ LovelyGit is a desktop Git client for Windows, macOS and Linux. Start with the c
 - Stage files, hunks or individual lines. Commit, amend, stash, compare branches and resolve conflicts in the same workspace.
 - Manage worktrees, interactive rebases, remotes, tags, submodules, sparse checkout and Git LFS.
 
+### Switch repositories from the keyboard
+
+Open the command palette with **Ctrl+K** or **⌘K**. Type `@` or select **Repositories** to hide actions. Type a name or part of a path, then use **↑** and **↓** to choose a tab. **Enter** switches to it and **Escape** keeps your current tab.
+
+For example, `@harbor` puts **Harbor** ahead of **Harbor Docs**. If two projects share a name, try `@team/harbor` or `@harbor team`. Either slash style works. To search for a name that starts with `@`, type it twice.
+
 ### Resume a commit draft
 
 Open **Working Changes** and expand **Commit staged changes**. Your title and body stay in memory for that repository when you collapse the composer, close the panel, switch tabs, or temporarily lose the folder. Look for **Draft** when you return. A failed commit keeps the text for retry. A successful commit clears the submitted draft, even if refreshing the graph fails.

@@ -23,6 +23,18 @@ export const sampleRepository: KnownGitRepository = {
 	path: "Z:/Work/Harbor",
 };
 
+let savedRepositories: () => Promise<KnownGitRepository[]> = async () => [
+	sampleRepository,
+];
+
+export function setSavedRepositoryFixture(load: typeof savedRepositories) {
+	const previous = savedRepositories;
+	savedRepositories = load;
+	return () => {
+		savedRepositories = previous;
+	};
+}
+
 // This entry point replaces the desktop bridge only in the story renderer.
 // Unsupported actions fail locally even if a desktop host is running.
 export async function requestNativeMessage(
@@ -142,7 +154,7 @@ export async function requestNativeMessage(
 			return manageStash(body);
 		case "KnownGitRepositorys":
 			return {
-				repositories: [sampleRepository],
+				repositories: await savedRepositories(),
 				compactRepositoriesGzipBase64: null,
 			};
 		case "GetAllSettings":

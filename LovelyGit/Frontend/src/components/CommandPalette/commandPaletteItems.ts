@@ -14,8 +14,12 @@ import {
 	SquareTerminal,
 } from "@/components/icons/lovelyIcons";
 import type { KnownGitRepository } from "@/generated/types";
+import { toast } from "@/lib/toast";
+
+export { filterPaletteItems } from "./paletteSearch";
 
 export type PaletteItem = {
+	repositoryName?: string;
 	description: string;
 	disabled?: boolean;
 	icon: typeof Search;
@@ -49,6 +53,18 @@ export function createPaletteItems(options: ItemOptions): PaletteItem[] {
 		options.onClose();
 		void action();
 	};
+	const switchTab = (id: string | null) =>
+		run(async () => {
+			try {
+				await options.setCurrentRepositoryId(id);
+			} catch (error) {
+				toast.error(
+					error instanceof Error
+						? error.message
+						: "Could not switch repositories.",
+				);
+			}
+		});
 	const needsRepository = !options.currentRepositoryId;
 	return [
 		{
@@ -155,28 +171,18 @@ export function createPaletteItems(options: ItemOptions): PaletteItem[] {
 			description: "Open, clone, or initialize another repository",
 			keywords: "repository clone init",
 			icon: Plus,
-			run: run(() => options.setCurrentRepositoryId(null)),
+			run: switchTab(null),
 		},
 		...options.repositories.map((repository) => ({
 			id: `repo:${repository.id}`,
 			label: `Switch to ${repository.name || "repository"}`,
 			description: repository.path ?? "",
-			keywords: "repository tab open",
+			keywords: "switch to repository tab open",
+			repositoryName: repository.name || "repository",
 			icon: FolderGit2,
-			run: run(() => options.setCurrentRepositoryId(repository.id)),
+			run: switchTab(repository.id),
 		})),
 	];
-}
-
-export function filterPaletteItems(items: PaletteItem[], query: string) {
-	const terms = query.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean);
-	return terms.length === 0
-		? items
-		: items.filter((item) => {
-				const text =
-					`${item.label} ${item.description} ${item.keywords}`.toLocaleLowerCase();
-				return terms.every((term) => text.includes(term));
-			});
 }
 
 export function nextEnabledItem(
@@ -185,6 +191,7 @@ export function nextEnabledItem(
 	direction: 1 | -1,
 ) {
 	if (items.length === 0) return 0;
+	if (index < 0 && direction < 0) index = 0;
 	for (let offset = 1; offset <= items.length; offset++) {
 		const candidate =
 			(index + direction * offset + items.length) % items.length;
