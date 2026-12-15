@@ -10,6 +10,7 @@ import {
 } from "react";
 import type { KnownGitRepository } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
+import { invalidateRepositoryView } from "@/lib/invalidateRepositoryView";
 import { expandKnownRepositories } from "@/lib/knownRepositoriesPayload";
 import {
 	initSettingsStore,
@@ -80,6 +81,7 @@ export function RepositoryProvider({ children }: { children: ReactNode }) {
 	}, []);
 
 	const reconcileRepositoryRemoval = useCallback((repositoryId: string) => {
+		invalidateRepositoryView(repositoryId);
 		pendingChanges.current?.set(repositoryId, null);
 		setRepositories((current) =>
 			current.filter((repository) => repository.id !== repositoryId),
@@ -99,6 +101,7 @@ export function RepositoryProvider({ children }: { children: ReactNode }) {
 		[reconcileRepositoryRemoval],
 	);
 	const reconcileRepository = useCallback((repository: KnownGitRepository) => {
+		invalidateRepositoryView(repository.id);
 		pendingChanges.current?.set(repository.id, repository);
 		setRepositories((current) => upsertRepository(current, repository));
 	}, []);

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
 	ChevronLeft,
 	ChevronRight,
@@ -62,6 +62,19 @@ export function RefsPanel({
 		width: savedWidth,
 	});
 	const [query, setQuery] = useState("");
+	const filterInput = useRef<HTMLInputElement>(null);
+	const toggleButton = useRef<HTMLButtonElement>(null);
+	const focusWhenOpen = useRef<boolean | null>(null);
+	const toggle = () => {
+		focusWhenOpen.current = !isOpen;
+		void setSetting("CommitGraphRefsPanelOpen", !isOpen);
+	};
+	useLayoutEffect(() => {
+		if (focusWhenOpen.current === isOpen) {
+			focusWhenOpen.current = null;
+			toggleButton.current?.focus();
+		}
+	}, [isOpen]);
 	const sections = useMemo(
 		() =>
 			buildRefPanelSections({
@@ -89,8 +102,10 @@ export function RefsPanel({
 		return (
 			<aside className="flex w-9 shrink-0 justify-center border-r bg-sidebar py-2">
 				<Button
+					ref={toggleButton}
+					aria-expanded={false}
 					aria-label="Show refs panel"
-					onClick={() => void setSetting("CommitGraphRefsPanelOpen", true)}
+					onClick={toggle}
 					size="icon-sm"
 					title="Show refs panel"
 					variant="ghost"
@@ -112,13 +127,17 @@ export function RefsPanel({
 				onResizeBy={resize.resizeBy}
 				side="right"
 			/>
-			<header className="flex h-[34px] items-center justify-between border-b px-2">
+			{/* Keep controls clear of the inner 16px of the resize handle at every font size. */}
+			<header className="flex h-[34px] items-center justify-between border-b pl-2 pr-[20px]">
 				<h2 className="text-xs font-semibold uppercase text-muted-foreground">
 					Refs
 				</h2>
 				<Button
+					ref={toggleButton}
+					aria-expanded={true}
 					aria-label="Hide refs panel"
-					onClick={() => void setSetting("CommitGraphRefsPanelOpen", false)}
+					className="size-[24px]"
+					onClick={toggle}
 					size="icon-xs"
 					title="Hide refs panel"
 					variant="ghost"
@@ -126,7 +145,7 @@ export function RefsPanel({
 					<ChevronLeft aria-hidden="true" />
 				</Button>
 			</header>
-			<div className="border-b p-2">
+			<div className="border-b py-2 pl-2 pr-[20px]">
 				<div className="relative">
 					<Search
 						aria-hidden="true"
@@ -134,8 +153,9 @@ export function RefsPanel({
 						size={14}
 					/>
 					<Input
+						ref={filterInput}
 						aria-label="Filter refs"
-						className="h-7 rounded-md pl-7 pr-7 text-xs"
+						className="h-7 min-h-[28px] rounded-md pl-7 pr-[32px] text-xs"
 						onChange={(event) => setQuery(event.currentTarget.value)}
 						onInput={(event) => setQuery(event.currentTarget.value)}
 						placeholder="Filter refs"
@@ -144,8 +164,11 @@ export function RefsPanel({
 					{query ? (
 						<Button
 							aria-label="Clear ref filter"
-							className="absolute right-1 top-1/2 size-5 -translate-y-1/2"
-							onClick={() => setQuery("")}
+							className="absolute right-1 top-1/2 size-[24px] -translate-y-1/2"
+							onClick={() => {
+								setQuery("");
+								filterInput.current?.focus();
+							}}
 							size="icon-xs"
 							title="Clear ref filter"
 							type="button"

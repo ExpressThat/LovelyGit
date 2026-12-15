@@ -22,6 +22,9 @@ export async function requestNativeMessage(
 		case "InitializeRepository": {
 			const { directoryName, parentPath } =
 				body as NativeRequestBodies[typeof command];
+			if (`${parentPath}/${directoryName}` === sampleRepository.path) {
+				return sampleRepository;
+			}
 			return {
 				id: "41372440-172c-477c-a06e-c7a9797aedcd",
 				name: directoryName,

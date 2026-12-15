@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { invalidateCommitGraphSession } from "@/components/CommitGraph/hooks/commitGraphSession";
-import { invalidateCachedWorkingTreeChanges } from "@/components/WorkingChanges/workingTreeChangesCache";
-import { invalidateWorkingTreeSummary } from "@/components/WorkingChanges/workingTreeSummaryCache";
 import { sendRequestWithResponse } from "@/lib/commands";
+import { invalidateRepositoryView } from "@/lib/invalidateRepositoryView";
 import { subscribeToRepositoryFailures } from "@/lib/repositoryCommandFailures";
 
 type Access = {
@@ -39,9 +37,7 @@ export function useRepositoryAvailability(repositoryId: string | null) {
 			} catch (error) {
 				if (!active) return;
 				ready = false;
-				invalidateCommitGraphSession(repositoryId);
-				invalidateCachedWorkingTreeChanges(repositoryId);
-				invalidateWorkingTreeSummary(repositoryId);
+				invalidateRepositoryView(repositoryId);
 				setAccess({
 					id: repositoryId,
 					error:

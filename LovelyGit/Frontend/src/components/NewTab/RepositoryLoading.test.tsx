@@ -7,6 +7,11 @@ import {
 	RepositoryProvider,
 	useRepositoryContext,
 } from "@/lib/repositoryContext";
+import {
+	clearRepositoryRefsCache,
+	getCachedRepositoryRefs,
+	setCachedRepositoryRefs,
+} from "@/lib/repositoryRefsCache";
 import { RecentRepositories } from "./RecentRepositories";
 
 const mocks = vi.hoisted(() => ({ send: vi.fn(), save: vi.fn() }));
@@ -70,7 +75,36 @@ function pendingList() {
 	return { resolve, reject };
 }
 
-beforeEach(() => vi.resetAllMocks());
+beforeEach(() => {
+	vi.resetAllMocks();
+	clearRepositoryRefsCache();
+});
+
+it("drops stale branch data when a saved folder is recreated or removed", async () => {
+	mocks.send.mockResolvedValueOnce({ repositories: [harbor, ridge] });
+	const user = setup();
+	await screen.findByTitle("Z:/Ridge");
+	const cached = {
+		currentBranchName: "deleted",
+		refs: [],
+		compactRefsGzipBase64: null,
+		branchUpstreams: [],
+		isTagLimitReached: false,
+		remotePrefixes: [],
+		stashes: [],
+		tagLimit: 100,
+		worktrees: [],
+	};
+	setCachedRepositoryRefs(ridge.id, cached);
+	setCachedRepositoryRefs(harbor.id, cached);
+	await user.click(screen.getByRole("button", { name: "Add Ridge" }));
+	expect(screen.getByText("2 of 2")).toBeVisible();
+	expect(getCachedRepositoryRefs(ridge.id)).toBeNull();
+	expect(getCachedRepositoryRefs(harbor.id)).toBe(cached);
+	await user.click(screen.getByRole("button", { name: "Forget Harbor" }));
+	expect(getCachedRepositoryRefs(harbor.id)).toBeNull();
+	expect(screen.getByText("1 of 1")).toBeVisible();
+});
 
 it("reports loading and failure, retains the saved selection, and recovers on retry", async () => {
 	const first = pendingList();

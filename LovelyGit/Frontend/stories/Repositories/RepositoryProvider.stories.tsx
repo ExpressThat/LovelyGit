@@ -1,0 +1,96 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
+import { expect, waitFor } from "storybook/test";
+import { NewTab } from "@/components/NewTab/NewTab";
+import { RepositoryUnavailable } from "@/components/RepositoryUnavailable";
+import {
+	RepositoryProvider,
+	useRepositoryContext,
+} from "@/lib/repositoryContext";
+
+function Recovery() {
+	const { currentRepository, isLoadingRepositories } = useRepositoryContext();
+	const [online, setOnline] = useState(false);
+	if (isLoadingRepositories) return <p role="status">Loading repositories…</p>;
+	if (!currentRepository) return <NewTab />;
+	if (online) return <p role="status">Reopened {currentRepository.path}</p>;
+	return (
+		<RepositoryUnavailable
+			error="Drive offline"
+			checking={false}
+			retry={() => setOnline(true)}
+		/>
+	);
+}
+
+const meta = {
+	title: "Repositories/RepositoryProvider",
+	component: RepositoryProvider,
+	parameters: {
+		docs: {
+			description: {
+				component:
+					"Owns the saved repository list and current selection. Opening a different folder leaves offline entries available. Confirming removal forgets only the saved path. These examples simulate an offline drive in memory.",
+			},
+		},
+	},
+	args: { children: null },
+	render: () => (
+		<RepositoryProvider>
+			<Recovery />
+		</RepositoryProvider>
+	),
+} satisfies Meta<typeof RepositoryProvider>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const ChooseAnother: Story = {
+	play: async ({ canvas, userEvent }) => {
+		const button = await canvas.findByRole("button", {
+			name: "Open another repository",
+		});
+		await expect(canvas.getByRole("alert")).toHaveTextContent("Drive offline");
+		button.focus();
+		await userEvent.keyboard("{Enter}");
+		await expect(
+			await canvas.findByRole("heading", { name: "Open a repository" }),
+		).toBeVisible();
+		const entry = canvas.getByRole("button", { name: /Harbor/ });
+		await expect(entry).toHaveTextContent("Z:/Work/Harbor");
+		await userEvent.click(entry);
+		await userEvent.click(
+			await canvas.findByRole("button", { name: "Try again" }),
+		);
+		await expect(await canvas.findByRole("status")).toHaveTextContent(
+			"Reopened Z:/Work/Harbor",
+		);
+	},
+};
+export const ForgetEntry: Story = {
+	globals: { theme: "Midnight" },
+	play: async ({ canvas, userEvent }) => {
+		await userEvent.click(
+			await canvas.findByRole("button", { name: "Remove entry" }),
+		);
+		await expect(canvas.getByRole("status")).toHaveTextContent(
+			"All files on disk",
+		);
+		await userEvent.click(canvas.getByRole("button", { name: "Cancel" }));
+		await expect(canvas.getByText("Z:/Work/Harbor")).toBeVisible();
+		await userEvent.click(canvas.getByRole("button", { name: "Remove entry" }));
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Remove from LovelyGit" }),
+		);
+		await waitFor(() =>
+			expect(
+				canvas.getByRole("heading", { name: "Open a repository" }),
+			).toBeVisible(),
+		);
+		await expect(
+			canvas.queryByRole("button", { name: /Harbor/ }),
+		).not.toBeInTheDocument();
+		await expect(
+			canvas.queryByRole("region", { name: "Recent repositories" }),
+		).not.toBeInTheDocument();
+	},
+};

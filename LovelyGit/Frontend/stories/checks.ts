@@ -1,5 +1,18 @@
 import { expect, waitFor } from "storybook/test";
 
+// Synthetic clicks bypass hit testing. Check the middle and both sides of
+// the control so neighboring overlays cannot silently steal pointer input.
+export async function expectPointerTarget(element: HTMLElement) {
+	const rect = element.getBoundingClientRect();
+	for (const fraction of [0.15, 0.5, 0.85]) {
+		const hit = element.ownerDocument.elementFromPoint(
+			rect.left + rect.width * fraction,
+			rect.top + rect.height / 2,
+		);
+		await expect(element.contains(hit)).toBe(true);
+	}
+}
+
 export async function expectFocused(element: HTMLElement) {
 	await waitFor(() => expect(element).toHaveFocus());
 	await expect(element).toBeVisible();

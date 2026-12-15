@@ -13,6 +13,11 @@ import {
 } from "@/components/WorkingChanges/workingTreeSummaryCache";
 import { sendRequestWithResponse } from "@/lib/commands";
 import { requestNativeMessage } from "@/lib/nativeMessaging";
+import {
+	clearRepositoryRefsCache,
+	getCachedRepositoryRefs,
+	setCachedRepositoryRefs,
+} from "@/lib/repositoryRefsCache";
 import { useRepositoryAvailability } from "./useRepositoryAvailability";
 
 vi.mock("@/lib/nativeMessaging", () => ({ requestNativeMessage: vi.fn() }));
@@ -32,6 +37,7 @@ function deferredCheck() {
 describe("saved repository availability", () => {
 	beforeEach(() => {
 		request.mockReset();
+		clearRepositoryRefsCache();
 		activateCommitGraphSession(null);
 	});
 
@@ -56,6 +62,19 @@ describe("saved repository availability", () => {
 	});
 
 	it("evicts stale graph and summary data, coalesces retries and restores the same tab", async () => {
+		const cached = {
+			currentBranchName: "old",
+			refs: [],
+			compactRefsGzipBase64: null,
+			branchUpstreams: [],
+			isTagLimitReached: false,
+			remotePrefixes: [],
+			stashes: [],
+			tagLimit: 100,
+			worktrees: [],
+		};
+		setCachedRepositoryRefs("lost", cached);
+		setCachedRepositoryRefs("other", cached);
 		activateCommitGraphSession("lost");
 		session.currentBranchName = "old";
 		setCachedWorkingTreeSummary("lost", {
@@ -73,6 +92,8 @@ describe("saved repository availability", () => {
 		await waitFor(() => expect(result.current.error).toBe("Drive offline"));
 		expect(result.current.readyId).toBeNull();
 		expect(getCachedWorkingTreeSummary("lost")).toBeNull();
+		expect(getCachedRepositoryRefs("lost")).toBeNull();
+		expect(getCachedRepositoryRefs("other")).toBe(cached);
 		expect(currentSessionRepositoryId()).toBeNull();
 		expect(request).toHaveBeenCalledExactlyOnceWith(
 			"CheckRepositoryAvailability",
