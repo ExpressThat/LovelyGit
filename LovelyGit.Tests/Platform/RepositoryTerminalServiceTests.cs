@@ -3,6 +3,7 @@ using ExpressThat.LovelyGit.Services.Platform;
 
 namespace LovelyGit.Tests.Platform;
 
+[Collection(PerformanceTestCollection.Name)]
 public sealed class RepositoryTerminalServiceTests
 {
     [Theory]
@@ -83,6 +84,7 @@ public sealed class RepositoryTerminalServiceTests
     }
 
     [Fact]
+    [Trait("Category", "Performance")]
     public async Task OpenAsync_SlowOperatingSystemLaunchReturnsAtObservationBudget()
     {
         using var release = new ManualResetEventSlim();

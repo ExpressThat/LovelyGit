@@ -38,6 +38,9 @@ try {
                 Write-Host "$($test.testName) - $($test.outcome)"
                 Write-Host $test.Output.ErrorInfo.Message
                 Write-Host $test.Output.ErrorInfo.StackTrace
+                if (-not $coverage -and $test.Output.StdOut) {
+                    Write-Host $test.Output.StdOut
+                }
             }
         }
     }

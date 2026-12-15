@@ -3,6 +3,7 @@ using ExpressThat.LovelyGit.Services.Platform;
 
 namespace LovelyGit.Tests.Platform;
 
+[Collection(PerformanceTestCollection.Name)]
 public sealed class RemoteWebUrlBuilderTests
 {
     [Theory]
@@ -99,6 +100,7 @@ public sealed class RemoteWebUrlBuilderTests
     }
 
     [Fact]
+    [Trait("Category", "Performance")]
     public async Task Launcher_SlowOperatingSystemLaunchReturnsAtObservationBudget()
     {
         using var release = new ManualResetEventSlim();

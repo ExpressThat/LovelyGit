@@ -5,7 +5,7 @@ using Xunit.Abstractions;
 
 namespace LovelyGit.Tests.Git.Configuration;
 
-[Collection(GitIdentityPerformanceCollection.Name)]
+[Collection(PerformanceTestCollection.Name)]
 public sealed class NativeGitCommitIdentityReaderPerformanceTests
 {
     private readonly ITestOutputHelper _output;
@@ -45,7 +45,7 @@ public sealed class NativeGitCommitIdentityReaderPerformanceTests
             allocated);
         Assert.Equal("Performance User", identity?.Name);
         Assert.Equal("performance@example.test", identity?.Email);
-        Assert.True(elapsed < TimeSpan.FromMilliseconds(250));
+        Assert.True(elapsed < TimeSpan.FromMilliseconds(250), $"Five identity reads took {elapsed}.");
         Assert.InRange(allocated, 0, 2_000_000);
     }
 
@@ -65,10 +65,4 @@ public sealed class NativeGitCommitIdentityReaderPerformanceTests
 
         return builder.ToString();
     }
-}
-
-[CollectionDefinition(Name, DisableParallelization = true)]
-public sealed class GitIdentityPerformanceCollection
-{
-    public const string Name = "Git identity performance";
 }
