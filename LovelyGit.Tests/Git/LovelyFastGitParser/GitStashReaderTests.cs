@@ -51,6 +51,27 @@ public sealed class GitStashReaderTests
     }
 
     [Fact]
+    public async Task ReadAsync_ValidatesEveryHexDigitAndKeepsSplitUnicodeMessages()
+    {
+        using var fixture = new ReflogFixture();
+        var hash = string.Concat(Enumerable.Repeat("AB01", 10));
+        var message = string.Concat(Enumerable.Repeat("démo 🧩", 12_000));
+        await fixture.WriteAsync(
+            Line(Sha1A, hash, 1, message) + "\r\n" +
+            Line(hash, hash[..^1] + "Ｇ", 2, "invalid") + "\n" +
+            Line(hash, Sha1B, 3, "newest"));
+
+        var entries = await GitStashReader.ReadAsync(
+            fixture.Path, GitObjectFormat.Sha1, CancellationToken.None);
+
+        Assert.Equal(2, entries.Count);
+        Assert.Equal(Sha1B, entries[0].Target.ToString());
+        Assert.Equal("stash@{1}", entries[1].Selector);
+        Assert.Equal(hash.ToLowerInvariant(), entries[1].Target.ToString());
+        Assert.Equal(message, entries[1].Message);
+    }
+
+    [Fact]
     public async Task ReadAsync_WhenCancelled_DoesNotReturnPartialEntries()
     {
         using var fixture = new ReflogFixture();

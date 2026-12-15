@@ -5,6 +5,29 @@ namespace LovelyGit.Tests.Git.LovelyFastGitParser;
 
 public sealed class GitObjectStoreCacheTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LooseBlobRoundTripsAcrossInflateBuffers(bool compressible)
+    {
+        using var directory = CreateRepository("lovelygit-loose-blob-");
+        var content = new byte[128 * 1024 + 17];
+        if (compressible) Array.Fill(content, (byte)'x');
+        else new Random(37).NextBytes(content);
+        await File.WriteAllBytesAsync(Path.Combine(directory.Path, "data.bin"), content);
+        var hash = (await GitTestProcess.RunAsync(
+            directory.Path, "hash-object", "-w", "--", "data.bin")).Trim();
+        var git = Path.Combine(directory.Path, ".git");
+        var diskLength = new FileInfo(Path.Combine(git, "objects", hash[..2], hash[2..])).Length;
+        Assert.Equal(compressible, diskLength <= 16 * 1024);
+        using var store = new GitObjectStore(git, GitObjectFormat.Sha1);
+
+        var result = await store.ReadObjectWithoutCachingAsync(GitObjectId.Parse(hash), CancellationToken.None);
+
+        Assert.Equal(GitObjectKind.Blob, result.Kind);
+        Assert.Equal(content, result.Data);
+    }
+
     [Fact]
     public async Task ReadObjectWithoutCachingAsync_DoesNotPolluteSharedCache()
     {

@@ -1,7 +1,11 @@
+using System.Buffers;
+
 namespace ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 
 internal readonly record struct GitObjectId(string Value, GitObjectFormat ObjectFormat)
 {
+    private static readonly SearchValues<char> HexDigits = SearchValues.Create("0123456789abcdefABCDEF");
+
     public int ByteLength => GetByteLength(ObjectFormat);
 
     public static GitObjectId Parse(string value)
@@ -86,13 +90,7 @@ internal readonly record struct GitObjectId(string Value, GitObjectFormat Object
             return false;
         }
 
-        for (var i = 0; i < value.Length; i++)
-        {
-            if (!IsHex(value[i]))
-            {
-                return false;
-            }
-        }
+        if (value.AsSpan().ContainsAnyExcept(HexDigits)) return false;
 
         id = new GitObjectId(value.ToLowerInvariant(), objectFormat);
         return true;
@@ -106,13 +104,7 @@ internal readonly record struct GitObjectId(string Value, GitObjectFormat Object
             return false;
         }
 
-        for (var i = 0; i < value.Length; i++)
-        {
-            if (!IsHex(value[i]))
-            {
-                return false;
-            }
-        }
+        if (value.ContainsAnyExcept(HexDigits)) return false;
 
         id = new GitObjectId(value.ToString().ToLowerInvariant(), objectFormat);
         return true;
@@ -168,17 +160,8 @@ internal readonly record struct GitObjectId(string Value, GitObjectFormat Object
         }
     }
 
-    private static bool IsHex(char value)
-    {
-        return value is >= '0' and <= '9'
-            or >= 'a' and <= 'f'
-            or >= 'A' and <= 'F';
-    }
-
-    public static bool IsHexPrefix(string value)
-    {
-        return value.Length == 2 && IsHex(value[0]) && IsHex(value[1]);
-    }
+    public static bool IsHexPrefix(string value) =>
+        value.Length == 2 && !value.AsSpan().ContainsAnyExcept(HexDigits);
 
     private static bool IsHex(byte value)
     {

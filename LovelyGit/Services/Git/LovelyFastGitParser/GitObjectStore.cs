@@ -142,7 +142,9 @@ internal sealed partial class GitObjectStore : IDisposable
             await using var file = File.OpenRead(path);
             await using var zlib = new ZLibStream(file, CompressionMode.Decompress);
             using var inflated = new MemoryStream();
-            await zlib.CopyToAsync(inflated, cancellationToken).ConfigureAwait(false);
+            // The default copy buffer can rent 128 KiB even for a tiny commit or tree.
+            var bufferSize = file.Length <= 16 * 1024 ? 16 * 1024 : 81_920;
+            await zlib.CopyToAsync(inflated, bufferSize, cancellationToken).ConfigureAwait(false);
             if (inflated.TryGetBuffer(out var buffer))
             {
                 return ParseLooseObject(buffer.AsSpan(0, checked((int)inflated.Length)));

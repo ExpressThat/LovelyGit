@@ -1,6 +1,4 @@
-using System.Buffers;
 using System.Globalization;
-using System.Text;
 
 namespace ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser.Refs;
 
@@ -31,72 +29,20 @@ internal static class GitStashReader
         return entries;
     }
 
-    private static async Task ReadEntriesAsync(
+    private static Task ReadEntriesAsync(
         string path,
         GitObjectFormat objectFormat,
         List<GitStashEntry> entries,
-        CancellationToken cancellationToken)
-    {
-        const int BufferSize = 16 * 1024;
-        var buffer = ArrayPool<char>.Shared.Rent(BufferSize);
-        StringBuilder? pending = null;
-        try
-        {
-            await using var stream = new FileStream(
-                path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete,
-                BufferSize, FileOptions.Asynchronous | FileOptions.SequentialScan);
-            using var reader = new StreamReader(stream);
-            int read;
-            while ((read = await reader.ReadAsync(
-                       buffer.AsMemory(0, BufferSize), cancellationToken).ConfigureAwait(false)) > 0)
+        CancellationToken cancellationToken) =>
+        PooledTextLineReader.ReadOnWorkerAsync(
+            path,
+            (objectFormat, entries),
+            static (line, state) =>
             {
-                var remaining = buffer.AsSpan(0, read);
-                while (true)
-                {
-                    var newline = remaining.IndexOf('\n');
-                    if (newline < 0) break;
-                    ProcessSegment(remaining[..newline], ref pending, objectFormat, entries);
-                    cancellationToken.ThrowIfCancellationRequested();
-                    remaining = remaining[(newline + 1)..];
-                }
-                if (!remaining.IsEmpty)
-                {
-                    pending ??= new StringBuilder(remaining.Length + 128);
-                    pending.Append(remaining);
-                }
-            }
-            if (pending is { Length: > 0 }) ProcessLine(pending.ToString(), objectFormat, entries);
-        }
-        finally
-        {
-            ArrayPool<char>.Shared.Return(buffer);
-        }
-    }
-
-    private static void ProcessSegment(
-        ReadOnlySpan<char> segment,
-        ref StringBuilder? pending,
-        GitObjectFormat objectFormat,
-        List<GitStashEntry> entries)
-    {
-        if (pending == null)
-        {
-            ProcessLine(segment, objectFormat, entries);
-            return;
-        }
-        pending.Append(segment);
-        ProcessLine(pending.ToString(), objectFormat, entries);
-        pending = null;
-    }
-
-    private static void ProcessLine(
-        ReadOnlySpan<char> line,
-        GitObjectFormat objectFormat,
-        List<GitStashEntry> entries)
-    {
-        if (!line.IsEmpty && line[^1] == '\r') line = line[..^1];
-        if (TryParse(line, objectFormat, out var entry)) entries.Add(entry);
-    }
+                if (TryParse(line, state.objectFormat, out var entry)) state.entries.Add(entry);
+            },
+            cancellationToken,
+            bufferSize: 64 * 1024);
 
     private static bool TryParse(
         ReadOnlySpan<char> line,
