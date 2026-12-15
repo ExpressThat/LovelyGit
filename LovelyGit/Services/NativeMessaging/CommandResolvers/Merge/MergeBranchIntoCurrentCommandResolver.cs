@@ -7,81 +7,18 @@ using ExpressThat.LovelyGit.Services.NativeMessaging.Commands;
 
 namespace ExpressThat.LovelyGit.Services.NativeMessaging.CommandResolvers.Merge;
 
-internal sealed class MergeBranchIntoCurrentCommandResolver
-    : CommandResponder<MergeBranchIntoCurrentCommandArguments>
+internal sealed class MergeBranchIntoCurrentCommandResolver(
+    GitRepositoryOperationService operations,
+    KnownGitRepositorysRepository repositories)
+    : HistoryEditCommandResolver<MergeBranchIntoCurrentCommandArguments>(repositories, static args => args.RepositoryId)
 {
-    private readonly GitRepositoryOperationService _repositoryOperations;
-    private readonly KnownGitRepositorysRepository _knownRepositories;
-
-    public MergeBranchIntoCurrentCommandResolver(
-        GitRepositoryOperationService repositoryOperations,
-        KnownGitRepositorysRepository knownRepositories)
-    {
-        _repositoryOperations = repositoryOperations;
-        _knownRepositories = knownRepositories;
-    }
-
     protected override JsonTypeInfo<MergeBranchIntoCurrentCommandArguments> ArgumentsJsonTypeInfo =>
         MergeJsonSerializerContext.Default.MergeBranchIntoCurrentCommandArguments;
 
     public override bool CanRespondTo(NativeCommand<JsonElement> command) =>
         command.CommandType == NativeMessageType.MergeBranchIntoCurrent;
 
-    public override async Task<CommandResponseBase> Resolve(
-        NativeCommand<MergeBranchIntoCurrentCommandArguments> command)
-    {
-        var arguments = command.Arguments;
-        if (arguments is null || arguments.RepositoryId == Guid.Empty)
-        {
-            return Failure(command, "RepositoryId is required.");
-        }
-
-        var repository = await _knownRepositories.FindByIdAsync(arguments.RepositoryId)
-            .ConfigureAwait(false);
-        if (string.IsNullOrWhiteSpace(repository?.Path))
-        {
-            return Failure(command, "Known repository not found.");
-        }
-
-        try
-        {
-            var result = await _repositoryOperations.MergeAsync(
-                    repository.Path,
-                    arguments.BranchName,
-                    CancellationToken.None)
-                .ConfigureAwait(false);
-            return Success(command, result);
-        }
-        catch (Exception exception)
-        {
-            return Failure(command, exception.Message);
-        }
-    }
-
-    private static CommandResponseBase Success(
-        NativeCommand<MergeBranchIntoCurrentCommandArguments> command,
-        GitRepositoryOperationOutcome result) =>
-        new CommandResponse<RepositoryOperationCommandResponse>
-        {
-            CommandUniqueId = command.CommandUniqueId,
-            CommandType = command.CommandType,
-            IsSuccess = true,
-            Result = new RepositoryOperationCommandResponse
-            {
-                IsCompleted = result.IsCompleted,
-                Operation = result.Operation,
-                Message = result.Message,
-            },
-        };
-
-    private static CommandResponseBase Failure(
-        NativeCommand<MergeBranchIntoCurrentCommandArguments> command,
-        string message) =>
-        new()
-        {
-            CommandUniqueId = command.CommandUniqueId,
-            CommandType = command.CommandType,
-            IsSuccess = false,
-            ErrorMessage = message,
-        };
+    protected override Task<GitRepositoryOperationOutcome> EditAsync(
+        ResolveSavedCheckout resolve, MergeBranchIntoCurrentCommandArguments args) =>
+        operations.MergeAsync(resolve, args.BranchName, CancellationToken.None);
 }

@@ -1,180 +1,125 @@
+using ExpressThat.LovelyGit.Services.Git.Branches;
 using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser.Operations;
-using ExpressThat.LovelyGit.Services.Git.Rebase;
+using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser.Refs;
 
 namespace ExpressThat.LovelyGit.Services.Git.Cli;
 
 internal sealed partial class GitRepositoryOperationService
 {
-    private readonly GitOperationService _gitOperationService;
+    internal delegate Task<GitOperationResult> RunGit(
+        string name, IReadOnlyList<string> arguments, string directory, string hint, CancellationToken token);
 
-    public GitRepositoryOperationService(GitOperationService gitOperationService)
+    private readonly RunGit _runGit;
+
+    public GitRepositoryOperationService(GitOperationService operations)
     {
-        _gitOperationService = gitOperationService;
+        _runGit = operations.ExecuteBufferedAsync;
     }
 
+    internal GitRepositoryOperationService(RunGit runGit) => _runGit = runGit;
+
     public Task<GitRepositoryOperationOutcome> MergeAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         string branchName,
         CancellationToken cancellationToken) =>
-        RunAsync(
-            repositoryPath,
-            GitRepositoryOperationKind.Merge,
-            "Merge branch",
-            ["merge", "--no-edit", "--", NormalizeBranchName(branchName)],
-            "Resolve and stage merge conflicts, then continue or abort the merge.",
-            cancellationToken);
+        IntegrateAsync(resolve, GitRepositoryOperationKind.Merge, branchName, cancellationToken);
+
+    public Task<GitRepositoryOperationOutcome> RebaseAsync(
+        ResolveSavedCheckout resolve,
+        string branchName,
+        CancellationToken cancellationToken) =>
+        IntegrateAsync(resolve, GitRepositoryOperationKind.Rebase, branchName, cancellationToken);
 
     public Task<GitRepositoryOperationOutcome> CherryPickAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         string commitHash,
         CancellationToken cancellationToken) =>
-        CherryPickAsync(repositoryPath, [commitHash], cancellationToken);
+        CherryPickAsync(resolve, [commitHash], cancellationToken);
 
     public Task<GitRepositoryOperationOutcome> CherryPickAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         IReadOnlyList<string> commitHashes,
         CancellationToken cancellationToken) =>
-        RunAsync(
-            repositoryPath,
+        StartAsync(
+            resolve,
             GitRepositoryOperationKind.CherryPick,
             "Cherry-pick commits",
             BuildCommitOperationArguments("cherry-pick", commitHashes),
             "Resolve and stage cherry-pick conflicts, then continue or abort the cherry-pick.",
             cancellationToken);
 
-    public Task<GitRepositoryOperationOutcome> RebaseAsync(
-        string repositoryPath,
-        string branchName,
-        CancellationToken cancellationToken) =>
-        RunAsync(
-            repositoryPath,
-            GitRepositoryOperationKind.Rebase,
-            "Rebase branch",
-            ["rebase", "--", NormalizeBranchName(branchName)],
-            "Resolve and stage rebase conflicts, then continue or abort the rebase.",
-            cancellationToken);
-
     public Task<GitRepositoryOperationOutcome> RevertAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         string commitHash,
         CancellationToken cancellationToken) =>
-        RevertAsync(repositoryPath, [commitHash], cancellationToken);
+        RevertAsync(resolve, [commitHash], cancellationToken);
 
     public Task<GitRepositoryOperationOutcome> RevertAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         IReadOnlyList<string> commitHashes,
         CancellationToken cancellationToken) =>
-        RunAsync(
-            repositoryPath,
+        StartAsync(
+            resolve,
             GitRepositoryOperationKind.Revert,
             "Revert commits",
             BuildCommitOperationArguments("revert", commitHashes),
             "Resolve and stage revert conflicts, then continue or abort the revert.",
             cancellationToken);
 
-    public async Task<GitRepositoryOperationOutcome> ContinueAsync(
-        string repositoryPath,
-        GitRepositoryOperationKind expectedOperation,
-        CancellationToken cancellationToken)
+    private async Task<GitRepositoryOperationOutcome> IntegrateAsync(
+        ResolveSavedCheckout resolve, GitRepositoryOperationKind kind, string branchName, CancellationToken token)
     {
-        var paths = await GitRepositoryDiscovery
-            .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
+        if (!GitBranchNameValidator.IsValidBranchName(branchName))
+            throw new ArgumentException("Branch name is not valid.", nameof(branchName));
+
+        token.ThrowIfCancellationRequested();
+        var paths = await resolve(token).ConfigureAwait(false);
+        var name = branchName.Trim();
+        var format = await GitRepositoryDiscovery.ReadObjectFormatAsync(paths.GitDirectory, token)
             .ConfigureAwait(false);
-        EnsureExpectedOperation(paths.WorktreeGitDirectory, expectedOperation);
-        var arguments = expectedOperation switch
-        {
-            GitRepositoryOperationKind.CherryPick =>
-                new[] { "-c", "core.editor=true", "cherry-pick", "--continue" },
-            GitRepositoryOperationKind.Merge => new[] { "-c", "core.editor=true", "merge", "--continue" },
-            GitRepositoryOperationKind.Rebase => ["-c", "core.editor=true", "rebase", "--continue"],
-            GitRepositoryOperationKind.Revert =>
-                new[] { "-c", "core.editor=true", "revert", "--continue" },
-            _ => throw new ArgumentOutOfRangeException(nameof(expectedOperation)),
-        };
+        var target = await GitHeadReader.ResolveRefAsync(paths.GitDirectory, "refs/heads/" + name, format, token)
+            .ConfigureAwait(false) ?? throw new InvalidOperationException(
+                $"Local branch '{name}' is unavailable. Refresh and choose a local branch again.");
 
-        var outcome = await ExecuteAsync(
-            paths,
-            expectedOperation,
-            $"Continue {FormatOperationName(expectedOperation)}",
-            arguments,
-            "Resolve and stage every conflict before continuing.",
-            cancellationToken).ConfigureAwait(false);
-        if (expectedOperation == GitRepositoryOperationKind.Rebase && outcome.IsCompleted)
-        {
-            GitInteractiveRebaseService.Cleanup(paths.WorktreeGitDirectory);
-        }
-
-        return outcome;
+        // A short name could resolve to a tag or remote. Pin the selected local tip
+        // so even a ref change at process launch cannot substitute another commit.
+        await resolve.RecheckAsync(paths, token).ConfigureAwait(false);
+        RequireIdle(paths);
+        var merge = kind == GitRepositoryOperationKind.Merge;
+        return await ExecuteAsync(
+            resolve, paths, kind,
+            merge ? "Merge branch" : "Rebase branch",
+            merge ? ["merge", "--no-edit", "--", target.Value] : ["rebase", "--", target.Value],
+            merge
+                ? "Resolve and stage merge conflicts, then continue or abort the merge."
+                : "Resolve and stage rebase conflicts, then continue or abort the rebase.",
+            token).ConfigureAwait(false);
     }
 
-    public async Task AbortAsync(
-        string repositoryPath,
-        GitRepositoryOperationKind expectedOperation,
-        CancellationToken cancellationToken)
-    {
-        var paths = await GitRepositoryDiscovery
-            .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
-            .ConfigureAwait(false);
-        EnsureExpectedOperation(paths.WorktreeGitDirectory, expectedOperation);
-        var arguments = expectedOperation switch
-        {
-            GitRepositoryOperationKind.CherryPick => new[] { "cherry-pick", "--abort" },
-            GitRepositoryOperationKind.Merge => new[] { "merge", "--abort" },
-            GitRepositoryOperationKind.Rebase => ["rebase", "--abort"],
-            GitRepositoryOperationKind.Revert => new[] { "revert", "--abort" },
-            _ => throw new ArgumentOutOfRangeException(nameof(expectedOperation)),
-        };
-
-        await _gitOperationService.ExecuteRequiredBufferedAsync(
-            $"Abort {FormatOperationName(expectedOperation)}",
-            arguments,
-            paths.WorkTreeDirectory,
-            "Use the repository terminal to inspect and recover the operation state.",
-            cancellationToken).ConfigureAwait(false);
-        if (expectedOperation == GitRepositoryOperationKind.Rebase)
-        {
-            GitInteractiveRebaseService.Cleanup(paths.WorktreeGitDirectory);
-        }
-    }
-
-    public async Task<GitRepositoryOperationKind?> GetOperationAsync(
-        string repositoryPath,
-        CancellationToken cancellationToken)
-    {
-        var paths = await GitRepositoryDiscovery
-            .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
-            .ConfigureAwait(false);
-        return GitRepositoryOperationStateReader.Read(paths.WorktreeGitDirectory);
-    }
-
-    private async Task<GitRepositoryOperationOutcome> RunAsync(
-        string repositoryPath,
+    private async Task<GitRepositoryOperationOutcome> StartAsync(
+        ResolveSavedCheckout resolve,
         GitRepositoryOperationKind operation,
         string operationName,
         IReadOnlyList<string> arguments,
         string recoveryHint,
         CancellationToken cancellationToken)
     {
-        var paths = await GitRepositoryDiscovery
-            .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
+        cancellationToken.ThrowIfCancellationRequested();
+        var paths = await resolve(cancellationToken).ConfigureAwait(false);
+        RequireIdle(paths);
+        return await ExecuteAsync(resolve, paths, operation, operationName, arguments, recoveryHint, cancellationToken)
             .ConfigureAwait(false);
-        if (GitRepositoryOperationStateReader.Read(paths.WorktreeGitDirectory) is { } activeOperation)
-        {
-            throw new InvalidOperationException(
-                $"A {FormatOperationName(activeOperation)} is already in progress.");
-        }
+    }
 
-        return await ExecuteAsync(
-            paths,
-            operation,
-            operationName,
-            arguments,
-            recoveryHint,
-            cancellationToken).ConfigureAwait(false);
+    private static void RequireIdle(GitRepositoryPaths paths)
+    {
+        if (GitRepositoryOperationStateReader.Read(paths.WorktreeGitDirectory) is { } activeOperation)
+            throw new InvalidOperationException($"A {FormatOperationName(activeOperation)} is already in progress.");
     }
 
     private async Task<GitRepositoryOperationOutcome> ExecuteAsync(
+        ResolveSavedCheckout resolve,
         GitRepositoryPaths paths,
         GitRepositoryOperationKind operation,
         string operationName,
@@ -182,58 +127,19 @@ internal sealed partial class GitRepositoryOperationService
         string recoveryHint,
         CancellationToken cancellationToken)
     {
-        var result = await _gitOperationService.ExecuteBufferedAsync(
-            operationName,
-            arguments,
-            paths.WorkTreeDirectory,
-            recoveryHint,
-            cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        var result = await _runGit(operationName, arguments, paths.WorkTreeDirectory, recoveryHint, cancellationToken)
+            .ConfigureAwait(false);
+        await resolve.RecheckAfterGitAsync(paths).ConfigureAwait(false);
         if (result.IsSuccess)
-        {
             return new GitRepositoryOperationOutcome(IsCompleted: true, Operation: null, Message: null);
-        }
 
         var exception = new GitOperationException(result);
         var activeOperation = GitRepositoryOperationStateReader.Read(paths.WorktreeGitDirectory);
         if (activeOperation == operation)
-        {
-            return new GitRepositoryOperationOutcome(
-                IsCompleted: false,
-                Operation: activeOperation,
-                Message: exception.Message);
-        }
+            return new GitRepositoryOperationOutcome(false, activeOperation, exception.Message);
 
         throw exception;
-    }
-
-    private static void EnsureExpectedOperation(
-        string gitDirectory,
-        GitRepositoryOperationKind expectedOperation)
-    {
-        var activeOperation = GitRepositoryOperationStateReader.Read(gitDirectory);
-        if (activeOperation != expectedOperation)
-        {
-            throw new InvalidOperationException(
-                activeOperation is null
-                    ? "No cherry-pick, merge, rebase, or revert is currently in progress."
-                    : $"A {FormatOperationName(activeOperation.Value)} is in progress instead.");
-        }
-    }
-
-    private static string NormalizeBranchName(string branchName)
-    {
-        var normalized = branchName.Trim();
-        if (normalized.Length == 0)
-        {
-            throw new ArgumentException("Branch name is required.", nameof(branchName));
-        }
-
-        if (normalized.Length > 255 || normalized.Any(char.IsControl) || normalized.StartsWith('-'))
-        {
-            throw new ArgumentException("Branch name is not valid.", nameof(branchName));
-        }
-
-        return normalized;
     }
 
     private static string FormatOperationName(GitRepositoryOperationKind operation) =>

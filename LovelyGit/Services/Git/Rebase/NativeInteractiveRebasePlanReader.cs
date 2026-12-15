@@ -17,6 +17,12 @@ internal static class NativeInteractiveRebasePlanReader
         var paths = await GitRepositoryDiscovery.ResolveRepositoryPathsAsync(
                 repositoryPath, cancellationToken)
             .ConfigureAwait(false);
+        return await ReadAsync(paths, baseCommitHash, cancellationToken).ConfigureAwait(false);
+    }
+
+    public static async Task<InteractiveRebasePlanResponse> ReadAsync(
+        GitRepositoryPaths paths, string baseCommitHash, CancellationToken cancellationToken)
+    {
         var objectFormat = await GitRepositoryDiscovery.ReadObjectFormatAsync(
                 paths.GitDirectory, cancellationToken)
             .ConfigureAwait(false);
@@ -36,7 +42,7 @@ internal static class NativeInteractiveRebasePlanReader
             throw new InvalidOperationException("Check out a branch before starting an interactive rebase.");
         }
 
-        if (!GitObjectId.TryParse(baseCommitHash.Trim(), objectFormat, out var baseCommit))
+        if (!GitObjectId.TryParse(baseCommitHash?.Trim(), objectFormat, out var baseCommit))
         {
             throw new ArgumentException("The base commit hash is invalid.", nameof(baseCommitHash));
         }

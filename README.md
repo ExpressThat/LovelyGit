@@ -87,6 +87,12 @@ If the tab or HEAD changed, refresh and review the worktree again. After a timeo
 
 While **Working Changes** is visible, notifications appear below the panel title. Hover over the messages or focus a **Dismiss notification** button to pause the timer. Tab through the stack and use Enter or Escape on the focused button to dismiss one message. Error messages use an alert, and progress and success messages use a status announcement.
 
+### Merge or rebase a local branch
+
+Choose the local branch you want to merge or rebase onto. LovelyGit reads its exact local tip when you confirm and gives Git that commit ID. A tag or remote branch with the same name cannot take its place. If the branch disappeared, refresh the list and select again. Git may show the commit ID in the default merge message.
+
+Merge, rebase, cherry-pick and revert reserve the selected checkout while Git runs. You can still work in another checkout. If the folder disappears after Git starts, reconnect the original folder and inspect its history and **Working Changes** before repeating the command. Git may already have applied changes.
+
 ### Continue or abort a paused Git operation
 
 Open **Working Changes** during a merge, cherry-pick, rebase or revert. Resolve and stage every conflict before choosing **Continue**. Git may pause again at another commit.

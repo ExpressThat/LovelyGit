@@ -28,7 +28,7 @@ public sealed class RepositoryOperationCommandTests
         await repo.SeedDivergentCommitsAsync("topic",
             new GitTestFile("shared.txt", "topic"), new GitTestFile("shared.txt", "main"));
         var head = await repo.GetHeadHashAsync();
-        var merge = await _service.MergeAsync(repo.Path, "topic", CancellationToken.None);
+        var merge = await _service.MergeAsync(TestCheckout.At(repo.Path), "topic", CancellationToken.None);
         Assert.False(merge.IsCompleted);
         var saved = await fixture.Repositories.RegisterAsync(repo.Path);
         var resolver = new AbortRepositoryOperationCommandResolver(_service, fixture.Repositories);

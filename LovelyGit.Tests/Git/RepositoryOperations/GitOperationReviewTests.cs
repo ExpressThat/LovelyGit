@@ -21,19 +21,20 @@ public sealed class GitOperationReviewTests
         var marker = Path.Combine(root, ".git", name);
         Directory.CreateDirectory(Path.GetDirectoryName(marker)!);
         File.WriteAllText(marker, "1");
+        var paths = await TestCheckout.At(root)(default);
         var first = await GitOperationReview.ReadAsync(root, CancellationToken.None);
         Assert.NotNull(first);
         Assert.Equal(kind, first.Value.Kind);
-        await GitOperationReview.RequireCurrentAsync(root, kind, first.Value.Id, CancellationToken.None);
+        await GitOperationReview.RequireCurrentAsync(paths, kind, first.Value.Id, CancellationToken.None);
         var missing = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            GitOperationReview.RequireCurrentAsync(root, kind, null, CancellationToken.None));
+            GitOperationReview.RequireCurrentAsync(paths, kind, null, CancellationToken.None));
         Assert.Contains("review", missing.Message);
 
         var stamp = File.GetLastWriteTimeUtc(marker);
         File.WriteAllText(marker, "2");
         File.SetLastWriteTimeUtc(marker, stamp);
         var stale = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            GitOperationReview.RequireCurrentAsync(root, kind, first.Value.Id, CancellationToken.None));
+            GitOperationReview.RequireCurrentAsync(paths, kind, first.Value.Id, CancellationToken.None));
         Assert.Contains("operation changed", stale.Message);
         Assert.Equal("2", File.ReadAllText(marker));
     }
@@ -46,6 +47,7 @@ public sealed class GitOperationReviewTests
         InitializedRepositoryTemplate.CopyInto(new DirectoryInfo(root));
         var marker = Path.Combine(root, ".git", "MERGE_HEAD");
         File.WriteAllText(marker, new string('1', 40));
+        var paths = await TestCheckout.At(root)(default);
         var first = await GitOperationReview.ReadAsync(root, CancellationToken.None);
         Assert.NotNull(first);
         var head = Path.Combine(root, ".git", "refs", "heads", "main");
@@ -56,7 +58,7 @@ public sealed class GitOperationReviewTests
 
         File.Delete(marker);
         var failure = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            GitOperationReview.RequireCurrentAsync(root, changed.Value.Kind, changed.Value.Id, CancellationToken.None));
+            GitOperationReview.RequireCurrentAsync(paths, changed.Value.Kind, changed.Value.Id, CancellationToken.None));
         Assert.Contains("changed", failure.Message);
         Assert.Equal(new string('2', 40), File.ReadAllText(head));
         Assert.False(File.Exists(marker));

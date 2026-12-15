@@ -12,7 +12,7 @@ public sealed class GitRevertOperationServiceTests
         var selectedCommit = await repository.GetHeadHashAsync();
 
         var outcome = await repository.Service.RevertAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             selectedCommit,
             CancellationToken.None);
         var subject = await repository.Git.ExecuteBufferedAsync(
@@ -35,7 +35,7 @@ public sealed class GitRevertOperationServiceTests
         await repository.CommitFileAsync("shared.txt", "newer", "newer change");
 
         var outcome = await repository.Service.RevertAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             selectedCommit,
             CancellationToken.None);
 
@@ -46,8 +46,9 @@ public sealed class GitRevertOperationServiceTests
             await repository.Service.GetOperationAsync(repository.Path, CancellationToken.None));
 
         await repository.Service.AbortAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             GitRepositoryOperationKind.Revert,
+            await TestCheckout.ReviewIdAsync(repository.Path),
             CancellationToken.None);
 
         Assert.Null(await repository.Service.GetOperationAsync(repository.Path, CancellationToken.None));
@@ -62,7 +63,7 @@ public sealed class GitRevertOperationServiceTests
         var selectedCommit = await repository.GetHeadHashAsync();
         await repository.CommitFileAsync("shared.txt", "newer", "newer change");
         var paused = await repository.Service.RevertAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             selectedCommit,
             CancellationToken.None);
         Assert.False(paused.IsCompleted);
@@ -70,8 +71,9 @@ public sealed class GitRevertOperationServiceTests
         await File.WriteAllTextAsync(Path.Combine(repository.Path, "shared.txt"), "resolved");
         await repository.RunGitAsync("add", "--", "shared.txt");
         var completed = await repository.Service.ContinueAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             GitRepositoryOperationKind.Revert,
+            await TestCheckout.ReviewIdAsync(repository.Path),
             CancellationToken.None);
 
         Assert.True(completed.IsCompleted);

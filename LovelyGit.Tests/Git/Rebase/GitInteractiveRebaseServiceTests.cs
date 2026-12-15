@@ -23,7 +23,7 @@ public sealed class GitInteractiveRebaseServiceTests
         };
 
         var outcome = await CreateService(repository).StartAsync(
-            repository.Path, repository.HeadCommitHash, plan, CancellationToken.None);
+            TestCheckout.At(repository.Path), repository.HeadCommitHash, plan, CancellationToken.None);
 
         Assert.True(outcome.IsCompleted);
         Assert.NotEqual(original, repository.ReadDefaultBranchHead());
@@ -48,7 +48,7 @@ public sealed class GitInteractiveRebaseServiceTests
         };
 
         var outcome = await CreateService(repository).StartAsync(
-            repository.Path, repository.HeadCommitHash, plan, CancellationToken.None);
+            TestCheckout.At(repository.Path), repository.HeadCommitHash, plan, CancellationToken.None);
 
         Assert.True(outcome.IsCompleted);
         Assert.NotEqual(original, repository.ReadDefaultBranchHead());
@@ -81,7 +81,7 @@ public sealed class GitInteractiveRebaseServiceTests
         try
         {
             var paused = await service.StartAsync(
-                repository.Path, baseHash, plan, CancellationToken.None);
+                TestCheckout.At(repository.Path), baseHash, plan, CancellationToken.None);
 
             Assert.False(paused.IsCompleted);
             Assert.Equal(GitRepositoryOperationKind.Rebase, paused.Operation);
@@ -91,12 +91,15 @@ public sealed class GitInteractiveRebaseServiceTests
             AssertTemporaryPlanRetained(repository);
 
             await repositoryOperations.AbortAsync(
-                repository.Path, GitRepositoryOperationKind.Rebase, CancellationToken.None);
+                TestCheckout.At(repository.Path),
+                GitRepositoryOperationKind.Rebase,
+                await TestCheckout.ReviewIdAsync(repository.Path),
+                CancellationToken.None);
             await AssertRepositoryRestoredAsync(
                 repository, originalHead, originalStatus);
 
             var retry = await service.StartAsync(
-                repository.Path, baseHash, plan, CancellationToken.None);
+                TestCheckout.At(repository.Path), baseHash, plan, CancellationToken.None);
             Assert.Equal(GitRepositoryOperationKind.Rebase, retry.Operation);
         }
         finally
@@ -105,7 +108,10 @@ public sealed class GitInteractiveRebaseServiceTests
                 repository.Path, CancellationToken.None) == GitRepositoryOperationKind.Rebase)
             {
                 await repositoryOperations.AbortAsync(
-                    repository.Path, GitRepositoryOperationKind.Rebase, CancellationToken.None);
+                    TestCheckout.At(repository.Path),
+                    GitRepositoryOperationKind.Rebase,
+                    await TestCheckout.ReviewIdAsync(repository.Path),
+                    CancellationToken.None);
             }
         }
 

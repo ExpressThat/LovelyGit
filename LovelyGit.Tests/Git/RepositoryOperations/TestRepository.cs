@@ -7,6 +7,15 @@ internal sealed class TestRepository : IDisposable
     private static readonly RepositoryTemplate<bool> Template = new(
         "lovelygit-integration-template-",
         InitializeTemplate);
+    private static readonly RepositoryTemplate<string> ConflictBranches = new(
+        "lovelygit-divergent-template-", directory =>
+        {
+            Template.CopyInto(directory);
+            var repository = new TestRepository(directory, new GitCliService());
+            return repository.SeedDivergentCommitsAsync("conflict",
+                new GitTestFile("shared.txt", "feature"),
+                new GitTestFile("shared.txt", "main")).GetAwaiter().GetResult();
+        });
     private readonly DirectoryInfo _directory;
 
     private TestRepository(DirectoryInfo directory, GitCliService git)
@@ -26,6 +35,13 @@ internal sealed class TestRepository : IDisposable
     public static TestRepository Create()
     {
         var (directory, _) = Template.CreateCopy("lovelygit-integration-");
+        return new TestRepository(directory, new GitCliService());
+    }
+
+    public static TestRepository CreateWithConflictBranches(out string incoming)
+    {
+        var (directory, commit) = ConflictBranches.CreateCopy("lovelygit-conflict-branches-");
+        incoming = commit;
         return new TestRepository(directory, new GitCliService());
     }
 

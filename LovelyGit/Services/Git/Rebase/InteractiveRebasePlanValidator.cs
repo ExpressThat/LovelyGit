@@ -8,10 +8,15 @@ internal static class InteractiveRebasePlanValidator
         InteractiveRebasePlanResponse current,
         IReadOnlyList<InteractiveRebasePlanItem> requested)
     {
+        if (requested == null)
+            throw new ArgumentException("An interactive rebase plan is required.", nameof(requested));
         if (requested.Count != current.Commits.Count || requested.Count == 0)
         {
             throw new InvalidOperationException("The branch changed after this rebase plan was opened.");
         }
+
+        if (requested.Any(item => item == null || !Enum.IsDefined(item.Action)))
+            throw new ArgumentException("The rebase plan contains an invalid step.", nameof(requested));
 
         var expected = current.Commits.Select(commit => commit.Hash).ToHashSet(StringComparer.Ordinal);
         var actual = requested.Select(item => item.Hash).ToHashSet(StringComparer.Ordinal);

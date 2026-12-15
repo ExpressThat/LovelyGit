@@ -76,7 +76,7 @@ public sealed class ConflictResolutionByteTests
             incoming);
         await repository.RunGitAsync("reset", "--hard");
         Assert.False((await repository.Service.MergeAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "conflict",
             CancellationToken.None)).IsCompleted);
         return repository;

@@ -120,3 +120,20 @@ Simple ref transfers use the single-commit bare remote. The diverged fixture imp
 | Final 3 | 1.52–15.62 s | 7.88 s | 35.20 s | 52.70 s | 60.28 s |
 
 Watcher and shell timestamps are relative to VSTest launch. The five transfer times are summed test durations. All 1,757 cases passed. Comparing TRX names and arguments after accounting for the two class splits found zero missing or additional cases. The wrapper includes build and cleanup, which varied by run. The complete gate can still exceed 60 s and the local measurements do not predict hosted runner times. The fixture changes retain one immutable divergent seed per testhost and require no extra workers or application caches.
+
+## History operations
+
+**Protect history edits and resolve the selected local branch before invoking Git** follows `1d1b1c08`.
+
+Before this change, both merge and rebase advanced the current branch to a tag when the intended local branch had disappeared. The commands now look up exactly `refs/heads/<name>` and pass the resulting commit ID to Git. This adds a native ref read, keeps short names out of Git revision selection and can change the default merge message. Git still handles index changes, conflicts, worktree updates and history writes.
+
+`PreparingMergeAndRebaseReadsOnlyTheSelectedLocalBranch` warms a loose and a packed lookup in a checkout with 10,000 branches, 10,000 remote refs, 10,000 tags and the original branch. Five merge and five rebase requests resolve `branch-9999`. A test runner checks the actual arguments and reports success. The measurements include test checkout resolution and the post-command check. They exclude the saved database, bridge, Git process and rendering. The full native ref summary is a control for the alternative of enumerating all refs. The old command did no such verification.
+
+| Windows Debug | Ten requests | Allocated bytes | One full summary | Allocated bytes |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 20.79 ms | 96,176 | 43.38 ms | 11,747,256 |
+| 2 | 20.94 ms | 168,416 | 39.49 ms | 11,713,912 |
+
+The exact lookup can scan packed refs but avoids retaining a ref list or starting another Git process. The test caps ten requests at 1,000,000 allocated bytes. For saved checkouts, the existing reservation lasts until Git returns and the checkout is verified again. Status and plan reads reuse the verified paths and recheck without taking a reservation. Continue and Abort read the operation markers twice to catch a different operation of the same kind during the identity check. Interactive rebase writes a small ownership file so recovery can clean up generated files without recursively deleting unrelated notes.
+
+Four merge and cherry-pick conflict tests now copy one immutable divergent history per testhost. Each runs the real operation, resolution or abort in its own copy. In the three prior runs at 1,757 tests their summed durations were 4.69, 4.66 and 3.91 s. At 1,782 tests they took 2.19 and 2.32 s. VSTest took 50.84 and 52.51 s, with complete gates of 62.08 and 60.15 s. The groups overlap and machine load varies. The full gate can still exceed one minute.

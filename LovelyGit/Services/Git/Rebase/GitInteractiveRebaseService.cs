@@ -1,6 +1,6 @@
+using System.Diagnostics;
 using ExpressThat.LovelyGit.Services.Git.Cli;
 using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser.Operations;
-using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 using ExpressThat.LovelyGit.Services.NativeMessaging.CommandResolvers.Rebase;
 
 namespace ExpressThat.LovelyGit.Services.Git.Rebase;
@@ -26,80 +26,82 @@ internal sealed class GitInteractiveRebaseService
     }
 
     public async Task<GitRepositoryOperationOutcome> StartAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         string baseCommitHash,
         IReadOnlyList<InteractiveRebasePlanItem> plan,
         CancellationToken cancellationToken)
     {
-        var paths = await GitRepositoryDiscovery.ResolveRepositoryPathsAsync(
-            repositoryPath, cancellationToken).ConfigureAwait(false);
-        if (GitRepositoryOperationStateReader.Read(paths.WorktreeGitDirectory) is { } active)
-        {
-            throw new InvalidOperationException($"A {active.ToString().ToLowerInvariant()} is already in progress.");
-        }
-
+        cancellationToken.ThrowIfCancellationRequested();
+        var paths = await resolve(cancellationToken).ConfigureAwait(false);
+        var git = paths.WorktreeGitDirectory;
+        RequireIdle(git);
         var current = await NativeInteractiveRebasePlanReader.ReadAsync(
-            repositoryPath, baseCommitHash, cancellationToken).ConfigureAwait(false);
+            paths, baseCommitHash, cancellationToken).ConfigureAwait(false);
         InteractiveRebasePlanValidator.Validate(current, plan);
-        var workingDirectory = CreateWorkingDirectory(paths.WorktreeGitDirectory);
+        await resolve.RecheckAsync(paths, cancellationToken).ConfigureAwait(false);
+        var workingDirectory = InteractiveRebaseWorkspace.Create(git, plan);
+        GitOperationResult result;
         try
         {
             var todoPath = await InteractiveRebaseTodoWriter.WriteAsync(
                 workingDirectory, current, plan, cancellationToken).ConfigureAwait(false);
-            var result = await _operations.ExecuteBufferedWithEnvironmentAsync(
+            var editor = _sequenceEditorCommandFactory(todoPath);
+            await resolve.RecheckAsync(paths, cancellationToken).ConfigureAwait(false);
+            RequireIdle(git);
+            result = await _operations.ExecuteBufferedWithEnvironmentAsync(
                 "Interactive rebase",
                 ["rebase", "-i", "--", current.BaseCommitHash],
                 paths.WorkTreeDirectory,
                 RecoveryHint,
                 new Dictionary<string, string?>
                 {
-                    ["GIT_SEQUENCE_EDITOR"] = _sequenceEditorCommandFactory(todoPath),
+                    ["GIT_SEQUENCE_EDITOR"] = editor,
                     ["GIT_EDITOR"] = "true",
                 },
                 cancellationToken).ConfigureAwait(false);
-            var activeOperation = GitRepositoryOperationStateReader.Read(paths.WorktreeGitDirectory);
-            if (result.IsSuccess && activeOperation != GitRepositoryOperationKind.Rebase)
-            {
-                Cleanup(paths.WorktreeGitDirectory);
-                return new GitRepositoryOperationOutcome(true, null, null);
-            }
-
-            if (activeOperation == GitRepositoryOperationKind.Rebase)
-            {
-                return new GitRepositoryOperationOutcome(
-                    false,
-                    GitRepositoryOperationKind.Rebase,
-                    result.IsSuccess
-                        ? "Interactive rebase paused. Continue when the current step is ready."
-                        : new GitOperationException(result).Message);
-            }
-
-            Cleanup(paths.WorktreeGitDirectory);
-            throw new GitOperationException(result);
         }
         catch
         {
-            if (GitRepositoryOperationStateReader.Read(paths.WorktreeGitDirectory) !=
-                GitRepositoryOperationKind.Rebase)
-            {
-                Cleanup(paths.WorktreeGitDirectory);
-            }
-
+            // Never clean a replacement checkout, including on cancellation.
+            await resolve.RecheckAsync(paths, CancellationToken.None).ConfigureAwait(false);
+            Cleanup(git, workingDirectory);
             throw;
         }
+
+        await resolve.RecheckAfterGitAsync(paths).ConfigureAwait(false);
+        if (GitRepositoryOperationStateReader.Read(git) == GitRepositoryOperationKind.Rebase)
+        {
+            return new GitRepositoryOperationOutcome(
+                false,
+                GitRepositoryOperationKind.Rebase,
+                result.IsSuccess
+                    ? "Interactive rebase paused. Continue when the current step is ready."
+                    : new GitOperationException(result).Message);
+        }
+
+        Cleanup(git, workingDirectory);
+        if (!result.IsSuccess) throw new GitOperationException(result);
+        return new GitRepositoryOperationOutcome(true, null, null);
     }
 
-    public static void Cleanup(string worktreeGitDirectory)
+    private static void RequireIdle(string git)
     {
-        var root = Path.Combine(worktreeGitDirectory, "lovelygit", "rebase");
-        if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        if (GitRepositoryOperationStateReader.Read(git) is { } active)
+            throw new InvalidOperationException($"A {active.ToString().ToLowerInvariant()} is already in progress.");
     }
 
-    private static string CreateWorkingDirectory(string gitDirectory) =>
-        Path.Combine(gitDirectory, "lovelygit", "rebase", Guid.NewGuid().ToString("N"));
-
-    private static void DeleteDirectory(string directory)
+    public static void Cleanup(string git, string? workingDirectory = null)
     {
-        if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+        if (GitRepositoryOperationStateReader.Read(git) == GitRepositoryOperationKind.Rebase) return;
+        try
+        {
+            InteractiveRebaseWorkspace.Cleanup(git, workingDirectory);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // Git has already returned. A locked plan must not mask the result
+            // and encourage the caller to repeat a potentially destructive edit.
+            Trace.TraceWarning("Could not remove temporary interactive rebase files: {0}", error);
+        }
     }
 }

@@ -6,7 +6,7 @@ internal sealed partial class GitRepositoryOperationService
         string operation,
         IReadOnlyList<string> commitHashes)
     {
-        if (commitHashes.Count is < 1 or > 100)
+        if (commitHashes is null || commitHashes.Count is < 1 or > 100)
         {
             throw new ArgumentException(
                 "Select between one and 100 commits.", nameof(commitHashes));
@@ -32,7 +32,7 @@ internal sealed partial class GitRepositoryOperationService
 
     private static string NormalizeCommitHash(string commitHash)
     {
-        var normalized = commitHash.Trim();
+        var normalized = commitHash?.Trim() ?? string.Empty;
         if ((normalized.Length is not 40 and not 64)
             || normalized.Any(character => !Uri.IsHexDigit(character)))
         {

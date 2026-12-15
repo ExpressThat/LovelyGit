@@ -15,7 +15,7 @@ public sealed class GitRepositoryOperationServiceTests
             new GitTestFile("main.txt", "main"));
 
         var outcome = await repository.Service.CherryPickAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             featureCommit,
             CancellationToken.None);
 
@@ -28,14 +28,10 @@ public sealed class GitRepositoryOperationServiceTests
     [Fact]
     public async Task CherryPickConflict_IsDetectedAndCanBeAborted()
     {
-        using var repository = TestRepository.Create();
-        await repository.CreateBranchCommitAsync("conflict", "shared.txt", "feature");
-        var conflictCommit = await repository.GetHeadHashAsync();
-        await repository.SwitchAsync("main");
-        await repository.CommitFileAsync("shared.txt", "main", "main conflict");
+        using var repository = TestRepository.CreateWithConflictBranches(out var conflictCommit);
 
         var outcome = await repository.Service.CherryPickAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             conflictCommit,
             CancellationToken.None);
 
@@ -46,8 +42,9 @@ public sealed class GitRepositoryOperationServiceTests
             await repository.Service.GetOperationAsync(repository.Path, CancellationToken.None));
 
         await repository.Service.AbortAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             GitRepositoryOperationKind.CherryPick,
+            await TestCheckout.ReviewIdAsync(repository.Path),
             CancellationToken.None);
 
         Assert.Null(await repository.Service.GetOperationAsync(repository.Path, CancellationToken.None));
@@ -57,13 +54,9 @@ public sealed class GitRepositoryOperationServiceTests
     [Fact]
     public async Task CherryPickConflict_CanBeResolvedAndContinued()
     {
-        using var repository = TestRepository.Create();
-        await repository.CreateBranchCommitAsync("conflict", "shared.txt", "feature");
-        var conflictCommit = await repository.GetHeadHashAsync();
-        await repository.SwitchAsync("main");
-        await repository.CommitFileAsync("shared.txt", "main", "main conflict");
+        using var repository = TestRepository.CreateWithConflictBranches(out var conflictCommit);
         var paused = await repository.Service.CherryPickAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             conflictCommit,
             CancellationToken.None);
         Assert.False(paused.IsCompleted);
@@ -71,8 +64,9 @@ public sealed class GitRepositoryOperationServiceTests
         await File.WriteAllTextAsync(Path.Combine(repository.Path, "shared.txt"), "resolved");
         await repository.RunGitAsync("add", "--", "shared.txt");
         var completed = await repository.Service.ContinueAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             GitRepositoryOperationKind.CherryPick,
+            await TestCheckout.ReviewIdAsync(repository.Path),
             CancellationToken.None);
 
         Assert.True(completed.IsCompleted);
@@ -84,12 +78,11 @@ public sealed class GitRepositoryOperationServiceTests
     public async Task MergeAsync_MergesDivergedBranch()
     {
         using var repository = TestRepository.Create();
-        await repository.CreateBranchCommitAsync("feature", "feature.txt", "feature");
-        await repository.SwitchAsync("main");
-        await repository.CommitFileAsync("main.txt", "main", "main change");
+        await repository.SeedDivergentCommitsAsync("feature",
+            new GitTestFile("feature.txt", "feature"), new GitTestFile("main.txt", "main"));
 
         var outcome = await repository.Service.MergeAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "feature",
             CancellationToken.None);
 
@@ -108,7 +101,7 @@ public sealed class GitRepositoryOperationServiceTests
         await repository.SwitchAsync("topic");
 
         var outcome = await repository.Service.RebaseAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "main",
             CancellationToken.None);
         var ancestry = await repository.Git.ExecuteBufferedAsync(
@@ -124,13 +117,10 @@ public sealed class GitRepositoryOperationServiceTests
     [Fact]
     public async Task MergeConflict_IsDetectedAndCanBeAborted()
     {
-        using var repository = TestRepository.Create();
-        await repository.CreateBranchCommitAsync("conflict", "shared.txt", "feature");
-        await repository.SwitchAsync("main");
-        await repository.CommitFileAsync("shared.txt", "main", "main conflict");
+        using var repository = TestRepository.CreateWithConflictBranches(out _);
 
         var outcome = await repository.Service.MergeAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "conflict",
             CancellationToken.None);
 
@@ -141,8 +131,9 @@ public sealed class GitRepositoryOperationServiceTests
             await repository.Service.GetOperationAsync(repository.Path, CancellationToken.None));
 
         await repository.Service.AbortAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             GitRepositoryOperationKind.Merge,
+            await TestCheckout.ReviewIdAsync(repository.Path),
             CancellationToken.None);
 
         Assert.Null(await repository.Service.GetOperationAsync(repository.Path, CancellationToken.None));
@@ -152,12 +143,9 @@ public sealed class GitRepositoryOperationServiceTests
     [Fact]
     public async Task MergeConflict_CanBeResolvedAndContinued()
     {
-        using var repository = TestRepository.Create();
-        await repository.CreateBranchCommitAsync("conflict", "shared.txt", "feature");
-        await repository.SwitchAsync("main");
-        await repository.CommitFileAsync("shared.txt", "main", "main conflict");
+        using var repository = TestRepository.CreateWithConflictBranches(out _);
         var paused = await repository.Service.MergeAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "conflict",
             CancellationToken.None);
         Assert.False(paused.IsCompleted);
@@ -165,8 +153,9 @@ public sealed class GitRepositoryOperationServiceTests
         await File.WriteAllTextAsync(Path.Combine(repository.Path, "shared.txt"), "resolved");
         await repository.RunGitAsync("add", "--", "shared.txt");
         var completed = await repository.Service.ContinueAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             GitRepositoryOperationKind.Merge,
+            await TestCheckout.ReviewIdAsync(repository.Path),
             CancellationToken.None);
 
         Assert.True(completed.IsCompleted);

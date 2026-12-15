@@ -6,6 +6,20 @@ internal delegate ValueTask<GitRepositoryPaths> ResolveSavedCheckout(Cancellatio
 
 internal static class SavedCheckoutVerification
 {
+    public static async ValueTask RecheckAfterGitAsync(this ResolveSavedCheckout resolve, GitRepositoryPaths paths)
+    {
+        try
+        {
+            await resolve.RecheckAsync(paths, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception error)
+        {
+            throw new InvalidOperationException(
+                "Git may have changed the original checkout. Reconnect it and check its state before retrying. " +
+                error.Message, error);
+        }
+    }
+
     // The resolver verifies the saved filesystem identity. Also require the
     // same worktree and admin paths that were used to prepare this command.
     public static async ValueTask RecheckAsync(

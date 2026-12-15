@@ -15,7 +15,7 @@ public sealed class GitMultiCommitOperationServiceTests
         await repository.SwitchAsync("main");
 
         var outcome = await repository.Service.CherryPickAsync(
-            repository.Path, [first, second], CancellationToken.None);
+            TestCheckout.At(repository.Path), [first, second], CancellationToken.None);
         var log = await repository.Git.ExecuteBufferedAsync(
             ["log", "-2", "--format=%s"], repository.Path,
             cancellationToken: CancellationToken.None);
@@ -38,7 +38,7 @@ public sealed class GitMultiCommitOperationServiceTests
         var second = await repository.GetHeadHashAsync();
 
         var outcome = await repository.Service.RevertAsync(
-            repository.Path, [second, first], CancellationToken.None);
+            TestCheckout.At(repository.Path), [second, first], CancellationToken.None);
         var log = await repository.Git.ExecuteBufferedAsync(
             ["log", "-2", "--format=%s"], repository.Path,
             cancellationToken: CancellationToken.None);
@@ -64,13 +64,16 @@ public sealed class GitMultiCommitOperationServiceTests
         var before = await repository.GetHeadHashAsync();
 
         var outcome = await repository.Service.CherryPickAsync(
-            repository.Path, [first, second], CancellationToken.None);
+            TestCheckout.At(repository.Path), [first, second], CancellationToken.None);
         Assert.False(outcome.IsCompleted);
         Assert.Equal(GitRepositoryOperationKind.CherryPick, outcome.Operation);
         Assert.True(File.Exists(Path.Combine(repository.Path, "first.txt")));
 
         await repository.Service.AbortAsync(
-            repository.Path, GitRepositoryOperationKind.CherryPick, CancellationToken.None);
+            TestCheckout.At(repository.Path),
+            GitRepositoryOperationKind.CherryPick,
+            await TestCheckout.ReviewIdAsync(repository.Path),
+            CancellationToken.None);
 
         Assert.Equal(before, await repository.GetHeadHashAsync());
         Assert.False(File.Exists(Path.Combine(repository.Path, "first.txt")));
@@ -87,7 +90,7 @@ public sealed class GitMultiCommitOperationServiceTests
         var hashes = Enumerable.Repeat(before, count).ToList();
 
         await Assert.ThrowsAsync<ArgumentException>(() => repository.Service.CherryPickAsync(
-            repository.Path, hashes, CancellationToken.None));
+            TestCheckout.At(repository.Path), hashes, CancellationToken.None));
 
         Assert.Equal(before, await repository.GetHeadHashAsync());
     }
@@ -99,7 +102,7 @@ public sealed class GitMultiCommitOperationServiceTests
         var before = await repository.GetHeadHashAsync();
 
         await Assert.ThrowsAsync<ArgumentException>(() => repository.Service.RevertAsync(
-            repository.Path, [before, before], CancellationToken.None));
+            TestCheckout.At(repository.Path), [before, before], CancellationToken.None));
 
         Assert.Equal(before, await repository.GetHeadHashAsync());
     }

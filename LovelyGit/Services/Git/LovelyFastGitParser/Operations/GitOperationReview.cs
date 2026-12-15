@@ -11,6 +11,12 @@ internal readonly record struct GitOperationReview(GitRepositoryOperationKind Ki
         cancellationToken.ThrowIfCancellationRequested();
         var paths = await GitRepositoryDiscovery.ResolveRepositoryPathsAsync(path, cancellationToken)
             .ConfigureAwait(false);
+        return await ReadAsync(paths, cancellationToken).ConfigureAwait(false);
+    }
+
+    public static async Task<GitOperationReview?> ReadAsync(GitRepositoryPaths paths, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         var directory = paths.WorktreeGitDirectory;
         if (GitRepositoryOperationStateReader.Read(directory) is not { } kind) return null;
 
@@ -73,11 +79,11 @@ internal readonly record struct GitOperationReview(GitRepositoryOperationKind Ki
     }
 
     public static async Task RequireCurrentAsync(
-        string path, GitRepositoryOperationKind kind, string? expectedId, CancellationToken cancellationToken)
+        GitRepositoryPaths paths, GitRepositoryOperationKind kind, string? expectedId, CancellationToken cancellationToken)
     {
         if (string.IsNullOrEmpty(expectedId))
             throw new InvalidOperationException("Refresh and review the current operation before proceeding.");
-        var current = await ReadAsync(path, cancellationToken).ConfigureAwait(false);
+        var current = await ReadAsync(paths, cancellationToken).ConfigureAwait(false);
         if (current is null || current.Value.Kind != kind || current.Value.Id != expectedId)
             throw new InvalidOperationException("The operation changed. Refresh and review the current operation.");
     }

@@ -32,6 +32,17 @@ public partial class KnownGitRepositorysRepository
     internal Task<T> WithVerifiedCheckoutAsync<T>(Guid id, Func<ResolveSavedCheckout, Task<T>> operation) =>
         WithCheckoutAsync(id, saved => operation(token => ResolveSavedAsync(saved, token)));
 
+    // A background status refresh must not reserve the checkout or block a user edit.
+    internal async Task<T> ReadVerifiedCheckoutAsync<T>(Guid id, Func<GitRepositoryPaths, Task<T>> read)
+    {
+        var saved = await FindSavedEntryAsync(id).ConfigureAwait(false) ?? throw MissingRepositoryException();
+        ResolveSavedCheckout resolve = token => ResolveSavedAsync(saved, token);
+        var paths = await resolve(default).ConfigureAwait(false);
+        var result = await read(paths).ConfigureAwait(false);
+        await resolve.RecheckAsync(paths, default).ConfigureAwait(false);
+        return result;
+    }
+
     // Git can run several times for one edit. Resolve the original saved
     // checkout immediately before each step, including any compensating command.
     private async ValueTask<GitRepositoryPaths> ResolveSavedAsync(KnownGitRepository saved, CancellationToken token)
