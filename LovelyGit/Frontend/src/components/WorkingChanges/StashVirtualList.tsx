@@ -19,6 +19,7 @@ const stashDateFormatter = new Intl.DateTimeFormat(undefined, {
 });
 
 export type StashListActions = {
+	applied?: ReadonlySet<string>;
 	busyAction: StashAction | null;
 	onApply: (stash: RepositoryStashItem) => void;
 	onBranch: (stash: RepositoryStashItem) => void;
@@ -85,6 +86,7 @@ function StashRow({
 	stash: RepositoryStashItem;
 }) {
 	const isBusy = actions.busyAction !== null;
+	const restored = actions.applied?.has(stash.commitHash);
 	return (
 		<article className="grid gap-2 rounded-lg border bg-card p-3">
 			<div className="flex min-w-0 items-start gap-3">
@@ -92,15 +94,20 @@ function StashRow({
 					<PackageOpen aria-hidden="true" className="size-4" />
 				</div>
 				<div className="min-w-0 flex-1">
-					<div className="flex items-center gap-2">
+					<div className="flex flex-wrap items-center gap-2">
 						<span className="font-mono text-xs text-primary">
 							{stash.selector}
 						</span>
 						<span className="font-mono text-[10px] text-muted-foreground">
 							{stash.commitHash.slice(0, 7)}
 						</span>
+						{restored && (
+							<span className="rounded bg-muted px-1.5 py-0.5 text-xs font-medium">
+								Already applied
+							</span>
+						)}
 					</div>
-					<p className="mt-1 break-words text-sm">
+					<p className="mt-1 [overflow-wrap:anywhere] text-sm">
 						{stash.message || "Stashed working changes"}
 					</p>
 					{stash.createdAtUnixSeconds ? (
@@ -110,7 +117,7 @@ function StashRow({
 					) : null}
 				</div>
 			</div>
-			<div className="flex justify-end gap-1">
+			<div className="flex flex-wrap justify-end gap-1">
 				<Button
 					aria-label={`Inspect ${stash.selector}`}
 					disabled={isBusy}
@@ -123,7 +130,7 @@ function StashRow({
 				</Button>
 				<Button
 					aria-label={`Branch from ${stash.selector}`}
-					disabled={isBusy}
+					disabled={isBusy || restored}
 					onClick={() => actions.onBranch(stash)}
 					size="sm"
 					title={`Branch from ${stash.selector}`}
@@ -133,7 +140,7 @@ function StashRow({
 				</Button>
 				<Button
 					aria-label={`Apply ${stash.selector}`}
-					disabled={isBusy}
+					disabled={isBusy || restored}
 					onClick={() => actions.onApply(stash)}
 					size="sm"
 					title={`Apply ${stash.selector}`}
@@ -143,7 +150,7 @@ function StashRow({
 				</Button>
 				<Button
 					aria-label={`Pop ${stash.selector}`}
-					disabled={isBusy}
+					disabled={isBusy || restored}
 					onClick={() => actions.onPop(stash)}
 					size="sm"
 					title={`Pop ${stash.selector}`}

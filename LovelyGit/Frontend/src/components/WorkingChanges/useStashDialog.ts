@@ -5,6 +5,7 @@ import { gitMutationTimeoutMs } from "@/lib/gitMutationTimeout";
 import { invalidateRepositoryRefs } from "@/lib/repositoryRefsCache";
 import { type ToastId, toast } from "@/lib/toast";
 import { useStashEntries } from "./useStashEntries";
+import { useStashRecovery } from "./useStashRecovery";
 import { waitForWorkingTreePaint } from "./WorkingTreePaintBoundary";
 
 export function useStashDialog(
@@ -40,6 +41,7 @@ export function useStashDialog(
 
 	const { branchNames, isLoading, loadError, loadStashes, replace, stashes } =
 		useStashEntries(repositoryId, open);
+	const recovery = useStashRecovery(repositoryId, open, loadError);
 	const [notice, setNotice] = useState<string | null>(null);
 	const pending = useRef<ToastId | null>(null);
 	const active = useRef<string | null>(repositoryId);
@@ -71,7 +73,9 @@ export function useStashDialog(
 		if (
 			pending.current !== null ||
 			active.current !== repositoryId ||
-			(action !== StashAction.Create && (!stash || isLoading || loadError))
+			loadError ||
+			recovery.alreadyApplied(action, stash?.commitHash) ||
+			(action !== StashAction.Create && (!stash || isLoading))
 		)
 			return;
 		const stashCountBefore = stashes.length;
@@ -107,6 +111,21 @@ export function useStashDialog(
 			);
 			invalidateRepositoryRefs(repositoryId);
 			if (!current()) return;
+			if (response?.appliedWarning && stash) {
+				setBranchTarget(null);
+				setDropTarget(null);
+				recovery.remember({
+					hash: stash.commitHash,
+					branch: branchName,
+					warning: response.appliedWarning,
+				});
+				replace([], response.appliedWarning);
+				toast.error("Work restored. Review the stash before removing it.", {
+					id: toastId,
+				});
+				reconcileWithoutBlocking(onRepositoryChanged);
+				return;
+			}
 			if (response?.selectionChanged) {
 				setDropTarget(null);
 				setBranchTarget(null);
@@ -173,6 +192,9 @@ export function useStashDialog(
 	};
 
 	return {
+		applied: recovery.applied,
+		recovery: recovery.recovery,
+		reloadRef: recovery.reloadRef,
 		branchNames,
 		branchTarget,
 		busyAction,

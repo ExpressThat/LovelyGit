@@ -45,9 +45,12 @@ internal sealed partial class GitStashCommandService
             // The selection-changed response promises that no action was taken.
             // At this point the user must see that their work has been restored.
             var target = action == StashAction.Branch ? $" to branch '{arguments[2]}'" : "";
-            throw new InvalidOperationException(
+            throw new StashCleanupException(
                 $"The stash was already applied{target}. Refresh the working tree and stash list before removing it. " +
                 "Do not apply it again. " + error.Message, error);
         }
     }
 }
+
+internal sealed class StashCleanupException(string message, Exception cause)
+    : InvalidOperationException(message, cause);

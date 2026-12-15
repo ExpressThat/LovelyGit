@@ -179,5 +179,6 @@ public record StashCommandArguments
 public sealed record StashCommandResponse
 {
     public bool SelectionChanged { get; init; }
+    public string? AppliedWarning { get; init; }
     public List<RepositoryStashItem>? Stashes { get; init; }
 }

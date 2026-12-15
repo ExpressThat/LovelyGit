@@ -173,4 +173,63 @@ describe("reviewing saved stashes", () => {
 		expect(result.current.notice).toContain("refresh");
 		expect(result.current.stashes).toEqual([replacement]);
 	});
+	it("guards restored hashes in the action handler until the dialog reopens", async () => {
+		const changed = vi.fn().mockRejectedValue(new Error("workspace offline"));
+		const warning = "The stash was already applied.";
+		send
+			.mockResolvedValueOnce({ stashes: [original] })
+			.mockResolvedValueOnce({
+				...stale,
+				selectionChanged: false,
+				appliedWarning: warning,
+			})
+			.mockResolvedValueOnce({ stashes: [replacement, moved] });
+		const { result } = renderHook(() => useStashDialog("repo", changed));
+		act(() => result.current.setOpen(true));
+		await waitFor(() => expect(result.current.stashes).toEqual([original]));
+		await act(() => result.current.runAction(StashAction.Pop, original));
+		expect(result.current.recovery?.warning).toEqual(warning);
+		expect(changed).toHaveBeenCalledOnce();
+		expect(toast.success).not.toHaveBeenCalled();
+		await act(() => result.current.runAction(StashAction.Create));
+		await act(() => result.current.reload());
+		for (const action of [
+			StashAction.Apply,
+			StashAction.Pop,
+			StashAction.Branch,
+		]) {
+			await act(() => result.current.runAction(action, moved));
+		}
+		expect(send).toHaveBeenCalledTimes(3);
+		expect(result.current.applied.has(moved.commitHash)).toBe(true);
+		act(() => result.current.setOpen(false));
+		act(() => result.current.setOpen(true));
+		await waitFor(() => expect(result.current.isLoading).toBe(false));
+		expect(result.current.applied.size).toBe(0);
+		expect(result.current.recovery).toBeNull();
+	});
+
+	it("never shows an old checkout’s recovery state on the next tab", async () => {
+		const changed = vi.fn();
+		const pending = deferred<typeof fresh & { appliedWarning: string }>();
+		send.mockReturnValueOnce(pending.promise);
+		const { result, rerender } = renderHook(
+			(id: string) => useStashDialog(id, changed),
+			{ initialProps: "first" },
+		);
+		let action!: Promise<void>;
+		act(() => {
+			action = result.current.runAction(StashAction.Pop, original);
+		});
+		await waitFor(() => expect(send).toHaveBeenCalledOnce());
+		rerender("second");
+		await act(async () => {
+			pending.resolve({ ...fresh, appliedWarning: "Already applied." });
+			await action;
+		});
+		expect(result.current.applied.size).toBe(0);
+		expect(result.current.recovery).toBeNull();
+		expect(changed).not.toHaveBeenCalled();
+		expect(toast.error).not.toHaveBeenCalled();
+	});
 });

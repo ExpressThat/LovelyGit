@@ -13,7 +13,14 @@ export const recentWork = {
 	commitHash: "e".repeat(40),
 	message: "Update toolbar spacing",
 };
-type State = "offline" | "review" | "moved" | "deleted" | "locked" | "retry";
+type State =
+	| "offline"
+	| "review"
+	| "moved"
+	| "deleted"
+	| "locked"
+	| "retry"
+	| "restored";
 const trials = new Map<string, State>();
 
 export function startStashTrial(id: string, state: State) {
@@ -51,6 +58,20 @@ export function manageStash(body: unknown) {
 		selector,
 	} = body as NativeRequestBodies["ManageStash"];
 	const state = trials.get(id);
+	if (
+		state === "restored" &&
+		(action === "Pop" || action === "Branch") &&
+		selector === savedWork.selector &&
+		expectedCommitHash === savedWork.commitHash
+	) {
+		trials.set(id, "moved");
+		return {
+			appliedWarning:
+				"The stash was already applied. Git could not lock refs/stash.",
+			selectionChanged: false,
+			stashes: null,
+		};
+	}
 	if (
 		!state ||
 		action !== "Drop" ||

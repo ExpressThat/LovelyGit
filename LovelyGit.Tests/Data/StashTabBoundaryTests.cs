@@ -124,7 +124,7 @@ public sealed class StashTabBoundaryTests
         string[]? replacement = null;
         var checks = 0;
 
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        var error = await Assert.ThrowsAnyAsync<InvalidOperationException>(() =>
             fixture.Repositories.WithVerifiedCheckoutAsync(repo.Id, resolve =>
             {
                 ResolveSavedCheckout swap = token =>
@@ -140,6 +140,8 @@ public sealed class StashTabBoundaryTests
                 return service.PopStashAsync(swap, "stash", default, history.Newest);
             }));
 
+        if (afterApply) Assert.IsType<StashCleanupException>(error);
+        else Assert.IsType<InvalidOperationException>(error);
         Assert.Contains("different checkout", error.Message);
         Assert.Equal(afterApply, error.Message.Contains("already applied", StringComparison.Ordinal));
         Assert.NotNull(replacement);
@@ -175,6 +177,41 @@ public sealed class StashTabBoundaryTests
         Assert.Equal(command.CommandUniqueId, response.CommandUniqueId);
         Assert.False(string.IsNullOrWhiteSpace(response.ErrorMessage));
         Assert.Empty(git.EnumerateFileSystemInfos());
+    }
+
+    [Theory]
+    [InlineData(StashAction.Pop)]
+    [InlineData(StashAction.Branch)]
+    public async Task CleanupFailureReportsAppliedWorkWithoutOfferingStaleEntries(StashAction action)
+    {
+        using var fixture = new KnownRepositoryFixture();
+        var root = fixture.RepositoryPath;
+        var history = StashHistoryFixture.History.CopyInto(new DirectoryInfo(root));
+        var repo = await fixture.Repositories.RegisterAsync(root);
+        var command = Command(repo.Id, action, history.Newest);
+        var resolver = Resolver(fixture);
+        var lockFile = Path.Combine(root, ".git", "refs", "stash.lock");
+        File.WriteAllText(lockFile, "busy");
+
+        var response = await resolver.Resolve(command);
+
+        Assert.Equal("newer", File.ReadAllText(Path.Combine(root, "tracked.txt")));
+        Assert.Equal("busy", File.ReadAllText(lockFile));
+        Assert.Equal(command.CommandUniqueId, response.CommandUniqueId);
+        Assert.Equal(command.CommandType, response.CommandType);
+        Assert.True(response.IsSuccess, response.ErrorMessage);
+        var result = Assert.IsType<CommandResponse<StashCommandResponse>>(response).Result!;
+        Assert.False(result.SelectionChanged);
+        Assert.Null(result.Stashes);
+        Assert.Contains("already applied", result.AppliedWarning);
+        if (action == StashAction.Branch) Assert.Contains("recovered", result.AppliedWarning);
+
+        File.Delete(lockFile);
+        var cleanup = await resolver.Resolve(Command(repo.Id, StashAction.Drop, history.Newest));
+        var refreshed = Assert.IsType<CommandResponse<StashCommandResponse>>(cleanup).Result!;
+        Assert.Null(refreshed.AppliedWarning);
+        Assert.Equal(history.Original, Assert.Single(refreshed.Stashes!).CommitHash);
+        Assert.Equal("newer", File.ReadAllText(Path.Combine(root, "tracked.txt")));
     }
 
     private static string[] GitFiles(string root) =>

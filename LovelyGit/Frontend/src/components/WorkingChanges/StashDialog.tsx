@@ -161,10 +161,11 @@ function RepositoryStashDialog({
 					</div>
 				</section>
 				<section className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] px-5 py-4">
-					<div className="mb-3 flex items-center justify-between gap-3">
+					<div className="mb-3 flex flex-wrap items-center justify-between gap-3">
 						<div className="flex items-center gap-1">
 							<h3 className="font-medium">Saved stashes</h3>
 							<Button
+								ref={stash.reloadRef}
 								aria-label="Reload saved stashes"
 								title="Reload saved stashes"
 								size="icon-sm"
@@ -189,6 +190,8 @@ function RepositoryStashDialog({
 						</label>
 					</div>
 					<StashList
+						applied={stash.applied}
+						recovery={stash.recovery}
 						notice={stash.notice}
 						busyAction={busyAction}
 						isLoading={stash.isLoading}
@@ -220,7 +223,7 @@ function RepositoryStashDialog({
 			/>
 			<BranchFromStashDialog
 				branchNames={stash.branchNames}
-				finalFocus={actionFocusRef}
+				finalFocus={stash.recovery ? stash.reloadRef : actionFocusRef}
 				isBusy={busyAction === StashAction.Branch}
 				onClose={() => stash.setBranchTarget(null)}
 				onConfirm={(branchName) =>

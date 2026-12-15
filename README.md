@@ -137,7 +137,9 @@ Open **Ctrl+K** and choose **Manage Stashes**, or select **Stash** in working ch
 
 Stash numbers change when entries are added or removed. Check the message and commit ID before confirming **Delete stash**. LovelyGit checks the selected commit again before sending the command to Git. If the number now refers to different work, the action stops and the list refreshes. Select the intended stash again. Avoid editing the stash list from another client while Git is running.
 
-**Pop** and **Branch** restore the reviewed commit before removing its stash entry. If you see “already applied”, check the working tree and reload the stash list. Don’t apply it twice. Once you’ve verified the restored changes, you can delete the matching entry if it remains.
+**Pop** and **Branch** restore the reviewed commit before removing its stash entry. If you see **Work restored**, check your files and the branch name. Expand **Git details** to see why removal could not be confirmed. Use **Reload saved stashes** to get the current list.
+
+If the entry remains, **Already applied** follows its commit ID even if Git renumbers it. Inspect it before deciding whether to delete it. Apply, Pop and Branch stay disabled for that commit until you close the dialog. Closing and reopening the dialog allows an intentional repeat restore.
 
 When saving selected files, refresh the selection if a file became a folder. Choose the individual files you want to stash. If only new files changed, include untracked files and check the saved entry before leaving the checkout.
 

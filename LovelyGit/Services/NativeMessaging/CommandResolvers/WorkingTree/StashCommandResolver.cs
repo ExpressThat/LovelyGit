@@ -68,6 +68,10 @@ internal sealed class StashCommandResolver : CommandResponder<StashCommandArgume
         {
             return Result(command, null, true);
         }
+        catch (StashCleanupException error)
+        {
+            return Result(command, null, false, error.Message);
+        }
         catch (Exception ex)
         {
             return Failure(command, ex.Message);
@@ -77,13 +81,19 @@ internal sealed class StashCommandResolver : CommandResponder<StashCommandArgume
     private static CommandResponseBase Result(
         NativeCommand<StashCommandArguments> command,
         List<RepositoryStashItem>? stashes,
-        bool selectionChanged) =>
+        bool selectionChanged,
+        string? appliedWarning = null) =>
         new CommandResponse<StashCommandResponse>
         {
             CommandUniqueId = command.CommandUniqueId,
             CommandType = command.CommandType,
             IsSuccess = true,
-            Result = new StashCommandResponse { Stashes = stashes, SelectionChanged = selectionChanged },
+            Result = new StashCommandResponse
+            {
+                Stashes = stashes,
+                SelectionChanged = selectionChanged,
+                AppliedWarning = appliedWarning,
+            },
         };
 
     internal static async Task<List<RepositoryStashItem>?> TryReadStashesAsync(

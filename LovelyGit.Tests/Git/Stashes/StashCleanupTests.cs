@@ -49,7 +49,7 @@ public sealed class StashCleanupTests
                 ? [history.Newest, history.Original]
                 : [history.Original, history.Newest, history.Original];
             Assert.Equal(expected, entries!.Select(item => item.CommitHash));
-            Assert.Contains("already applied", Assert.IsType<InvalidOperationException>(error).Message);
+            Assert.Contains("already applied", Assert.IsType<StashCleanupException>(error).Message);
 
             await service.DropStashAsync(checkout, cancel ? "stash@{0}" : "stash@{1}", default, history.Newest);
             var remaining = await StashCommandResolver.TryReadStashesAsync(checkout);
@@ -75,7 +75,7 @@ public sealed class StashCleanupTests
             var file = Path.Combine(root, "tracked.txt");
             var lockFile = Path.Combine(root, ".git", "refs", "stash.lock");
             File.WriteAllText(lockFile, "busy");
-            var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            var error = await Assert.ThrowsAsync<StashCleanupException>(() =>
                 service.PopStashAsync(checkout, "stash", default, history.Newest));
 
             Assert.Contains("already applied", error.Message);
