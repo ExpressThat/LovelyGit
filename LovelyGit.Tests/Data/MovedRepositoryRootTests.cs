@@ -42,7 +42,7 @@ public sealed class MovedRepositoryRootTests
             var head = Path.Combine(git.FullName, "HEAD");
             File.WriteAllText(head, value);
 
-            var error = await RepositoryRootCheck.GetErrorAsync(folder.FullName, validateHead: true);
+            var error = await RepositoryRootCheck.GetErrorAsync(folder.FullName);
 
             if (valid) Assert.Null(error);
             else Assert.Contains("invalid HEAD", error);

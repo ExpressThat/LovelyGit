@@ -4,7 +4,7 @@ namespace ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 
 internal static class RepositoryRootCheck
 {
-    public static async Task<string?> GetErrorAsync(string? path, bool validateHead = false)
+    public static async Task<string?> GetErrorAsync(string? path)
     {
         if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path) || !Directory.Exists(path))
         {
@@ -20,16 +20,12 @@ internal static class RepositoryRootCheck
             }
             var paths = await GitRepositoryDiscovery.ResolveRepositoryPathsAsync(path, CancellationToken.None)
                 .ConfigureAwait(false);
-            if (!File.Exists(Path.Combine(paths.WorktreeGitDirectory, "HEAD")) ||
-                !Directory.Exists(Path.Combine(paths.GitDirectory, "objects")))
-            {
-                return "Git metadata is missing or inaccessible. Check the worktree and its main repository.";
-            }
-            if (validateHead && !await HasValidHeadAsync(paths).ConfigureAwait(false))
-            {
-                return "The selected repository has an invalid HEAD. Check the folder before reconnecting.";
-            }
-            return null;
+            const string missing = "Git metadata is missing or inaccessible. Check the worktree and its main repository.";
+            if (!Directory.Exists(Path.Combine(paths.GitDirectory, "objects"))) return missing;
+            if (await ReadValidHeadAsync(paths).ConfigureAwait(false) != null) return null;
+            return File.Exists(Path.Combine(paths.WorktreeGitDirectory, "HEAD"))
+                ? "The selected repository has an invalid HEAD. Check its Git metadata and try again."
+                : missing;
         }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException
                                       or ArgumentException or NotSupportedException)
@@ -38,7 +34,9 @@ internal static class RepositoryRootCheck
         }
     }
 
-    private static async Task<bool> HasValidHeadAsync(GitRepositoryPaths paths)
+    // An unborn branch needs no target yet. A detached ID must match the
+    // common repository's object format, including for linked worktrees.
+    internal static async ValueTask<string?> ReadValidHeadAsync(GitRepositoryPaths paths, string? previous = null)
     {
         string value;
         try
@@ -47,16 +45,15 @@ internal static class RepositoryRootCheck
         }
         catch (Exception error) when (error is InvalidDataException or System.Text.DecoderFallbackException)
         {
-            return false;
+            return null;
         }
-        if (value.Length == 0) return false;
-
-        if (value.StartsWith("ref: ", StringComparison.Ordinal))
-            return IsValidSymbolicHead(value);
+        if (value == previous) return previous;
+        if (IsValidSymbolicHead(value)) return value;
+        if (!GitObjectId.TryParse(value, out var detached)) return null;
 
         var format = await GitRepositoryDiscovery.ReadObjectFormatAsync(paths.GitDirectory, CancellationToken.None)
             .ConfigureAwait(false);
-        return GitObjectId.TryParse(value.AsSpan(), format, out _);
+        return detached.ObjectFormat == format ? value : null;
     }
 
     internal static bool IsValidSymbolicHead(ReadOnlySpan<char> value) =>

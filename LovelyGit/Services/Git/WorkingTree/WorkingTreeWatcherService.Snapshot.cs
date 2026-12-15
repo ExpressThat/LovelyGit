@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using ExpressThat.LovelyGit.Services.Git.CommitGraph;
+using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser.Worktrees;
 using ExpressThat.LovelyGit.Services.Git.WorkingTree.Models;
 using ExpressThat.LovelyGit.Services.NativeMessaging;
@@ -10,23 +11,15 @@ internal sealed partial class WorkingTreeWatcherService
 {
     // HEAD is small and often rewritten unchanged. Loose and packed refs are
     // event-driven so tab activation never has to enumerate or open them.
-    private static ulong? ReadHeadSnapshot(string head)
+    private static async ValueTask<string?> ReadHeadSnapshotAsync(GitRepositoryPaths paths, string? previous = null)
     {
         try
         {
-            using var file = new FileStream(head, FileMode.Open, FileAccess.Read,
-                FileShare.ReadWrite | FileShare.Delete, bufferSize: 1);
-            var size = file.Length;
-            if (size is 0 or > 4096) return null;
-            Span<byte> bytes = stackalloc byte[(int)size];
-            file.ReadExactly(bytes);
-            var hash = FnvOffsetBasis;
-            foreach (var value in bytes) AddByteToHash(ref hash, value);
-            return hash;
+            return await RepositoryRootCheck.ReadValidHeadAsync(paths, previous).ConfigureAwait(false);
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException
+                                     or ArgumentException or InvalidDataException or NotSupportedException)
         {
-            // A failed read cannot prove that a notification was redundant.
             return null;
         }
     }
@@ -38,16 +31,19 @@ internal sealed partial class WorkingTreeWatcherService
             if (_disposed || _metadata == null || _notificationsSuppressed ||
                 source is not FileSystemWatcher watcher || !_watchers.Contains(watcher)) return;
 
-            _refsChanged |= (change & MetadataChange.Refs) != 0;
-            _worktreesChanged |= (change & MetadataChange.Worktrees) != 0;
+            // Only detached HEADs depend on the configured object ID length.
+            if (change == MetadataChange.Config && _headSnapshot?.StartsWith("ref: ", StringComparison.Ordinal) == true)
+                return;
+            _pendingGraphChanges |= change;
             _lastGraphChange = Stopwatch.GetTimestamp();
             _graphDebounceTimer.Change(GraphDebounceDelay, Timeout.InfiniteTimeSpan);
         }
     }
 
-    private void SendGraphInvalidation()
+    private async Task SendGraphInvalidationAsync()
     {
         MetadataPaths metadata;
+        string? previous;
         long queuedAt;
         lock (_lock)
         {
@@ -60,12 +56,12 @@ internal sealed partial class WorkingTreeWatcherService
                 return;
             }
             metadata = _metadata;
+            previous = (_pendingGraphChanges & MetadataChange.Config) == 0 ? _headSnapshot : null;
             queuedAt = timestamp;
         }
 
-        var head = ReadHeadSnapshot(metadata.Head);
-        // Atomic HEAD replacement can emit a deletion just before the rename.
-        var missing = head == null && !File.Exists(metadata.Head);
+        // Check after the debounce so an atomic HEAD replacement has settled.
+        var head = await ReadHeadSnapshotAsync(metadata.Paths, previous).ConfigureAwait(false);
         bool onlyWorktrees;
         Guid repositoryId;
         int generation;
@@ -76,16 +72,16 @@ internal sealed partial class WorkingTreeWatcherService
             if (_disposed || _metadata != metadata || _lastGraphChange != queuedAt ||
                 _activeRepositoryId is not { } id) return;
             _lastGraphChange = null;
-            if (missing && _location != null)
+            var changes = _pendingGraphChanges;
+            _pendingGraphChanges = MetadataChange.None;
+            if (head == null && _location != null)
             {
                 QueueLocationChange(_location);
                 return;
             }
-            onlyWorktrees = !_refsChanged && head.HasValue && head == _headSnapshot;
-            if (onlyWorktrees && !_worktreesChanged) return;
+            onlyWorktrees = (changes & MetadataChange.Refs) == 0 && head != null && head == _headSnapshot;
+            if (onlyWorktrees && (changes & MetadataChange.Worktrees) == 0) return;
             _headSnapshot = head;
-            _refsChanged = false;
-            _worktreesChanged = false;
             repositoryId = id;
             generation = unchecked(++_graphGeneration);
         }

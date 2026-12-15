@@ -27,8 +27,7 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
     private readonly Timer _workTreeDebounceTimer;
     private readonly Timer _graphDebounceTimer;
     private long? _lastGraphChange;
-    private bool _refsChanged;
-    private bool _worktreesChanged;
+    private MetadataChange _pendingGraphChanges;
     private MetadataPaths? _metadata;
     private CancellationTokenSource? _workTreePollCancellation;
     private readonly List<WorkingTreeChangedFile> _pendingObservedChanges = new();
@@ -41,7 +40,7 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
     private string? _activeGitDirectory;
     private string? _activeWorkTreeDirectory;
     private GitIgnoreMatcher? _ignoreMatcher;
-    private ulong? _headSnapshot;
+    private string? _headSnapshot;
     private ulong? _workTreeSnapshot;
     private int _generation;
     private int _graphGeneration;
@@ -64,7 +63,7 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
             Timeout.InfiniteTimeSpan,
             Timeout.InfiniteTimeSpan);
         _graphDebounceTimer = new Timer(
-            static state => ((WorkingTreeWatcherService)state!).SendGraphInvalidation(),
+            static state => _ = ((WorkingTreeWatcherService)state!).SendGraphInvalidationAsync(),
             this,
             Timeout.InfiniteTimeSpan,
             Timeout.InfiniteTimeSpan);
@@ -108,7 +107,17 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
         }
 
         var metadata = new MetadataPaths(paths);
-        var headSnapshot = ReadHeadSnapshot(metadata.Head);
+        var headSnapshot = await ReadHeadSnapshotAsync(paths).ConfigureAwait(false);
+        if (headSnapshot == null)
+        {
+            lock (_lock)
+            {
+                if (_disposed) return;
+                StopActiveWatchersCore();
+                if (_location != null) WatchForMetadata(_location, admin, paths.GitDirectory);
+            }
+            return;
+        }
 
         var workTreeWatchRoots = GetWorkTreeWatchRoots(paths.WorkTreeDirectory);
         lock (_lock)

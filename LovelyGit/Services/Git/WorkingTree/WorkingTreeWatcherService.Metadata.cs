@@ -16,6 +16,7 @@ internal sealed partial class WorkingTreeWatcherService
         WorkTree = 32,
         HeadRemoved = 64,
         Worktrees = 128,
+        Config = 256,
     }
 
     private static readonly StringComparison PathComparison = OperatingSystem.IsWindows()
@@ -28,7 +29,6 @@ internal sealed partial class WorkingTreeWatcherService
         private readonly string _marker = Path.Combine(paths.WorkTreeDirectory, ".git");
         private readonly string _common = Path.TrimEndingDirectorySeparator(paths.GitDirectory) + Path.DirectorySeparatorChar;
         private readonly string _admin = Path.TrimEndingDirectorySeparator(paths.WorktreeGitDirectory) + Path.DirectorySeparatorChar;
-        public string Head { get; } = Path.Combine(paths.WorktreeGitDirectory, "HEAD");
 
         public MetadataChange Classify(string path, WatcherChangeTypes change)
         {
@@ -56,6 +56,7 @@ internal sealed partial class WorkingTreeWatcherService
             if (path.StartsWith(_common, PathComparison))
             {
                 var relative = path.AsSpan(_common.Length);
+                if (relative.Equals("config", PathComparison)) return MetadataChange.Config;
                 if (relative.Equals("worktrees", PathComparison))
                 {
                     if (change == WatcherChangeTypes.Changed) return MetadataChange.None;
@@ -122,9 +123,9 @@ internal sealed partial class WorkingTreeWatcherService
         }
         if ((change & MetadataChange.IgnoreRules) != 0) _ = RefreshIgnoreMatcherAsync();
         if ((change & (MetadataChange.Head | MetadataChange.HeadRemoved |
-                       MetadataChange.Refs | MetadataChange.Worktrees)) != 0)
+                       MetadataChange.Refs | MetadataChange.Worktrees | MetadataChange.Config)) != 0)
             QueueGraphInvalidation(sender, change);
-        if (change == MetadataChange.Worktrees) return true;
+        change &= ~(MetadataChange.Worktrees | MetadataChange.Config);
         if (change == MetadataChange.WorkTree) return false;
         if (change is not (MetadataChange.None or MetadataChange.HeadRemoved))
         {

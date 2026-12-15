@@ -41,11 +41,11 @@ public sealed class NativeHeadLookupTests
         var path = Path.Combine(git.FullName, "HEAD");
         byte[] malformed = [.. "ref: refs/heads/fix-"u8, 0xff, (byte)'\n'];
         File.WriteAllBytes(path, malformed);
-        Assert.Contains("invalid HEAD", await RepositoryRootCheck.GetErrorAsync(root.Path, validateHead: true));
+        Assert.Contains("invalid HEAD", await RepositoryRootCheck.GetErrorAsync(root.Path));
         Assert.Equal(malformed, File.ReadAllBytes(path));
 
         File.WriteAllText(path, "ref: refs/heads/fix-\uFFFD\n");
-        Assert.Null(await RepositoryRootCheck.GetErrorAsync(root.Path, validateHead: true));
+        Assert.Null(await RepositoryRootCheck.GetErrorAsync(root.Path));
         Assert.Equal("fix-\uFFFD", await GitRefReader.ResolveHeadBranchNameAsync(git.FullName, default));
     }
 

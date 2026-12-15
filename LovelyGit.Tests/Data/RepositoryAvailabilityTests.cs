@@ -83,6 +83,40 @@ public sealed class RepositoryAvailabilityTests
         Assert.Equal(repository, Assert.Single(await fixture.Repositories.GetAllAsync()));
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("ref: refs/heads/../wrong")]
+    [InlineData("ref: refs/heads/broken.lock")]
+    [InlineData("wrong-size")]
+    [InlineData("oversize")]
+    [InlineData("bad-utf8")]
+    public async Task InvalidHeadKeepsTheSavedTabUnavailableUntilRepaired(string value)
+    {
+        using var fixture = new KnownRepositoryFixture();
+        var repository = await RegisterAsync(fixture);
+        var metadata = Directory.CreateDirectory(Path.Combine(fixture.RepositoryPath, ".git"));
+        metadata.CreateSubdirectory("objects");
+        var head = Path.Combine(metadata.FullName, "HEAD");
+        byte[] content = value switch
+        {
+            "wrong-size" => System.Text.Encoding.ASCII.GetBytes(new string('a', 64)),
+            "oversize" => new byte[4097],
+            "bad-utf8" => [.. "ref: refs/heads/"u8, 0xff],
+            _ => System.Text.Encoding.UTF8.GetBytes(value),
+        };
+        File.WriteAllBytes(head, content);
+
+        var failed = await CheckAsync(fixture, repository.Id);
+        Assert.False(failed.IsSuccess);
+        Assert.Contains("invalid HEAD", failed.ErrorMessage);
+        Assert.Equal(content, File.ReadAllBytes(head));
+        Assert.Equal(repository, Assert.Single(await fixture.Repositories.GetAllAsync()));
+
+        File.WriteAllText(head, "ref: refs/heads/日本語\n");
+        Assert.True((await CheckAsync(fixture, repository.Id)).IsSuccess);
+        Assert.Equal(repository, Assert.Single(await fixture.Repositories.GetAllAsync()));
+    }
+
     private static Task<KnownGitRepository> RegisterAsync(KnownRepositoryFixture fixture) =>
         fixture.Repositories.AddAsync(new KnownGitRepository
         {

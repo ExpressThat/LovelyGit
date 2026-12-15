@@ -55,7 +55,7 @@ internal sealed class OpenRepositoryTerminalCommandResolver
                 return Failure(command, "Known repository path is missing.");
             }
 
-            var error = await RepositoryRootCheck.GetErrorAsync(repository.Path, validateHead: true);
+            var error = await RepositoryRootCheck.GetErrorAsync(repository.Path);
             if (error != null) return Failure(command, error);
 
             await _terminalService.OpenAsync(repository.Path);

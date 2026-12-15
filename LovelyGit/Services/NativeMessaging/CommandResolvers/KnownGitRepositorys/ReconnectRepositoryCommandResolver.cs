@@ -55,7 +55,7 @@ internal sealed class ReconnectRepositoryCommandResolver(
 
             var path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(args.NewPath.Trim()));
             if (!Directory.Exists(path)) return Failure("The selected folder is missing or inaccessible.");
-            var error = await RepositoryRootCheck.GetErrorAsync(path, validateHead: true).ConfigureAwait(false);
+            var error = await RepositoryRootCheck.GetErrorAsync(path).ConfigureAwait(false);
             if (error != null) return Failure(error);
             if (await RepositoryRootCheck.GetErrorAsync(current.Path).ConfigureAwait(false) == null)
             {

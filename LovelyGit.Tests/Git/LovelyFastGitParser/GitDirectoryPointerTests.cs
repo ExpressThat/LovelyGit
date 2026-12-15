@@ -22,11 +22,11 @@ public sealed class GitDirectoryPointerTests
         var pointer = Path.Combine(checkout, ".git");
         File.WriteAllText(pointer, marker);
 
-        Assert.Contains("can’t read", await RepositoryRootCheck.GetErrorAsync(checkout, validateHead: true));
+        Assert.Contains("can’t read", await RepositoryRootCheck.GetErrorAsync(checkout));
         Assert.Equal(marker, File.ReadAllText(pointer));
 
         File.WriteAllText(pointer, "gitdir: ../metadata\r\n");
-        Assert.Null(await RepositoryRootCheck.GetErrorAsync(checkout, validateHead: true));
+        Assert.Null(await RepositoryRootCheck.GetErrorAsync(checkout));
         Assert.Equal(admin, await GitRepositoryDiscovery.ResolveGitDirectoryAsync(checkout, default));
     }
 

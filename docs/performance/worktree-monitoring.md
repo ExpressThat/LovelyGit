@@ -16,7 +16,7 @@ Run the official gate with `--filter FullyQualifiedName~WorkingTreeWatcherStartu
 ## Costs and behavior
 
 - The selected checkout supplies HEAD, index and bisect state. Branches, tags, packed refs and objects belong to the common directory.
-- Opening the watcher fingerprints only the selected HEAD, with a 4 KiB read limit. A single reusable timer groups ref bursts. A pending tick cannot publish for a different tab after a switch.
+- Opening the watcher reads only the selected HEAD, with a 4 KiB limit, plus the common config for detached IDs. A single reusable timer groups ref bursts. A pending tick cannot publish for a different tab after a switch.
 - A byte-identical HEAD rewrite is ignored. A completed ref rewrite can trigger one extra refresh even if its bytes are identical. Reading every ref to rule this out imposed a repository-wide cost on both activation and each burst. Lock files alone do not request a refresh.
 - When the index or HEAD changes in the same batch as working files, the badge waits for status. This keeps checkout writes out of the local edit count. In the desktop app, switching a linked worktree between two revisions twice left the badge clear. Editing the file then showed one change.
 - While a checkout is unavailable, recovery watches cover the saved folder, its Git pointer and reachable metadata locations. Temporary watches are released on recovery, deselection or disposal. A healthy regular Windows checkout still uses two watchers and retains no per-ref table.
@@ -27,6 +27,12 @@ Run the official gate with `--filter FullyQualifiedName~WorkingTreeWatcherStartu
 In **Recover saved checkouts and linked metadata when ancestor folders return** (after `f4dcd811`), `RepositoryPathRecoveryTests` starts with two missing directories above the selected checkout. The old code registered zero watches, and all four restore tests failed. A single nonrecursive watch now follows the next missing name, even if the whole project returns in one rename. A linked worktree can also wait for its external admin or common directory. The tests check the saved repository ID, file and graph notifications, unrelated names, tab switches and release of all watches.
 
 This adds no polling or Git process. The first attempt let the queued ancestor event reopen an already recovered checkout and lose the first edit after a manual retry. The retry now supersedes that pending refresh. Three healthy select/deselect pairs took 1.92 ms and allocated 16,440 bytes in the full Windows Debug suite.
+
+### Checking the selected HEAD
+
+**Detect damaged HEAD files and reopen saved tabs after repair** follows `9199b798`. A saved tab used to check only whether HEAD existed, while the watcher hashed its raw bytes. Both now validate the bounded UTF-8 text. The watcher retains one decoded HEAD string in place of the hash. For an unchanged detached ID it reuses the previous validation unless the shared config changed. A fresh availability check validates the format again. Large config files can cost more on detached checkouts.
+
+On the symbolic HEAD fixture above, three select/deselect pairs took 1.92 ms and allocated 16,440 bytes before this change. Two full Debug runs took 2.02 and 1.89 ms and allocated 17,040 bytes each. The extra 600 bytes across three activations pay for validation, with no extra Git process or reference scan. This measurement excludes detached config reads. The linked worktree tests exercise object format changes and verify that an ordinary identity edit does not invalidate history or status.
 
 ## Bounded Git directory pointers
 

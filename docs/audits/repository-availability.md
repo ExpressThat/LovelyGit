@@ -6,7 +6,8 @@ A saved path can become unreachable between launches, while switching tabs, or d
 
 - A saved checkout can return with its entire project folder. LovelyGit watches the next missing folder name from the closest accessible parent. It follows restored directories down to the checkout, including missing paths to linked Git metadata. If the drive itself is unavailable or the filesystem cannot report changes, refocus the window or use **Try again** after reconnecting it.
 - Opening a tab checks only that repository. Regaining focus or receiving a failed repository command triggers a fresh check. The client coalesces overlapping checks and ignores results for abandoned tabs.
-- Native discovery follows a worktree's `.git` pointer and `commondir`. It checks the worktree's HEAD and the shared object directory. This is an availability check, not an integrity scan.
+- Native discovery follows a worktree's `.git` pointer and `commondir`. The shared object directory must exist. A branch name in HEAD must be valid, even before the first commit. A detached ID must match the shared repository's SHA-1 or SHA-256 format. This check does not traverse history or verify individual objects.
+- If HEAD becomes unreadable or malformed, the tab keeps its saved path and waits for repair. LovelyGit never writes replacement metadata. Restoring HEAD or correcting an incompatible object format in the shared config lets the tab reopen automatically when the filesystem reports the change.
 - A failed check clears the affected graph and working-tree caches. Users can retry the saved path, leave it saved and open another repository, or confirm removal of the registration.
 - Git commands launched with a working directory set a discovery ceiling at its parent. A disposable nested-folder test reproduced a successful `git add` into the parent before the change. With the ceiling in place Git refuses the command and the parent's index stays byte-identical.
 
@@ -20,7 +21,11 @@ CMG exercised a visible 900 × 680 Windows WebView2 window, an isolated app data
 
 CMG reported no captured page errors or error-level console messages. Local evidence is in `artifacts/access-{open,offline,restored,confirm,removed}.png` and `artifacts/access-offline.json`. The production entry bundle measured 744.31 kB or 238.30 kB gzip, up from the previous 740.26 kB or 237.00 kB gzip.
 
-The recovery check covers one window size. Compact recovery layouts, other operating systems, network drive latency, and comparison against other clients still need separate verification.
+### Missing ancestors and damaged HEAD
+
+CMG also exercised an isolated checkout in the 1350 × 940 Windows desktop app. Replacing HEAD with an invalid symbolic reference hid the old commit graph, disabled search and showed the error. Restoring the original bytes brought the same branch and commit back without a retry. A second launch with the two folders above the checkout missing showed the saved path. Restoring both in a single directory rename reopened the tab and enabled search automatically.
+
+The local screenshots are `artifacts/access-wa-hr-damaged.png`, `artifacts/access-wa-hr-moved.png` and `artifacts/access-wa-hr-return.png`. CMG captured no page or error-console failures. The checkout was clean, HEAD matched the original backup and `git fsck --full` passed. Other operating systems and disconnected network volumes still need separate verification.
 
 ## Command palette on a small window
 

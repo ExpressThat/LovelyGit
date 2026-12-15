@@ -62,19 +62,19 @@ internal sealed partial class WorkingTreeWatcherService
         if (Directory.Exists(marker))
         {
             Track(location.Path, true, ".git", Path.Combine(".git", "HEAD"),
-                Path.Combine(".git", "objects"), Path.Combine(".git", "commondir"));
-            if (common != null && !common.Equals(marker, PathComparison)) TrackExternal(common, "objects");
+                Path.Combine(".git", "objects"), Path.Combine(".git", "commondir"), Path.Combine(".git", "config"));
+            if (common != null && !common.Equals(marker, PathComparison)) TrackExternal(common, "objects", "config");
             return;
         }
 
         Track(location.Path, false, ".git");
         if (admin == null || !File.Exists(marker)) return;
         if (admin.Equals(common, PathComparison))
-            TrackExternal(admin, "HEAD", "commondir", "objects");
+            TrackExternal(admin, "HEAD", "commondir", "objects", "config");
         else
         {
             TrackExternal(admin, "HEAD", "commondir");
-            if (common != null) TrackExternal(common, "objects");
+            if (common != null) TrackExternal(common, "objects", "config");
         }
 
         void TrackExternal(string directory, params string[] names)
