@@ -114,6 +114,10 @@ describe("useRepositoryRefs", () => {
 		expect(result.current.status).toBe("error");
 
 		act(() => result.current.refresh());
+		expect(result.current).toMatchObject({
+			status: "loading",
+			message: "refs failed",
+		});
 		await flushPromises();
 
 		expect(result.current.status).toBe("loaded");

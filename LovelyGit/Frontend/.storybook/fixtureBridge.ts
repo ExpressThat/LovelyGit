@@ -101,7 +101,7 @@ export async function requestNativeMessage(
 			return {};
 		}
 		case "CommitGraph":
-			return graphResponse();
+			return historySource();
 		case "GetCommitDetails":
 			return commit;
 		case "GetRemoteSyncStatus":
@@ -126,6 +126,12 @@ export async function requestNativeMessage(
 		default:
 			throw new Error(`Storybook has no fixture for ${command}.`);
 	}
+}
+
+let historySource: typeof graphResponse = graphResponse;
+
+export function setHistorySource(source: typeof graphResponse = graphResponse) {
+	historySource = source;
 }
 
 type LocationListener = NativeSubscriber<"RepositoryLocationChanged">;

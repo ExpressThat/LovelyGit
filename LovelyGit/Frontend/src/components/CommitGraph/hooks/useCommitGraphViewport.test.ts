@@ -12,6 +12,11 @@ describe("commitGraphContentHeight", () => {
 		expect(commitGraphContentHeight(0)).toBe(3_080);
 	});
 
+	it("removes loading placeholders after an empty page or a failure", () => {
+		expect(commitGraphContentHeight(0, false)).toBe(0);
+		expect(commitGraphContentHeight(12, false)).toBe(264);
+	});
+
 	it("uses the exact fixed-row height for loaded graph ranges", () => {
 		expect(commitGraphContentHeight(768)).toBe(16_896);
 	});

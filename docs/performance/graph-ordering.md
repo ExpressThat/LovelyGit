@@ -16,3 +16,11 @@ A linear walk allocates neither tracking dictionary. Branching histories pay for
 | With dependency tracking | 11.6 ms | 29.5 ms | 1,613,384 B |
 
 `CommitGraphAncestryOrderTests` pages through a four-parent merge one row at a time with and without branch refs. It compares the replayed hash, row index and lane after reopening. The cancellation case previously returned only three of the four remaining commits on retry.
+
+## History recovery and viewport demand
+
+**Resume interrupted commit history and bound refreshes to the visible range** follows `02722968`. The graph now stops on a missing reply or a page that cannot advance. A failed request previously retried automatically when the viewport requested the range again. The regression fixture in `useCommitGraphRecovery.test.tsx` observed three requests instead of two after an interrupted second page. The updated loader makes two and waits for an explicit retry or refresh. Repeated activation while a retry is pending sends no extra requests.
+
+The loader reads 128 rows at a time and prefetches 32 rows beyond the visible range. A test visits rows 500–520, returns to rows 0–30, then refreshes. Keeping the furthest requested row during recovery issued five requests after refresh. Using the latest visible end issued one. This is a request count measured with the frontend fixture. It does not estimate elapsed time on a particular drive.
+
+Normal continuation pages still append to the existing array. On refresh the last good rows remain visible while the first replacement page is validated. A successful refresh starts a new array and ref index so tails and branch tips from the old snapshot can be reclaimed. The two snapshots can coexist until React commits the update. No additional Git process or persistent cache is involved.

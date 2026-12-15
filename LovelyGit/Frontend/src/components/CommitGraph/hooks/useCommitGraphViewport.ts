@@ -7,17 +7,19 @@ import { laneWidth, resizePair, resolveWidths } from "../utils/columns";
 
 export function useCommitGraphViewport({
 	ensureRangeLoaded,
+	isInitialLoading = true,
 	laneCount,
 	repositoryId,
 	totalRows,
 }: {
 	ensureRangeLoaded: (startIndex: number, endIndex: number) => void;
+	isInitialLoading?: boolean;
 	laneCount: number;
 	repositoryId: string | null;
 	totalRows: number;
 }) {
 	const viewportRef = useRef<HTMLDivElement | null>(null);
-	const scrollRef = useRef<HTMLDivElement | null>(null);
+	const scrollRef = useRef<HTMLElement | null>(null);
 	const graphScrollerRef = useRef<HTMLDivElement | null>(null);
 	const [containerWidth, setContainerWidth] = useState(0);
 	const [graphScrollLeft, setGraphScrollLeft] = useState(0);
@@ -60,8 +62,9 @@ export function useCommitGraphViewport({
 		if (graphScrollLeft > maximum) setGraphScrollLeft(maximum);
 	}, [graphContentWidth, graphScrollLeft, widths.graph]);
 
+	const contentHeight = commitGraphContentHeight(totalRows, isInitialLoading);
 	const virtualizer = useVirtualizer({
-		count: totalRows > 0 ? totalRows : 140,
+		count: contentHeight / ROW_HEIGHT,
 		estimateSize: () => ROW_HEIGHT,
 		getScrollElement: () => scrollRef.current,
 		overscan: OVERSCAN,
@@ -77,7 +80,6 @@ export function useCommitGraphViewport({
 		setGraphScrollLeft(0);
 	}, [repositoryId, virtualizer]);
 	const virtualItems = virtualizer.getVirtualItems();
-	const contentHeight = commitGraphContentHeight(totalRows);
 
 	useEffect(() => {
 		const first = virtualItems[0];
@@ -124,6 +126,9 @@ export function useCommitGraphViewport({
 	};
 }
 
-export function commitGraphContentHeight(totalRows: number) {
-	return (totalRows > 0 ? totalRows : 140) * ROW_HEIGHT;
+export function commitGraphContentHeight(
+	totalRows: number,
+	isInitialLoading = true,
+) {
+	return (totalRows || (isInitialLoading ? 140 : 0)) * ROW_HEIGHT;
 }

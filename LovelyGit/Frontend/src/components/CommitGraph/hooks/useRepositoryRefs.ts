@@ -13,7 +13,7 @@ import {
 
 type RepositoryRefsState =
 	| { status: "idle"; refs: null; message?: string }
-	| { status: "loading"; refs: RepositoryRefsResponse | null }
+	| { status: "loading"; refs: RepositoryRefsResponse | null; message?: string }
 	| { status: "loaded"; refs: RepositoryRefsResponse }
 	| { status: "error"; refs: null; message: string };
 
@@ -64,7 +64,9 @@ export function useRepositoryRefs(
 				})
 				.catch((error) => {
 					const message =
-						error instanceof Error ? error.message : "Failed to load refs.";
+						error instanceof Error && error.message.trim()
+							? error.message
+							: "Failed to load refs.";
 					if (isActive && activeLoadKey === loadKey) {
 						setState({ status: "error", refs: null, message });
 					}
@@ -77,6 +79,10 @@ export function useRepositoryRefs(
 			setState((current) => ({
 				status: "loading",
 				refs: repositoryChanged ? null : current.refs,
+				message:
+					!repositoryChanged && current.status === "error"
+						? current.message
+						: undefined,
 			}));
 			load();
 		}

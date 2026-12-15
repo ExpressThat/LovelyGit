@@ -5,6 +5,7 @@ export type CommitGraphState = {
 	currentBranchName: string | null;
 	error: string | null;
 	isInitialLoading: boolean;
+	isRetrying: boolean;
 	laneCount: number;
 	remotePrefixes: string[];
 	remoteRepositoryUrl: string | null;
@@ -14,6 +15,7 @@ export type CommitGraphState = {
 };
 
 type GraphSession = {
+	error: string | null;
 	currentBranchName: string | null;
 	generation: number;
 	hasMore: boolean;
@@ -93,14 +95,11 @@ export function updateLocalBranchRefInSession(
 }
 
 export function deferCachedCommitGraphRefresh(runLoader: () => void) {
-	const repositoryId = session.repositoryId;
+	const owner = session;
 	const generation = session.generation;
 	session.loading = true;
 	const timeout = globalThis.setTimeout(() => {
-		if (
-			session.repositoryId !== repositoryId ||
-			session.generation !== generation
-		) {
+		if (session !== owner || session.generation !== generation) {
 			return;
 		}
 		session.loading = false;
@@ -108,10 +107,7 @@ export function deferCachedCommitGraphRefresh(runLoader: () => void) {
 	}, CACHED_REFRESH_DELAY_MS);
 	return () => {
 		globalThis.clearTimeout(timeout);
-		if (
-			session.repositoryId === repositoryId &&
-			session.generation === generation
-		) {
+		if (session === owner && session.generation === generation) {
 			session.loading = false;
 		}
 	};
@@ -159,6 +155,7 @@ function createSession(
 	return {
 		currentBranchName: cached?.currentBranchName ?? null,
 		generation: ++generation,
+		error: null,
 		hasMore: true,
 		laneCount: cached?.laneCount ?? 0,
 		loadedRowCount: 0,
