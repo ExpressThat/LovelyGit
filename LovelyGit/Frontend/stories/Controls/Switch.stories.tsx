@@ -15,14 +15,14 @@ const meta = {
 			},
 		},
 	},
-	args: { onCheckedChange: fn(), "aria-label": "Wrap long lines" },
+	args: { onCheckedChange: fn() },
 	render: function Example(args) {
 		const id = useId();
 		return (
-			<label htmlFor={id} className="inline-flex items-center gap-2">
-				<Switch {...args} id={id} />
-				Wrap long lines
-			</label>
+			<div className="inline-flex items-center gap-2">
+				<Switch {...args} aria-labelledby={id} />
+				<span id={id}>Wrap long lines</span>
+			</div>
 		);
 	},
 } satisfies Meta<typeof Switch>;

@@ -93,7 +93,7 @@ export function CommitDetails({
 			<CommitDetailsHeader
 				details={details}
 				headingRef={loadedHeadingRef}
-				key={details.hash}
+				key={`header:${details.hash}`}
 			/>
 
 			<CommitParentSelector
@@ -120,7 +120,7 @@ export function CommitDetails({
 				stats={details.stats}
 			/>
 
-			<CommitDetailsRefs key={commitHash} refs={refs} />
+			<CommitDetailsRefs key={`refs:${commitHash}`} refs={refs} />
 
 			<div
 				aria-busy={state.isRefreshing}

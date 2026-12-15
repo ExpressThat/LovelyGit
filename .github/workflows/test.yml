@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - master
 
 permissions:
   contents: read
@@ -53,6 +54,10 @@ jobs:
         shell: powershell
         run: ./scripts/Test-FileLength.ps1
 
+      - name: Generate frontend contracts for tests
+        working-directory: LovelyGit/Frontend
+        run: pnpm generate:csharp-types
+
       - name: Test frontend with coverage
         working-directory: LovelyGit/Frontend
         run: pnpm test:coverage
@@ -60,6 +65,24 @@ jobs:
       - name: Build production frontend
         working-directory: LovelyGit/Frontend
         run: pnpm prod
+
+      - name: Check component references and Storybook types
+        working-directory: LovelyGit/Frontend
+        run: pnpm storybook:check && pnpm storybook:types
+
+      - name: Install Chromium for component tests
+        working-directory: LovelyGit/Frontend
+        run: pnpm exec playwright install chromium --only-shell
+
+      - name: Run interaction and accessibility tests
+        working-directory: LovelyGit/Frontend
+        env:
+          STORYBOOK_DISABLE_TELEMETRY: "1"
+        run: pnpm test:stories
+
+      - name: Build the component documentation
+        working-directory: LovelyGit/Frontend
+        run: pnpm storybook:build
 
       - name: Test backend with coverage
         run: >

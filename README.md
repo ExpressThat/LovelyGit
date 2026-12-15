@@ -2,7 +2,7 @@
 
 LovelyGit is a desktop Git client for Windows, macOS and Linux. Start with the commit graph, inspect a change in context, and stage the lines you want to ship.
 
-[Release signing and secrets](docs/releasing/README.md) · [Performance measurements](docs/performance/workflow-coverage.md) · [Accessibility audit](VISUAL_ACCESSIBILITY_AUDIT.md)
+[Release signing and secrets](docs/releasing/README.md) · [Storybook and accessibility tests](LovelyGit/Frontend/stories/README.md) · [Performance measurements](docs/performance/workflow-coverage.md) · [Accessibility audit](VISUAL_ACCESSIBILITY_AUDIT.md)
 
 ## Working with a repository
 
@@ -42,6 +42,12 @@ Run `pnpm test` from `LovelyGit/Frontend`. On Windows, run the following from th
 ```
 
 See [AGENTS.md](AGENTS.md) for the disposable-repository rules and real desktop test workflow.
+
+## Component documentation
+
+From `LovelyGit/Frontend`, run `pnpm storybook` and open the [component workshop](http://localhost:6006). **Reference → Component index** lists exported components, props, and callers. **Source** pages show the implementation and accessibility attributes at the checked-out revision.
+
+Run `pnpm exec playwright install chromium --only-shell` once, then `pnpm test:stories` to exercise the documented interactions and axe checks. See [the Storybook guide](LovelyGit/Frontend/stories/README.md) for the full workflow.
 
 ## Releases
 

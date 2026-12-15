@@ -31,7 +31,7 @@ export function CommitDetailsError({
 					</p>
 				</div>
 				<button
-					className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-destructive/40 px-2.5 font-medium text-destructive text-xs hover:bg-destructive/10"
+					className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-destructive/40 bg-background px-2.5 font-medium text-foreground text-xs hover:bg-accent hover:text-accent-foreground"
 					onClick={onRetry}
 					ref={retryButtonRef}
 					type="button"

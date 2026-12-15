@@ -30,6 +30,7 @@ export const LongMessage: Story = {
 	args: { message: commit.message + "\nAnother line".repeat(100) },
 	play: async ({ canvas, userEvent }) => {
 		const body = canvas.getByRole("region", { name: "Commit message" });
+		await expect(getComputedStyle(body).overflowY).toBe("auto");
 		body.focus();
 		await userEvent.keyboard("{End}");
 		await expect(body.scrollTop).toBeGreaterThan(0);

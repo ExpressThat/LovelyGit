@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { createRef } from "react";
+import { useRef } from "react";
 import { expect } from "storybook/test";
 import { CommitDetailsHeader } from "@/components/CommitDetails/CommitDetailsHeader";
 import { commit } from "../fixtures/commit";
@@ -15,7 +15,11 @@ const meta = {
 			},
 		},
 	},
-	args: { details: commit, headingRef: createRef<HTMLHeadingElement>() },
+	args: { details: commit, headingRef: { current: null } },
+	render: function Example(args) {
+		const headingRef = useRef<HTMLHeadingElement>(null);
+		return <CommitDetailsHeader {...args} headingRef={headingRef} />;
+	},
 } satisfies Meta<typeof CommitDetailsHeader>;
 export default meta;
 type Story = StoryObj<typeof meta>;

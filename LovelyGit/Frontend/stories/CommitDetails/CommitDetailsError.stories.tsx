@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { createRef } from "react";
+import { useRef } from "react";
 import { expect, fn } from "storybook/test";
 import { CommitDetailsError } from "@/components/CommitDetails/CommitDetailsError";
 
@@ -18,7 +18,11 @@ const meta = {
 		title: "Couldn’t load commit details",
 		message: "The selected object is unavailable.",
 		onRetry: fn(),
-		retryButtonRef: createRef<HTMLButtonElement>(),
+		retryButtonRef: { current: null },
+	},
+	render: function Example(args) {
+		const retryButtonRef = useRef<HTMLButtonElement>(null);
+		return <CommitDetailsError {...args} retryButtonRef={retryButtonRef} />;
 	},
 } satisfies Meta<typeof CommitDetailsError>;
 export default meta;
@@ -32,4 +36,9 @@ export const Retry: Story = {
 		await userEvent.keyboard("{Enter}");
 		await expect(args.onRetry).toHaveBeenCalledTimes(1);
 	},
+};
+
+export const Midnight: Story = {
+	...Retry,
+	globals: { theme: "Midnight" },
 };

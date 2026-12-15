@@ -15,14 +15,14 @@ const meta = {
 			},
 		},
 	},
-	args: { onCheckedChange: fn(), "aria-label": "Include untracked files" },
+	args: { onCheckedChange: fn() },
 	render: function Example(args) {
 		const id = useId();
 		return (
-			<label htmlFor={id} className="inline-flex items-center gap-2">
-				<Checkbox {...args} id={id} />
-				Include untracked files
-			</label>
+			<div className="inline-flex items-center gap-2">
+				<Checkbox {...args} aria-labelledby={id} />
+				<span id={id}>Include untracked files</span>
+			</div>
 		);
 	},
 } satisfies Meta<typeof Checkbox>;

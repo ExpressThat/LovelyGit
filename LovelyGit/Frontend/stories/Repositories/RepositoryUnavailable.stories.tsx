@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn } from "storybook/test";
+import { expect, fn, waitFor } from "storybook/test";
 import { RepositoryUnavailable } from "@/components/RepositoryUnavailable";
 import { RepositoryProvider } from "@/lib/repositoryContext";
 
@@ -32,6 +32,12 @@ type Story = StoryObj<typeof meta>;
 
 export const Offline: Story = {
 	play: async ({ canvas, userEvent, args }) => {
+		const panel = canvas.getByRole("region", {
+			name: "Repository unavailable",
+		});
+		await waitFor(async () => {
+			await expect(getComputedStyle(panel).opacity).toBe("1");
+		});
 		await expect(await canvas.findByText("Z:/Work/Harbor")).toBeVisible();
 		await userEvent.click(canvas.getByRole("button", { name: "Remove entry" }));
 		await expect(canvas.getByRole("status")).toHaveTextContent(
@@ -46,6 +52,12 @@ export const Offline: Story = {
 export const Checking: Story = {
 	args: { checking: true },
 	play: async ({ canvas }) => {
+		const panel = canvas.getByRole("region", {
+			name: "Repository unavailable",
+		});
+		await waitFor(async () => {
+			await expect(getComputedStyle(panel).opacity).toBe("1");
+		});
 		await expect(
 			canvas.getByRole("button", { name: /Checking/ }),
 		).toBeDisabled();

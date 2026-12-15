@@ -26,3 +26,8 @@ export const Counts: Story = {
 		await expect(canvas.getByText(/3 deletions/)).toBeInTheDocument();
 	},
 };
+
+export const Midnight: Story = {
+	...Counts,
+	globals: { theme: "Midnight" },
+};

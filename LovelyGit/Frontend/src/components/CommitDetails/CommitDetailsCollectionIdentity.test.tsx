@@ -17,6 +17,27 @@ vi.mock("./useCommitDetails", () => ({ useCommitDetails }));
 vi.mock("./useCommitDetailsRefs", () => ({ useCommitDetailsRefs }));
 
 describe("CommitDetails collection identity", () => {
+	it("keeps the header and references distinct when the selected full hash matches", () => {
+		const diagnostics = vi.spyOn(console, "error");
+		try {
+			useCommitDetails.mockReturnValue(loadedDetails("a", "first"));
+			useCommitDetailsRefs.mockReturnValue(references("a"));
+			const view = render(detailsElement("a".repeat(40)));
+			useCommitDetails.mockReturnValue(loadedDetails("b", "second"));
+			useCommitDetailsRefs.mockReturnValue(references("b"));
+			view.rerender(detailsElement("b".repeat(40)));
+
+			expect(screen.getByRole("heading", { name: "Commit b" })).toBeVisible();
+			expect(screen.queryByRole("heading", { name: "Commit a" })).toBeNull();
+			expect(
+				screen.getByRole("region", { name: "Commit references" }),
+			).toBeVisible();
+			expect(diagnostics).not.toHaveBeenCalled();
+		} finally {
+			diagnostics.mockRestore();
+		}
+	});
+
 	it("starts reference and file collections fresh for another commit", async () => {
 		const user = userEvent.setup();
 		useCommitDetails.mockReturnValue(loadedDetails("a", "old"));
