@@ -91,6 +91,10 @@ In **Refs → Worktrees**, select **Create worktree** and choose a local branch.
 
 If the source checkout, destination or branch changes during setup, check the folders and refresh the branch list before trying again. If Git created the checkout but LovelyGit could not verify its link or branch, inspect the new folder first. LovelyGit leaves its files in place.
 
+If creation or locking fails, the dialog keeps your path or lock reason. Correct it and press **Enter** to retry, or **Escape** to cancel. After a timeout, check the folder and worktree list first. Git may still be working.
+
+Switching tabs leaves a running Git command alone. A late response can update the saved tabs, but it won't pull you back to another repository or replace a new dialog.
+
 ### Switch between worktrees
 
 In **Refs → Worktrees**, the highlighted row is the active checkout. **Primary** marks the original checkout even if its branch has a different name or HEAD is detached. Filter for `primary` to find it from a linked checkout. Double-click a row or focus it and press Enter or Space. Opening a saved worktree returns to its tab. Your branch and local edits stay in place.

@@ -21,6 +21,7 @@ export const primaryWorktree: RepositoryWorktreeItem = {
 export function worktreeController(): WorktreeMutationController {
 	return {
 		busyPath: null,
+		dialogError: null,
 		chooseDestination: fn(),
 		create: fn(),
 		createBranchName: null,

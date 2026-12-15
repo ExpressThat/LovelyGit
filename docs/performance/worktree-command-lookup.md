@@ -22,3 +22,11 @@ The selected checkout took about 60% less time and allocated 51% fewer managed b
 - Git still handles each mutation with one invocation. Creation keeps the existing `checkout.workers=8` setting. The native checks cannot make filesystem changes by external processes atomic with Git. If verification fails after creation, the new files stay on disk for inspection.
 
 Run `scripts/Test-LovelyGitSessionHealth.ps1` followed by `scripts/Invoke-LovelyGitTestGate.ps1` twice. Look for `WorktreeLookupPerformanceTests` in each TRX under `artifacts/tests`.
+
+## Branch picker
+
+Recorded in **Keep worktree dialogs and pending actions scoped to the active tab**, following `759486c0`.
+
+The worktree dialog host used to filter the entire ref list and map local branch names even with the dialogs closed. It now builds the choices only while the user is selecting a branch. A preselected branch needs just its matching worktree.
+
+The colocated `WorktreeRecovery.test.tsx` mounts the host with 50,000 local ref entries and opens creation with a preselected branch. A counted getter measured **50,000** reads of the ref kind before the change and **zero** after. This avoids the intermediate filtered array and branch name array on this path. The picker still lists all local branches when requested. No cache or additional Git process is involved. The fixture measures work performed, without estimating desktop latency or heap bytes.

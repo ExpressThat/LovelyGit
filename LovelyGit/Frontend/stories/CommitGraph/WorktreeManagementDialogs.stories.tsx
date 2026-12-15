@@ -23,10 +23,11 @@ import { worktree, worktreeController } from "../fixtures/worktree";
 function Lifecycle({ refs }: { refs: typeof repositoryRefs | null }) {
 	const { isLoadingRepositories, repositories } = useRepositoryContext();
 	const [removed, setRemoved] = useState(false);
+	const [reason, setReason] = useState("");
 	const controller = useWorktreeMutations({
 		repositoryId: "269c12f6-ad26-433e-ab95-9ff365011873",
 		onRepositoryChanged: fn(),
-		onWorktreeLockChanged: fn(),
+		onWorktreeLockChanged: (_, locked, note) => setReason(locked ? note : ""),
 		onWorktreeRemoved: () => setRemoved(true),
 	});
 	if (isLoadingRepositories) return <p role="status">Reading worktrees…</p>;
@@ -37,6 +38,7 @@ function Lifecycle({ refs }: { refs: typeof repositoryRefs | null }) {
 			) : (
 				<WorktreeRow controller={controller} worktree={worktree} />
 			)}
+			{reason && <p role="status">Locked: {reason}</p>}
 			<p>{repositories.length} saved tabs</p>
 			<WorktreeManagementDialogs
 				controller={controller}
@@ -129,5 +131,42 @@ export const KeepOrRetry: Story = {
 		await expect(canvas.getByText("0 saved tabs")).toBeVisible();
 		await expect(getCommitDraft(sampleRepository.id).normal.title).toBe("");
 		await expect(row).not.toBeInTheDocument();
+	},
+};
+
+export const RetryLock: Story = {
+	beforeEach: () => () => resetToastsForTests(),
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"Open Lock from the row menu. The isolated bridge simulates a disconnection on the first attempt. After reconnection, edit the reason and retry with Enter. The row regains focus.",
+			},
+		},
+	},
+	play: async ({ canvas, canvasElement, userEvent }) => {
+		const body = within(canvasElement.ownerDocument.body);
+		const row = await canvas.findByRole("button", {
+			name: /review worktree at/,
+		});
+		await userEvent.pointer({ target: row, keys: "[MouseRight]" });
+		await userEvent.click(
+			await body.findByRole("menuitem", { name: /Lock worktree/ }),
+		);
+		await expectFullyVisible(
+			await body.findByRole("dialog", { name: "Lock review" }),
+		);
+		const input = body.getByRole("textbox", { name: /Reason/ });
+		await expectFocused(input);
+		await userEvent.keyboard("Away{Enter}");
+		await expect(await body.findByRole("alert")).toHaveTextContent("Reconnect");
+		await expectFocused(input);
+		await expect(input).toHaveValue("Away");
+		await userEvent.keyboard(" on holiday{Enter}");
+		await expect(
+			await canvas.findByText("Locked: Away on holiday"),
+		).toBeVisible();
+		await expectOverlayCleanup(canvasElement);
+		await expectFocused(row);
 	},
 };

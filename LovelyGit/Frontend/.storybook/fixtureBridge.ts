@@ -18,6 +18,7 @@ import { patchRequest } from "./patchFixture";
 import { inspectionDetails, manageStash, stashRefs } from "./stashFixture";
 import { checkoutTag, reviewTag } from "./tagCheckoutFixture";
 import { discardFiles, workingTreeRequest } from "./workingTreeFixture";
+import { manageWorktree } from "./worktreeFixture";
 export const slowCommitRepositoryId = "39c07fab-a19f-4c16-964c-355a5fe828aa";
 
 export const sampleRepository: KnownGitRepository = {
@@ -59,18 +60,8 @@ export async function requestNativeMessage(
 			return { review: "fixture-review" };
 		case "DiscardWorkingTreeChanges":
 			return discardFiles(body, sampleRepository.id);
-		case "ManageWorktree": {
-			const args = body as NativeRequestBodies["ManageWorktree"];
-			if (
-				args.action !== "Remove" ||
-				args.worktreePath !== sampleRepository.path ||
-				args.expectedWorktreeId !== sampleRepository.id ||
-				args.expectedWorktreeHead !== "ref: refs/heads/review"
-			)
-				throw new Error("Unexpected worktree or saved repository.");
-			if (!args.force) throw new Error("The worktree contains changes.");
-			return sampleRepository;
-		}
+		case "ManageWorktree":
+			return manageWorktree(body, sampleRepository);
 		case "CheckRepositoryAvailability":
 			if (!connected)
 				throw new Error("The drive containing this repository is offline.");

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BranchPicker } from "@/components/BranchPicker/BranchPicker";
 import {
 	FolderGit2,
@@ -17,11 +17,13 @@ import {
 import { Input } from "@/components/ui/input";
 import type { RepositoryWorktreeItem } from "@/generated/types";
 import { motion, useReducedMotion } from "@/lib/motion";
+import { submitWorktreeOnEnter } from "./submitWorktreeOnEnter";
 
 export function CreateWorktreeDialog({
 	branchName,
 	branches,
 	existingWorktree,
+	error,
 	isBusy,
 	onChooseDestination,
 	onBranchChange,
@@ -32,6 +34,7 @@ export function CreateWorktreeDialog({
 	branchName: string;
 	branches: string[];
 	existingWorktree: RepositoryWorktreeItem | null;
+	error?: string | null;
 	isBusy: boolean;
 	onChooseDestination: () => Promise<string | null>;
 	onBranchChange: (branchName: string) => void;
@@ -42,11 +45,25 @@ export function CreateWorktreeDialog({
 	const [path, setPath] = useState("");
 	const [isChoosing, setIsChoosing] = useState(false);
 	const reduceMotion = useReducedMotion();
+	const input = useRef<HTMLInputElement>(null);
+	const [pickerError, setPickerError] = useState<string | null>(null);
+	const failure = pickerError ?? error;
+	const disabled = isBusy || isChoosing;
+	useEffect(() => {
+		if (failure && !disabled) input.current?.focus();
+	}, [failure, disabled]);
 	const choose = async () => {
 		setIsChoosing(true);
+		setPickerError(null);
 		try {
 			const selected = await onChooseDestination();
 			if (selected) setPath(selected);
+		} catch (reason) {
+			setPickerError(
+				reason instanceof Error
+					? reason.message
+					: "Could not open the folder picker. Enter a path or try again.",
+			);
 		} finally {
 			setIsChoosing(false);
 		}
@@ -54,15 +71,22 @@ export function CreateWorktreeDialog({
 
 	return (
 		<Dialog open onOpenChange={(open) => !open && !isBusy && onClose()}>
-			<DialogContent>
+			<DialogContent
+				className="max-h-[90dvh] overflow-y-auto motion-reduce:animate-none"
+				showCloseButton={!isBusy}
+			>
 				<form
+					className="min-w-0"
 					onSubmit={(event) => {
 						event.preventDefault();
-						if (path.trim()) onCreate(path.trim());
+						if (disabled || existingWorktree || !branchName || !path.trim())
+							return;
+						setPickerError(null);
+						onCreate(path.trim());
 					}}
 				>
 					<DialogHeader>
-						<DialogTitle className="flex items-center gap-2">
+						<DialogTitle className="flex min-w-0 items-center gap-2 pr-5 [overflow-wrap:anywhere]">
 							<FolderGit2 aria-hidden="true" className="size-5 text-primary" />
 							{branchName ? `Worktree for ${branchName}` : "Create worktree"}
 						</DialogTitle>
@@ -87,27 +111,30 @@ export function CreateWorktreeDialog({
 						) : null}
 						{existingWorktree ? (
 							<motion.div
-								animate={{ opacity: 1, y: 0 }}
-								className="grid gap-2 rounded-lg border bg-card p-3"
-								initial={{ opacity: 0, y: reduceMotion ? 0 : -4 }}
+								animate={{ y: 0 }}
+								className="grid min-w-0 gap-2 rounded-lg border bg-card p-3"
+								initial={{ y: reduceMotion ? 0 : -4 }}
 							>
 								<span className="text-muted-foreground text-sm">
 									This branch is already checked out in a worktree.
 								</span>
 								<span
-									className="truncate font-mono text-xs"
+									className="font-mono text-xs [overflow-wrap:anywhere]"
 									title={existingWorktree.path}
 								>
 									{existingWorktree.path}
 								</span>
 							</motion.div>
 						) : branchName ? (
-							<label className="grid gap-2 text-sm" htmlFor="worktree-path">
-								<span className="font-medium">Empty destination folder</span>
+							<div className="grid min-w-0 gap-2 text-sm">
+								<label className="font-medium" htmlFor="worktree-path">
+									Worktree destination
+								</label>
 								<span className="flex gap-2">
 									<Input
-										aria-label="Worktree destination"
-										disabled={isBusy || isChoosing}
+										ref={input}
+										onKeyDown={submitWorktreeOnEnter}
+										disabled={disabled}
 										id="worktree-path"
 										onChange={(event) => setPath(event.currentTarget.value)}
 										onInput={(event) => setPath(event.currentTarget.value)}
@@ -116,7 +143,7 @@ export function CreateWorktreeDialog({
 									/>
 									<Button
 										aria-label="Browse for worktree destination"
-										disabled={isBusy || isChoosing}
+										disabled={disabled}
 										onClick={() => void choose()}
 										type="button"
 										variant="outline"
@@ -129,13 +156,18 @@ export function CreateWorktreeDialog({
 										Browse
 									</Button>
 								</span>
-							</label>
+							</div>
 						) : branches.length === 0 ? (
 							<p className="text-sm text-muted-foreground">
 								Create a local branch before adding another worktree.
 							</p>
 						) : null}
 					</div>
+					{failure && (
+						<p className="mb-3 text-sm [overflow-wrap:anywhere]" role="alert">
+							{failure}
+						</p>
+					)}
 					<DialogFooter>
 						<Button
 							disabled={isBusy}
@@ -154,7 +186,7 @@ export function CreateWorktreeDialog({
 								<FolderGit2 /> Open worktree
 							</Button>
 						) : branchName ? (
-							<Button disabled={isBusy || !path.trim()} type="submit">
+							<Button disabled={disabled || !path.trim()} type="submit">
 								{isBusy ? (
 									<LoaderCircle className="animate-spin" />
 								) : (

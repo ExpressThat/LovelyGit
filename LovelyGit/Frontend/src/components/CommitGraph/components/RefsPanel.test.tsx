@@ -37,6 +37,7 @@ it("keeps keyboard focus after clearing and toggling the refs panel", async () =
 				manage: vi.fn(),
 				mutate: vi.fn(),
 				removeTarget: null,
+				dialogError: null,
 				removalError: null,
 				removalTabId: null,
 				setCreateBranchName: vi.fn(),

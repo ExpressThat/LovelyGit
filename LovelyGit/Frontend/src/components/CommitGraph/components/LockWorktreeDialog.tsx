@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LoaderCircle, LockKeyhole } from "@/components/icons/lovelyIcons";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,30 +11,41 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import type { RepositoryWorktreeItem } from "@/generated/types";
+import { submitWorktreeOnEnter } from "./submitWorktreeOnEnter";
 
 export function LockWorktreeDialog({
+	error,
 	isBusy,
 	onClose,
 	onConfirm,
 	worktree,
 }: {
+	error?: string | null;
 	isBusy: boolean;
 	onClose: () => void;
 	onConfirm: (reason: string) => void;
 	worktree: RepositoryWorktreeItem;
 }) {
 	const [reason, setReason] = useState("");
+	const input = useRef<HTMLInputElement>(null);
+	useEffect(() => {
+		if (error && !isBusy) input.current?.focus();
+	}, [error, isBusy]);
 	return (
 		<Dialog open onOpenChange={(open) => !open && !isBusy && onClose()}>
-			<DialogContent>
+			<DialogContent
+				className="max-h-[90dvh] overflow-y-auto motion-reduce:animate-none"
+				showCloseButton={!isBusy}
+			>
 				<form
+					className="min-w-0"
 					onSubmit={(event) => {
 						event.preventDefault();
-						onConfirm(reason);
+						if (!isBusy) onConfirm(reason);
 					}}
 				>
 					<DialogHeader>
-						<DialogTitle className="flex items-center gap-2">
+						<DialogTitle className="flex min-w-0 items-center gap-2 pr-5 [overflow-wrap:anywhere]">
 							<LockKeyhole
 								aria-hidden="true"
 								className="size-5 text-amber-500"
@@ -52,6 +63,8 @@ export function LockWorktreeDialog({
 					>
 						<span className="font-medium">Reason (optional)</span>
 						<Input
+							ref={input}
+							onKeyDown={submitWorktreeOnEnter}
 							autoFocus
 							disabled={isBusy}
 							id="worktree-lock-reason"
@@ -61,6 +74,11 @@ export function LockWorktreeDialog({
 							value={reason}
 						/>
 					</label>
+					{error && (
+						<p className="mb-3 text-sm [overflow-wrap:anywhere]" role="alert">
+							{error}
+						</p>
+					)}
 					<DialogFooter>
 						<Button
 							disabled={isBusy}

@@ -1,6 +1,4 @@
-import { useRef, useState } from "react";
 import type {
-	KnownGitRepository,
 	RepositoryWorktreeItem,
 	WorktreeMutationAction,
 } from "@/generated/types";
@@ -14,6 +12,8 @@ import {
 	useWorktreeRemoval,
 	type WorktreeOptions,
 } from "./useWorktreeRemoval";
+
+import { useWorktreeSession } from "./useWorktreeSession";
 
 export function useWorktreeMutations({
 	onRepositoryChanged,
@@ -36,13 +36,9 @@ export function useWorktreeMutations({
 		reconcileRepositoryRemoval,
 		setCurrentRepositoryId,
 	} = useRepositoryContext();
-	const [busyPath, setBusyPath] = useState<string | null>(null);
-	const [createBranchName, setCreateBranchName] = useState<string | null>(null);
-	const [lockTarget, setLockTarget] = useState<RepositoryWorktreeItem | null>(
-		null,
-	);
+	const session = useWorktreeSession(repositoryId);
+	const { createBranchName, lockTarget } = session;
 	const removal = useWorktreeRemoval(repositoryId, repositories);
-	const running = useRef(false);
 
 	const chooseDestination = () =>
 		sendRequestWithResponse(
@@ -51,10 +47,13 @@ export function useWorktreeMutations({
 		);
 
 	const create = async (worktreePath: string) => {
-		if (!repositoryId || !createBranchName || busyPath) return;
+		if (!repositoryId || !createBranchName || !worktreePath.trim()) return;
 		const branchName = createBranchName;
-		setBusyPath(worktreePath);
-		const toastId = toast.loading(`Creating worktree for ${branchName}`);
+		const toastId = session.begin(
+			worktreePath,
+			`Creating worktree for ${branchName}`,
+		);
+		if (toastId === null) return;
 		try {
 			await sendRequestWithResponse(
 				{
@@ -63,15 +62,20 @@ export function useWorktreeMutations({
 				},
 				{ timeoutMs: gitMutationTimeoutMs },
 			);
-			setCreateBranchName(null);
+			if (!session.current()) return;
+			session.closeCreate();
 			onRepositoryChanged();
 			toast.success(`Created worktree for ${branchName}`, { id: toastId });
 		} catch (error) {
-			toast.error(message(error, "Failed to create the worktree."), {
-				id: toastId,
-			});
+			const failure = message(error, "Failed to create the worktree.");
+			if (!session.current()) {
+				toast.error(failure, { description: worktreePath });
+				return;
+			}
+			toast.dismiss(toastId);
+			session.setDialogError(failure);
 		} finally {
-			setBusyPath(null);
+			session.finish();
 		}
 	};
 
@@ -80,16 +84,12 @@ export function useWorktreeMutations({
 		worktree: RepositoryWorktreeItem,
 		options: WorktreeOptions = {},
 	) => {
-		if (
-			!repositoryId ||
-			busyPath ||
-			running.current ||
-			isProtected(action, worktree)
-		)
-			return;
-		running.current = true;
-		setBusyPath(worktree.path);
-		const toastId = toast.loading(loadingMessage(action, worktree));
+		if (!repositoryId || isProtected(action, worktree)) return;
+		const toastId = session.begin(
+			worktree.path,
+			loadingMessage(action, worktree),
+		);
+		if (toastId === null) return;
 		try {
 			const request = async () => {
 				const opened = await sendRequestWithResponse(
@@ -112,17 +112,19 @@ export function useWorktreeMutations({
 					throw new Error(
 						"The removal response did not match the reviewed tab. Refresh the worktree list.",
 					);
-				await afterSuccess(
-					action,
-					opened,
-					reconcileRepository,
-					reconcileRepositoryRemoval,
-					setCurrentRepositoryId,
-				);
+				// The saved list is global. Selection and row changes belong to this visit.
+				if (action === "Remove" && opened)
+					reconcileRepositoryRemoval(opened.id);
+				if (action === "Open" && opened) {
+					reconcileRepository(opened);
+					if (session.current()) await setCurrentRepositoryId(opened.id);
+				}
 			};
 			if (action === "Remove") await removal.run(worktree, options, request);
 			else await request();
-			if (action === "Lock") setLockTarget(null);
+			if (!session.current()) return;
+			if (action === "Open") session.closeCreate();
+			if (action === "Lock") session.closeLock();
 			if (action === "Lock" || action === "Unlock") {
 				onWorktreeLockChanged(
 					worktree.path,
@@ -135,16 +137,20 @@ export function useWorktreeMutations({
 			}
 			toast.success(successMessage(action, worktree), { id: toastId });
 		} catch (error) {
-			const details = message(error, "Worktree operation failed.");
-			const failure =
-				action === "Remove" && details.includes("Timed out")
-					? "Git may still be removing the worktree. Check the folder and refresh the list before retrying."
-					: details;
-			if (action === "Remove" && removal.fail(failure)) toast.dismiss(toastId);
-			else toast.error(failure, { id: toastId });
+			const failure = message(error, "Worktree operation failed.");
+			if (!session.current()) {
+				toast.error(failure, { description: worktree.path });
+			} else if (action === "Remove" && removal.fail(failure)) {
+				toast.dismiss(toastId);
+			} else if (
+				(action === "Lock" && lockTarget) ||
+				(action === "Open" && createBranchName !== null)
+			) {
+				toast.dismiss(toastId);
+				session.setDialogError(failure);
+			} else toast.error(failure, { id: toastId });
 		} finally {
-			running.current = false;
-			setBusyPath(null);
+			session.finish();
 		}
 	};
 
@@ -152,14 +158,15 @@ export function useWorktreeMutations({
 		action: WorktreeMutationAction,
 		worktree: RepositoryWorktreeItem,
 	) => {
-		if (isProtected(action, worktree)) return;
-		if (action === "Lock") setLockTarget(worktree);
+		if (!session.ready() || isProtected(action, worktree)) return;
+		if (action === "Lock") session.setLockTarget(worktree);
 		else if (action === "Remove") removal.select(worktree);
 		else void mutate(action, worktree);
 	};
 
 	return {
-		busyPath,
+		busyPath: session.busyPath,
+		dialogError: session.dialogError,
 		chooseDestination,
 		create,
 		createBranchName,
@@ -169,8 +176,8 @@ export function useWorktreeMutations({
 		removeTarget: removal.target,
 		removalTabId: removal.savedId,
 		removalError: removal.error,
-		setCreateBranchName,
-		setLockTarget,
+		setCreateBranchName: session.setCreateBranchName,
+		setLockTarget: session.setLockTarget,
 		setRemoveTarget: removal.select,
 	};
 }
@@ -183,20 +190,6 @@ function isProtected(
 		(worktree.isMain || worktree.isCurrent) &&
 		(action === "Remove" || action === "Lock" || action === "Unlock")
 	);
-}
-
-async function afterSuccess(
-	action: WorktreeMutationAction,
-	opened: KnownGitRepository | null,
-	reconcile: (repository: KnownGitRepository) => void,
-	remove: (repositoryId: string) => void,
-	select: (repositoryId: string | null) => Promise<void>,
-) {
-	if (action === "Remove" && opened) remove(opened.id);
-	if (action === "Open" && opened) {
-		reconcile(opened);
-		await select(opened.id);
-	}
 }
 
 function loadingMessage(
@@ -231,7 +224,10 @@ function successMessage(
 }
 
 function message(error: unknown, fallback: string) {
-	return error instanceof Error ? error.message : fallback;
+	if (!(error instanceof Error)) return fallback;
+	if (error.message.includes("Timed out"))
+		return "Git may still be working. Check the folder and refresh the worktree list before retrying.";
+	return error.message;
 }
 
 export type WorktreeMutationController = ReturnType<

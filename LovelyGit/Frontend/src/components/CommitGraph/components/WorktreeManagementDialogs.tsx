@@ -21,13 +21,17 @@ export function WorktreeManagementDialogs({
 		: null;
 	const lockTarget = controller.lockTarget;
 	const removeTarget = controller.removeTarget;
-	const branches = (repositoryRefs?.refs ?? [])
-		.filter((ref) => ref.kind === "Local")
-		.map((ref) => ref.name);
+	const branches =
+		controller.createBranchName === ""
+			? (repositoryRefs?.refs ?? [])
+					.filter((ref) => ref.kind === "Local")
+					.map((ref) => ref.name)
+			: [];
 	return (
 		<>
 			{controller.createBranchName !== null ? (
 				<LazyCreateWorktreeDialog
+					error={controller.dialogError}
 					branchName={controller.createBranchName}
 					branches={branches}
 					existingWorktree={existingWorktree}
@@ -43,6 +47,7 @@ export function WorktreeManagementDialogs({
 			) : null}
 			{lockTarget ? (
 				<LazyLockWorktreeDialog
+					error={controller.dialogError}
 					isBusy={controller.busyPath !== null}
 					onClose={() => controller.setLockTarget(null)}
 					onConfirm={(lockReason) =>
