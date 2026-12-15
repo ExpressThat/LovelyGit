@@ -15,7 +15,7 @@ public sealed class GitBranchRemoteCommandServiceTests
         repository.CommitAndPushFromUpdater("remote.txt", "remote change");
 
         await branchService.PullBranchAsync(
-            localPath,
+            TestCheckout.At(localPath),
             "master",
             CancellationToken.None);
 
@@ -31,7 +31,7 @@ public sealed class GitBranchRemoteCommandServiceTests
         const string upstreamName = "origin/master";
 
         await branchService.SetBranchUpstreamAsync(
-            repository.ClonePath,
+            TestCheckout.At(repository.ClonePath),
             branchName,
             upstreamName,
             CancellationToken.None);
@@ -42,7 +42,7 @@ public sealed class GitBranchRemoteCommandServiceTests
                 CancellationToken.None));
 
         await branchService.UnsetBranchUpstreamAsync(
-            repository.ClonePath,
+            TestCheckout.At(repository.ClonePath),
             branchName,
             CancellationToken.None);
 
@@ -64,7 +64,7 @@ public sealed class GitBranchRemoteCommandServiceTests
         repository.RunGit(repository.ClonePath, ["switch", "master"]);
 
         await service.DeleteRemoteBranchAsync(
-            repository.ClonePath,
+            TestCheckout.At(repository.ClonePath),
             "origin/feature/remove",
             CancellationToken.None);
 
@@ -86,7 +86,7 @@ public sealed class GitBranchRemoteCommandServiceTests
         var service = new GitBranchCommandService(new GitCliService());
 
         await Assert.ThrowsAsync<ArgumentException>(() => service.DeleteRemoteBranchAsync(
-            missingPath,
+            TestCheckout.At(missingPath),
             remoteBranchName,
             CancellationToken.None));
 

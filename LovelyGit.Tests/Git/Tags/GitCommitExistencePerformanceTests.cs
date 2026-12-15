@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using ExpressThat.LovelyGit.Services.Git.Branches;
+using ExpressThat.LovelyGit.Services.Git.Checkout;
 using ExpressThat.LovelyGit.Services.Git.Cli;
 using ExpressThat.LovelyGit.Services.Git.Tags;
 using Xunit.Abstractions;
@@ -51,19 +51,17 @@ public sealed class GitCommitExistencePerformanceTests(ITestOutputHelper output)
         try
         {
             var git = new GitCliService();
-            var service = new GitBranchCommandService(git);
+            var service = new GitCheckoutCommandService(git);
             var allocatedBefore = GC.GetTotalAllocatedBytes(precise: true);
             var startedAt = Stopwatch.GetTimestamp();
 
-            await service.CheckoutCommitAsync(directory.FullName, head, CancellationToken.None);
+            await service.CheckoutCommitDetachedAsync(TestCheckout.At(directory.FullName), head, CancellationToken.None);
 
             var elapsed = Stopwatch.GetElapsedTime(startedAt);
             var allocated = GC.GetTotalAllocatedBytes(true) - allocatedBefore;
             output.WriteLine($"CheckoutElapsedMs={elapsed.TotalMilliseconds:F2}");
             output.WriteLine($"CheckoutAllocatedBytes={allocated:N0}");
-            var branch = await git.ExecuteBufferedAsync(
-                ["branch", "--show-current"], directory.FullName);
-            Assert.Empty(branch.StandardOutput.Trim());
+            Assert.Equal(head, File.ReadAllText(Path.Combine(directory.FullName, ".git", "HEAD")).Trim());
             Assert.True(elapsed < TimeSpan.FromMilliseconds(150), $"Checkout took {elapsed}.");
             Assert.True(allocated < 1_000_000, $"Checkout allocated {allocated:N0} bytes.");
         }

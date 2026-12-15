@@ -1,4 +1,4 @@
-using ExpressThat.LovelyGit.Services.Git.Branches;
+using ExpressThat.LovelyGit.Services.Git.Checkout;
 using ExpressThat.LovelyGit.Services.Git.Cli;
 
 namespace LovelyGit.Tests.Git.Branches;
@@ -9,15 +9,14 @@ public sealed class GitCheckoutCommitCommandServiceTests
     public async Task CheckoutCommitAsync_DetachesHeadAtExactCommit()
     {
         using var repository = TemporaryGitRepository.Create();
-        var service = new GitBranchCommandService(repository.GitCliService);
+        var service = new GitCheckoutCommandService(repository.GitCliService);
 
-        await service.CheckoutCommitAsync(
-            repository.Path,
+        await service.CheckoutCommitDetachedAsync(
+            TestCheckout.At(repository.Path),
             repository.HeadCommitHash,
             CancellationToken.None);
 
-        Assert.Equal(string.Empty, await OutputAsync(repository, "branch", "--show-current"));
-        Assert.Equal(repository.HeadCommitHash, await OutputAsync(repository, "rev-parse", "HEAD"));
+        Assert.Equal(repository.HeadCommitHash, File.ReadAllText(Path.Combine(repository.Path, ".git", "HEAD")).Trim());
     }
 
     [Theory]
@@ -33,8 +32,8 @@ public sealed class GitCheckoutCommitCommandServiceTests
         try
         {
             await Assert.ThrowsAsync<ArgumentException>(() =>
-                new GitBranchCommandService(new GitCliService()).CheckoutCommitAsync(
-                    directory.FullName,
+                new GitCheckoutCommandService(new GitCliService()).CheckoutCommitDetachedAsync(
+                    TestCheckout.At(directory.FullName),
                     hash,
                     CancellationToken.None));
 
@@ -51,21 +50,21 @@ public sealed class GitCheckoutCommitCommandServiceTests
     public async Task CheckoutCommitAsync_ConflictingChangesPreserveBranchAndWorktree()
     {
         using var repository = TemporaryGitRepository.Create();
-        var service = new GitBranchCommandService(repository.GitCliService);
+        var service = new GitCheckoutCommandService(repository.GitCliService);
         await File.WriteAllTextAsync(Path.Combine(repository.Path, "tracked.txt"), "committed");
         await RunAsync(repository, "add", "tracked.txt");
         await RunAsync(repository, "commit", "-m", "Tracked file");
-        var branchHead = await OutputAsync(repository, "rev-parse", "HEAD");
+        var branchHead = repository.ReadDefaultBranchHead();
         await File.WriteAllTextAsync(Path.Combine(repository.Path, "tracked.txt"), "local change");
 
         var error = await Assert.ThrowsAsync<GitOperationException>(() =>
-            service.CheckoutCommitAsync(
-                repository.Path,
+            service.CheckoutCommitDetachedAsync(
+                TestCheckout.At(repository.Path),
                 repository.HeadCommitHash,
                 CancellationToken.None));
 
         Assert.Contains("local changes", error.Message, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(branchHead, await OutputAsync(repository, "rev-parse", "HEAD"));
+        Assert.Equal(branchHead, repository.ReadDefaultBranchHead());
         Assert.Equal("local change", await File.ReadAllTextAsync(
             Path.Combine(repository.Path, "tracked.txt")));
     }
@@ -74,13 +73,13 @@ public sealed class GitCheckoutCommitCommandServiceTests
     public async Task CheckoutCommitAsync_CancellationDoesNotMoveHead()
     {
         var missingPath = Path.Combine(Path.GetTempPath(), $"lovelygit-cancelled-{Guid.NewGuid():N}");
-        var service = new GitBranchCommandService(new GitCliService());
+        var service = new GitCheckoutCommandService(new GitCliService());
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            service.CheckoutCommitAsync(
-                missingPath,
+            service.CheckoutCommitDetachedAsync(
+                TestCheckout.At(missingPath),
                 new string('0', 40),
                 cancellation.Token));
 
@@ -91,31 +90,29 @@ public sealed class GitCheckoutCommitCommandServiceTests
     public async Task CheckoutCommitAsync_MissingCommitDoesNotMoveHead()
     {
         using var repository = TemporaryGitRepository.Create();
-        var head = await OutputAsync(repository, "rev-parse", "HEAD");
+        var head = repository.ReadDefaultBranchHead();
 
         await Assert.ThrowsAsync<ArgumentException>(() =>
-            new GitBranchCommandService(repository.GitCliService).CheckoutCommitAsync(
-                repository.Path, new string('f', 40), CancellationToken.None));
+            new GitCheckoutCommandService(repository.GitCliService).CheckoutCommitDetachedAsync(
+                TestCheckout.At(repository.Path), new string('f', 40), CancellationToken.None));
 
-        Assert.Equal(head, await OutputAsync(repository, "rev-parse", "HEAD"));
-        Assert.NotEqual(string.Empty, await OutputAsync(repository, "branch", "--show-current"));
+        Assert.Equal(head, repository.ReadDefaultBranchHead());
     }
 
     [Fact]
     public async Task CheckoutCommitAsync_NonCommitObjectDoesNotMoveHead()
     {
         using var repository = TemporaryGitRepository.Create();
-        var head = await OutputAsync(repository, "rev-parse", "HEAD");
+        var head = repository.ReadDefaultBranchHead();
         var blobPath = Path.Combine(repository.Path, "blob.txt");
         await File.WriteAllTextAsync(blobPath, "not a commit");
         var blob = await OutputAsync(repository, "hash-object", "-w", "--", blobPath);
 
         await Assert.ThrowsAsync<InvalidDataException>(() =>
-            new GitBranchCommandService(repository.GitCliService).CheckoutCommitAsync(
-                repository.Path, blob, CancellationToken.None));
+            new GitCheckoutCommandService(repository.GitCliService).CheckoutCommitDetachedAsync(
+                TestCheckout.At(repository.Path), blob, CancellationToken.None));
 
-        Assert.Equal(head, await OutputAsync(repository, "rev-parse", "HEAD"));
-        Assert.NotEqual(string.Empty, await OutputAsync(repository, "branch", "--show-current"));
+        Assert.Equal(head, repository.ReadDefaultBranchHead());
     }
 
     private static async Task RunAsync(

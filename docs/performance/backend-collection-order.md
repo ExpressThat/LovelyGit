@@ -41,3 +41,11 @@ The controls used the same assembly sources as the scheduling trial with the col
 Two immutable histories cost two extra temporary seed directories until testhost cleanup. Each test still owns a physical copy. Two fast imports and two resets replace nine add/commit pairs. Reading the symbolic HEAD and its loose branch target saves another 11 rebase and six signing commands. Writing SSH settings directly to each disposable checkout saves six config commands. This accounts for 37 fewer direct Git launches in a full run.
 
 Git still performs the rebase, abort, retry, signing and commit operations. Tests inspect the rewritten history, working files, status and signed commit objects. A detached HEAD now fails even when it names the expected commit. No desktop code or performance limits changed in this experiment. The local gate remains above one minute.
+
+## Saved checkout verification
+
+**Keep branch and checkout commands on the selected repository and reference** follows `938e15b6`. Native commit validation uses the paths supplied by the checkout resolver. After reading the commit, the desktop checks the saved identity again before invoking Git. Branch, tag and remote switches use one Git command and no separate ref-list process.
+
+Two full Windows Debug runs on each revision used the same detached checkout test with 500 local branches, 500 remote branches and 500 tags. Service time moved from 88.70 and 88.58 ms to 89.57 and 87.35 ms. Allocations moved from 231,128 bytes both times to 237,160 and 230,992 bytes. This fixture resolves its disposable path directly and excludes the saved-tab database and UI. There is no evidence of a speed gain on that operation.
+
+The checkout service tests now prepare two commits with fast-import and reset, write the two fixture refs directly and inspect HEAD without assertion-side Git processes. Summed TRX duration for the two classes fell from 4.61 and 4.29 s for 14 cases to 3.52 and 3.25 s for 20. Separate saved-tab and remote integration cases added about 7.8 s to the exclusive collection. Complete runs grew from 70.38 and 71.61 s for 1,707 tests to 79.07 and 76.34 s for 1,729.

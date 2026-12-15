@@ -1,5 +1,4 @@
 using ExpressThat.LovelyGit.Services.Git.Cli;
-using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 using ExpressThat.LovelyGit.Services.Git.Tags;
 
 namespace ExpressThat.LovelyGit.Services.Git.Branches;
@@ -13,37 +12,8 @@ internal sealed partial class GitBranchCommandService
         _operations = new GitOperationService(gitCliService);
     }
 
-    public Task CheckoutAsync(
-        string repositoryPath,
-        string branchName,
-        CancellationToken cancellationToken) =>
-        RunAsync(
-            repositoryPath,
-            "Switch branch",
-            ["switch", "--quiet", "--", NormalizeBranchName(branchName)],
-            "Commit, stash, or discard conflicting working changes, then try again.",
-            cancellationToken);
-
-    public async Task CheckoutCommitAsync(
-        string repositoryPath,
-        string commitHash,
-        CancellationToken cancellationToken)
-    {
-        var normalizedHash = NormalizeCommitHash(commitHash);
-        cancellationToken.ThrowIfCancellationRequested();
-        await GitCommitExistenceReader.EnsureExistsAsync(
-                repositoryPath, normalizedHash, cancellationToken)
-            .ConfigureAwait(false);
-        await RunAsync(
-            repositoryPath,
-            "Checkout commit",
-            ["switch", "--quiet", "--detach", normalizedHash],
-            "Commit, stash, or discard conflicting working changes, then try again.",
-            cancellationToken).ConfigureAwait(false);
-    }
-
     public Task CreateAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         string branchName,
         string? startPoint,
         CancellationToken cancellationToken)
@@ -57,11 +27,11 @@ internal sealed partial class GitBranchCommandService
         };
         if (!string.IsNullOrWhiteSpace(startPoint))
         {
-            arguments.Add(startPoint.Trim());
+            arguments.Add(NormalizeStartPoint(startPoint));
         }
 
         return RunAsync(
-            repositoryPath,
+            resolve,
             "Create branch",
             arguments,
             "Choose a unique valid branch name and verify the start point exists.",
@@ -69,48 +39,48 @@ internal sealed partial class GitBranchCommandService
     }
 
     public Task CreateBranchAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         string branchName,
         string startPoint,
         CancellationToken cancellationToken) =>
         RunAsync(
-            repositoryPath,
+            resolve,
             "Create branch",
             ["branch", "--", NormalizeBranchName(branchName), NormalizeStartPoint(startPoint)],
             "Choose a unique valid branch name and verify the target commit exists.",
             cancellationToken);
 
     public Task CreateBranchFromTagAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         string branchName,
         string tagName,
         CancellationToken cancellationToken) =>
         RunAsync(
-            repositoryPath,
+            resolve,
             "Create branch from tag",
-            ["branch", "--", NormalizeBranchName(branchName), NormalizeTagName(tagName)],
+            ["branch", "--", NormalizeBranchName(branchName), "refs/tags/" + NormalizeTagName(tagName)],
             "Choose a unique branch name and verify the tag still exists.",
             cancellationToken);
 
     public Task RenameBranchAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         string branchName,
         string newBranchName,
         CancellationToken cancellationToken) =>
         RunAsync(
-            repositoryPath,
+            resolve,
             "Rename branch",
             ["branch", "--move", NormalizeBranchName(branchName), NormalizeBranchName(newBranchName)],
             "Choose a unique valid branch name and try again.",
             cancellationToken);
 
     public Task DeleteBranchAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         string branchName,
         bool force,
         CancellationToken cancellationToken) =>
         RunAsync(
-            repositoryPath,
+            resolve,
             "Delete branch",
             ["branch", force ? "-D" : "-d", "--", NormalizeBranchName(branchName)],
             force
@@ -119,15 +89,14 @@ internal sealed partial class GitBranchCommandService
             cancellationToken);
 
     private async Task RunAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         string operationName,
         IReadOnlyList<string> arguments,
         string recoveryHint,
         CancellationToken cancellationToken)
     {
-        var paths = await GitRepositoryDiscovery
-            .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
-            .ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        var paths = await resolve(cancellationToken).ConfigureAwait(false);
         await _operations.ExecuteRequiredBufferedAsync(
             operationName,
             arguments,
@@ -144,28 +113,16 @@ internal sealed partial class GitBranchCommandService
             : throw new ArgumentException("Branch name is not valid.", nameof(branchName));
     }
 
-    private static string NormalizeCommitHash(string commitHash)
-    {
-        var normalized = commitHash.Trim();
-        if ((normalized.Length is not 40 and not 64) ||
-            normalized.Any(character => !Uri.IsHexDigit(character)))
-        {
-            throw new ArgumentException("Commit hash is not valid.", nameof(commitHash));
-        }
-
-        return normalized;
-    }
-
     private static string NormalizeStartPoint(string startPoint)
     {
         var normalized = startPoint.Trim();
         if (normalized.Equals("HEAD", StringComparison.Ordinal) ||
-            GitBranchNameValidator.IsValidBranchName(normalized))
+            (normalized.Length is 40 or 64 && normalized.All(Uri.IsHexDigit)))
         {
             return normalized;
         }
 
-        return NormalizeCommitHash(normalized);
+        return "refs/heads/" + NormalizeBranchName(normalized);
     }
 
     private static string NormalizeTagName(string tagName)

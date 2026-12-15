@@ -1,3 +1,4 @@
+using ExpressThat.LovelyGit.Services.Git.Branches;
 using ExpressThat.LovelyGit.Services.Git.Checkout;
 using ExpressThat.LovelyGit.Services.Git.Cli;
 
@@ -12,21 +13,12 @@ public sealed class GitCheckoutCommandServiceTests
         var checkoutService = new GitCheckoutCommandService(repository.GitCliService);
 
         await checkoutService.CheckoutCommitDetachedAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             repository.FirstCommitHash,
             CancellationToken.None);
 
-        var head = await repository.GitCliService.ExecuteBufferedAsync(
-            ["rev-parse", "HEAD"],
-            repository.Path,
-            cancellationToken: CancellationToken.None);
-        var branch = await repository.GitCliService.ExecuteBufferedAsync(
-            ["branch", "--show-current"],
-            repository.Path,
-            cancellationToken: CancellationToken.None);
-
-        Assert.Equal(repository.FirstCommitHash, head.StandardOutput.Trim());
-        Assert.Equal(string.Empty, branch.StandardOutput.Trim());
+        Assert.Equal(repository.FirstCommitHash, repository.Head);
+        Assert.Equal("first\n", File.ReadAllText(Path.Combine(repository.Path, "tracked.txt")));
     }
 
     [Fact]
@@ -36,16 +28,12 @@ public sealed class GitCheckoutCommandServiceTests
         var checkoutService = new GitCheckoutCommandService(repository.GitCliService);
 
         await checkoutService.CheckoutBranchAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "feature/test-branch",
             CancellationToken.None);
 
-        var branch = await repository.GitCliService.ExecuteBufferedAsync(
-            ["branch", "--show-current"],
-            repository.Path,
-            cancellationToken: CancellationToken.None);
-
-        Assert.Equal("feature/test-branch", branch.StandardOutput.Trim());
+        Assert.Equal("ref: refs/heads/feature/test-branch", repository.Head);
+        Assert.Equal("first\n", File.ReadAllText(Path.Combine(repository.Path, "tracked.txt")));
     }
 
     [Fact]
@@ -55,21 +43,12 @@ public sealed class GitCheckoutCommandServiceTests
         var checkoutService = new GitCheckoutCommandService(repository.GitCliService);
 
         await checkoutService.CheckoutTagAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "v-test",
             CancellationToken.None);
 
-        var head = await repository.GitCliService.ExecuteBufferedAsync(
-            ["rev-parse", "HEAD"],
-            repository.Path,
-            cancellationToken: CancellationToken.None);
-        var branch = await repository.GitCliService.ExecuteBufferedAsync(
-            ["branch", "--show-current"],
-            repository.Path,
-            cancellationToken: CancellationToken.None);
-
-        Assert.Equal(repository.FirstCommitHash, head.StandardOutput.Trim());
-        Assert.Equal(string.Empty, branch.StandardOutput.Trim());
+        Assert.Equal(repository.FirstCommitHash, repository.Head);
+        Assert.Equal("first\n", File.ReadAllText(Path.Combine(repository.Path, "tracked.txt")));
     }
 
     [Fact]
@@ -77,22 +56,18 @@ public sealed class GitCheckoutCommandServiceTests
     {
         using var repository = TemporaryGitRepository.Create();
         var checkoutService = new GitCheckoutCommandService(repository.GitCliService);
-        var originalHead = (await repository.GitCliService.ExecuteBufferedAsync(
-            ["rev-parse", "HEAD"],
-            repository.Path)).StandardOutput.Trim();
+        var originalHead = repository.Master;
         File.WriteAllText(Path.Combine(repository.Path, "tracked.txt"), "unsaved\n");
 
         var exception = await Assert.ThrowsAsync<GitOperationException>(() =>
             checkoutService.CheckoutTagAsync(
-                repository.Path,
+                TestCheckout.At(repository.Path),
                 "v-test",
                 CancellationToken.None));
 
         Assert.Contains("working", exception.Message, StringComparison.OrdinalIgnoreCase);
-        var currentHead = (await repository.GitCliService.ExecuteBufferedAsync(
-            ["rev-parse", "HEAD"],
-            repository.Path)).StandardOutput.Trim();
-        Assert.Equal(originalHead, currentHead);
+        Assert.Equal("ref: refs/heads/master", repository.Head);
+        Assert.Equal(originalHead, repository.Master);
         Assert.Equal("unsaved\n", File.ReadAllText(Path.Combine(repository.Path, "tracked.txt")));
     }
 
@@ -106,7 +81,7 @@ public sealed class GitCheckoutCommandServiceTests
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             checkoutService.CheckoutTagAsync(
-                missingPath,
+                TestCheckout.At(missingPath),
                 "v-test",
                 cancellation.Token));
 
@@ -124,7 +99,7 @@ public sealed class GitCheckoutCommandServiceTests
         {
             var error = await Assert.ThrowsAsync<ArgumentException>(() =>
                 new GitCheckoutCommandService(new GitCliService()).CheckoutTagAsync(
-                    directory.FullName,
+                    TestCheckout.At(directory.FullName),
                     "not a tag",
                     CancellationToken.None));
 
@@ -136,6 +111,77 @@ public sealed class GitCheckoutCommandServiceTests
         {
             directory.Delete(recursive: true);
         }
+    }
+
+    [Theory]
+    [InlineData("--quiet")]
+    [InlineData("bad branch")]
+    [InlineData("../outside")]
+    public async Task InvalidBranchSourceFailsBeforeOpeningTheCheckout(string source)
+    {
+        var service = new GitBranchCommandService(new GitCliService());
+        var opened = false;
+        ResolveSavedCheckout resolve = _ =>
+        {
+            opened = true;
+            throw new InvalidOperationException("Unexpected checkout lookup.");
+        };
+        var error = await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.CreateAsync(resolve, "created", source, default));
+        Assert.Contains("Branch name", error.Message);
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.CreateBranchAsync(resolve, "created", source, default));
+        Assert.False(opened);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task BranchCreationRequiresTheSelectedLocalBranchEvenWhenATagRemains(bool checkout)
+    {
+        using var repository = TemporaryGitRepository.Create();
+        var git = Path.Combine(repository.Path, ".git");
+        var branch = new GitBranchCommandService(repository.GitCliService);
+        var resolve = TestCheckout.At(repository.Path);
+        var target = Path.Combine(git, "refs", "heads", "created");
+        var master = repository.Master;
+        Task Create() => checkout
+            ? branch.CreateAsync(resolve, "created", "v-test", default)
+            : branch.CreateBranchAsync(resolve, "created", "v-test", default);
+
+        var error = await Assert.ThrowsAsync<GitOperationException>(Create);
+        Assert.Contains("v-test", error.Message);
+        Assert.False(File.Exists(target));
+        Assert.Equal("ref: refs/heads/master", repository.Head);
+        Assert.Equal("second\n", File.ReadAllText(Path.Combine(repository.Path, "tracked.txt")));
+
+        RemoteRepositoryTemplate.WriteRef(git, "refs/heads/v-test", master);
+        await Create();
+        Assert.NotEqual(repository.FirstCommitHash, master);
+        Assert.Equal(master, File.ReadAllText(target).Trim());
+        Assert.Equal(checkout ? "ref: refs/heads/created" : "ref: refs/heads/master", repository.Head);
+        Assert.Equal("second\n", File.ReadAllText(Path.Combine(repository.Path, "tracked.txt")));
+    }
+
+    [Fact]
+    public async Task CheckoutRejectsAChangedAdminDirectoryAfterReadingTheCommit()
+    {
+        using var repository = TemporaryGitRepository.Create();
+        var resolve = TestCheckout.At(repository.Path);
+        var calls = 0;
+        var index = Path.Combine(repository.Path, ".git", "index");
+        var before = File.ReadAllBytes(index);
+        var service = new GitCheckoutCommandService(repository.GitCliService);
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.CheckoutCommitDetachedAsync(async token =>
+            {
+                var paths = await resolve(token);
+                return ++calls == 1 ? paths : paths with { GitDirectory = paths.GitDirectory + "-moved" };
+            }, repository.FirstCommitHash, default));
+        Assert.Contains("checkout changed", error.Message);
+        Assert.Equal("ref: refs/heads/master", repository.Head);
+        Assert.Equal(before, File.ReadAllBytes(index));
+        Assert.Equal("second\n", File.ReadAllText(Path.Combine(repository.Path, "tracked.txt")));
     }
 
     private sealed class TemporaryGitRepository : IDisposable
@@ -162,43 +208,33 @@ public sealed class GitCheckoutCommandServiceTests
 
         public string Path { get; }
 
+        public string Head => File.ReadAllText(System.IO.Path.Combine(Path, ".git", "HEAD")).Trim();
+
+        public string Master => File.ReadAllText(System.IO.Path.Combine(Path, ".git", "refs", "heads", "master")).Trim();
+
         public static TemporaryGitRepository Create()
         {
             var (directory, firstCommitHash) = Template.CreateCopy("lovelygit-checkout-");
-            var gitCliService = new GitCliService();
-            return new TemporaryGitRepository(directory, gitCliService, firstCommitHash);
+            return new TemporaryGitRepository(directory, new GitCliService(), firstCommitHash);
         }
 
         private static string InitializeTemplate(DirectoryInfo directory)
         {
-            var gitCliService = new GitCliService();
-            InitializedRepositoryTemplate.CopyInto(directory, "master");
-            File.WriteAllText(System.IO.Path.Combine(directory.FullName, "tracked.txt"), "first\n");
-            RunGit(gitCliService, directory.FullName, ["add", "tracked.txt"]);
-            RunGit(gitCliService, directory.FullName, ["commit", "-m", "First"]);
-            var firstCommitHash = RunGit(
-                gitCliService,
-                directory.FullName,
-                ["rev-parse", "HEAD"]).StandardOutput.Trim();
-            File.WriteAllText(System.IO.Path.Combine(directory.FullName, "tracked.txt"), "second\n");
-            RunGit(gitCliService, directory.FullName, ["commit", "-am", "Second"]);
-            RunGit(gitCliService, directory.FullName, ["branch", "feature/test-branch", firstCommitHash]);
-            RunGit(gitCliService, directory.FullName, ["tag", "v-test", firstCommitHash]);
-
-            return firstCommitHash;
+            var initial = InitializedRepositoryTemplate.CopyInto(directory, "master");
+            var hashes = GitFastImportFixtureSeeder.SeedLinearCommitsAsync(
+                directory.FullName, "refs/heads/master", initial,
+                [
+                    new("2024-01-01T00:00:01Z", "First", Path: "tracked.txt", Content: "first\n"),
+                    new("2024-01-01T00:00:02Z", "Second", Path: "tracked.txt", Content: "second\n"),
+                ]).GetAwaiter().GetResult();
+            new GitCliService().ExecuteBufferedAsync(["reset", "--hard"], directory.FullName)
+                .GetAwaiter().GetResult();
+            var git = System.IO.Path.Combine(directory.FullName, ".git");
+            RemoteRepositoryTemplate.WriteRef(git, "refs/heads/feature/test-branch", hashes[0]);
+            RemoteRepositoryTemplate.WriteRef(git, "refs/tags/v-test", hashes[0]);
+            return hashes[0];
         }
 
         public void Dispose() => RepositoryTemplateLifetime.DeleteDirectory(_directory);
-
-        private static CliWrap.Buffered.BufferedCommandResult RunGit(
-            GitCliService gitCliService,
-            string workingDirectory,
-            IReadOnlyList<string> arguments)
-        {
-            return gitCliService
-                .ExecuteBufferedAsync(arguments, workingDirectory)
-                .GetAwaiter()
-                .GetResult();
-        }
     }
 }

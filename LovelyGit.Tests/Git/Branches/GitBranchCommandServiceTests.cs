@@ -12,7 +12,7 @@ public sealed class GitBranchCommandServiceTests
         var branchService = new GitBranchCommandService(repository.GitCliService);
 
         await branchService.CreateBranchAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "feature/from-commit",
             repository.HeadCommitHash,
             CancellationToken.None);
@@ -36,7 +36,7 @@ public sealed class GitBranchCommandServiceTests
             cancellationToken: CancellationToken.None);
 
         await branchService.CreateBranchAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "feature/stay-here",
             currentBranch.StandardOutput.Trim(),
             CancellationToken.None);
@@ -65,7 +65,7 @@ public sealed class GitBranchCommandServiceTests
             cancellationToken: CancellationToken.None);
 
         await branchService.CreateBranchFromTagAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "feature/from-tag",
             "v-test-branch-source",
             CancellationToken.None);
@@ -85,13 +85,13 @@ public sealed class GitBranchCommandServiceTests
         var branchService = new GitBranchCommandService(repository.GitCliService);
 
         await branchService.CreateBranchAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "feature/old-name",
             repository.HeadCommitHash,
             CancellationToken.None);
 
         await branchService.RenameBranchAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "feature/old-name",
             "feature/new-name",
             CancellationToken.None);
@@ -116,13 +116,13 @@ public sealed class GitBranchCommandServiceTests
         using var repository = TemporaryGitRepository.Create();
         var branchService = new GitBranchCommandService(repository.GitCliService);
         await branchService.CreateBranchAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "feature/delete-me",
             repository.HeadCommitHash,
             CancellationToken.None);
 
         await branchService.DeleteBranchAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "feature/delete-me",
             force: false,
             CancellationToken.None);
@@ -153,7 +153,7 @@ public sealed class GitBranchCommandServiceTests
 
         var error = await Assert.ThrowsAsync<GitOperationException>(() =>
             branchService.DeleteBranchAsync(
-                repository.Path,
+                TestCheckout.At(repository.Path),
                 "feature/force-delete-me",
                 force: false,
                 CancellationToken.None));
@@ -174,7 +174,7 @@ public sealed class GitBranchCommandServiceTests
             cancellationToken: CancellationToken.None)).StandardOutput);
 
         await branchService.DeleteBranchAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "feature/force-delete-me",
             force: true,
             CancellationToken.None);
@@ -195,7 +195,7 @@ public sealed class GitBranchCommandServiceTests
         using var remote = TemporaryBareGitRepository.Create(repository.GitCliService);
         var branchService = new GitBranchCommandService(repository.GitCliService);
         await branchService.CreateBranchAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "feature/push-me",
             repository.HeadCommitHash,
             CancellationToken.None);
@@ -205,7 +205,7 @@ public sealed class GitBranchCommandServiceTests
             cancellationToken: CancellationToken.None);
 
         await branchService.PushBranchAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "feature/push-me",
             CancellationToken.None);
 

@@ -14,43 +14,50 @@ internal sealed class GitCheckoutCommandService
         _operations = new GitOperationService(gitCliService);
     }
 
-    public Task CheckoutCommitDetachedAsync(
-        string repositoryPath,
+    public async Task CheckoutCommitDetachedAsync(
+        ResolveSavedCheckout resolve,
         string commitHash,
-        CancellationToken cancellationToken) =>
-        RunAsync(
-            repositoryPath,
+        CancellationToken cancellationToken)
+    {
+        var hash = NormalizeCommitHash(commitHash);
+        cancellationToken.ThrowIfCancellationRequested();
+        var paths = await resolve(cancellationToken).ConfigureAwait(false);
+        await GitCommitExistenceReader.EnsureExistsAsync(paths, hash, cancellationToken).ConfigureAwait(false);
+        await resolve.RecheckAsync(paths, cancellationToken).ConfigureAwait(false);
+        await SwitchAsync(
+            paths,
             "Check out commit",
-            ["switch", "--quiet", "--detach", NormalizeCommitHash(commitHash)],
-            cancellationToken);
+            ["switch", "--quiet", "--detach", hash],
+            cancellationToken).ConfigureAwait(false);
+    }
 
     public Task CheckoutBranchAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         string branchName,
         CancellationToken cancellationToken) =>
         RunAsync(
-            repositoryPath,
+            resolve,
             "Check out branch",
-            ["switch", "--quiet", "--", NormalizeBranchName(branchName)],
+            ["switch", "--quiet", "--no-guess", "--", NormalizeBranchName(branchName)],
             cancellationToken);
 
     public Task CheckoutTagAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         string tagName,
         CancellationToken cancellationToken) =>
         RunAsync(
-            repositoryPath,
+            resolve,
             "Check out tag",
-            ["switch", "--quiet", "--detach", NormalizeTagName(tagName)],
+            ["switch", "--quiet", "--detach", "refs/tags/" + NormalizeTagName(tagName)],
             cancellationToken);
 
     public Task CheckoutRemoteBranchAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         string remoteBranchName,
         string localBranchName,
         CancellationToken cancellationToken) =>
         RunAsync(
-            repositoryPath,
+            resolve,
             "Check out remote branch",
             [
                 "switch",
@@ -58,25 +65,32 @@ internal sealed class GitCheckoutCommandService
                 "--create",
                 NormalizeBranchName(localBranchName),
                 "--track",
-                NormalizeRemoteBranchName(remoteBranchName),
+                "refs/remotes/" + NormalizeRemoteBranchName(remoteBranchName),
             ],
             cancellationToken);
 
     private async Task RunAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         string operationName,
         IReadOnlyList<string> arguments,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var paths = await GitRepositoryDiscovery
-            .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
-            .ConfigureAwait(false);
+        var paths = await resolve(cancellationToken).ConfigureAwait(false);
+        await SwitchAsync(paths, operationName, arguments, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task SwitchAsync(
+        GitRepositoryPaths paths,
+        string operationName,
+        IReadOnlyList<string> arguments,
+        CancellationToken cancellationToken)
+    {
         await _operations.ExecuteRequiredBufferedAsync(
             operationName,
             arguments,
             paths.WorkTreeDirectory,
-            "Commit, stash, or discard conflicting working changes, then try again.",
+            "Refresh the repository and check the target. If working changes would be overwritten, commit or stash them first.",
             cancellationToken).ConfigureAwait(false);
     }
 

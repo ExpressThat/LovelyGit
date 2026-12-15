@@ -5,13 +5,13 @@ namespace ExpressThat.LovelyGit.Services.Git.Branches;
 internal sealed partial class GitBranchCommandService
 {
     public Task PushBranchAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         string branchName,
         CancellationToken cancellationToken) =>
-        PushBranchAsync(repositoryPath, "origin", branchName, cancellationToken);
+        PushBranchAsync(resolve, "origin", branchName, cancellationToken);
 
     public Task PushBranchAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         string remoteName,
         string branchName,
         CancellationToken cancellationToken)
@@ -19,7 +19,7 @@ internal sealed partial class GitBranchCommandService
         var remote = NormalizeRemoteName(remoteName);
         var branch = NormalizeBranchName(branchName);
         return RunAsync(
-            repositoryPath,
+            resolve,
             "Push branch",
             ["push", "--set-upstream", remote, $"refs/heads/{branch}:refs/heads/{branch}"],
             "Check authentication, remote permissions, and whether the remote branch has diverged.",
@@ -27,24 +27,24 @@ internal sealed partial class GitBranchCommandService
     }
 
     public Task PullBranchAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         string branchName,
         CancellationToken cancellationToken) =>
         RunAsync(
-            repositoryPath,
+            resolve,
             "Pull branch",
             ["pull", "--ff-only", "origin", NormalizeBranchName(branchName)],
             "Resolve local divergence or choose a merge/rebase pull strategy.",
             cancellationToken);
 
     public Task DeleteRemoteBranchAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         string remoteBranchName,
         CancellationToken cancellationToken)
     {
         var (remote, branch) = NormalizeRemoteBranchName(remoteBranchName);
         return RunAsync(
-            repositoryPath,
+            resolve,
             "Delete remote branch",
             ["push", "--quiet", "--delete", remote, $"refs/heads/{branch}"],
             "Check authentication, remote permissions, and whether the remote branch still exists.",
@@ -52,23 +52,23 @@ internal sealed partial class GitBranchCommandService
     }
 
     public Task SetBranchUpstreamAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         string branchName,
         string upstreamName,
         CancellationToken cancellationToken) =>
         RunAsync(
-            repositoryPath,
+            resolve,
             "Set branch upstream",
-            ["branch", "--set-upstream-to", NormalizeTrackingName(upstreamName), NormalizeBranchName(branchName)],
+            ["branch", "--set-upstream-to", "refs/remotes/" + NormalizeTrackingName(upstreamName), NormalizeBranchName(branchName)],
             "Verify the remote branch exists and try again.",
             cancellationToken);
 
     public Task UnsetBranchUpstreamAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         string branchName,
         CancellationToken cancellationToken) =>
         RunAsync(
-            repositoryPath,
+            resolve,
             "Unset branch upstream",
             ["branch", "--unset-upstream", NormalizeBranchName(branchName)],
             "Verify the branch currently has an upstream.",

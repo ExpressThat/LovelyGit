@@ -15,7 +15,7 @@ public sealed class GitCheckoutRemoteCommandServiceTests
         var checkoutService = new GitCheckoutCommandService(repository.GitCliService);
 
         await checkoutService.CheckoutRemoteBranchAsync(
-            repository.ClonePath,
+            TestCheckout.At(repository.ClonePath),
             "origin/feature/remote",
             "feature/local",
             CancellationToken.None);
@@ -45,7 +45,7 @@ public sealed class GitCheckoutRemoteCommandServiceTests
 
         await Assert.ThrowsAsync<GitOperationException>(() =>
             checkoutService.CheckoutRemoteBranchAsync(
-                repository.ClonePath,
+                TestCheckout.At(repository.ClonePath),
                 "origin/feature/remote",
                 "existing-local",
                 CancellationToken.None));
@@ -65,7 +65,7 @@ public sealed class GitCheckoutRemoteCommandServiceTests
 
         await Assert.ThrowsAsync<ArgumentException>(() =>
             checkoutService.CheckoutRemoteBranchAsync(
-                missingPath,
+                TestCheckout.At(missingPath),
                 remoteBranchName,
                 "local-copy",
                 CancellationToken.None));

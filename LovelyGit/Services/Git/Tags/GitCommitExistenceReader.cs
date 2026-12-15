@@ -12,6 +12,14 @@ internal static class GitCommitExistenceReader
         var paths = await GitRepositoryDiscovery
             .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
             .ConfigureAwait(false);
+        await EnsureExistsAsync(paths, commitHash, cancellationToken).ConfigureAwait(false);
+    }
+
+    public static async Task EnsureExistsAsync(
+        GitRepositoryPaths paths,
+        string commitHash,
+        CancellationToken cancellationToken)
+    {
         var objectFormat = await GitRepositoryDiscovery
             .ReadObjectFormatAsync(paths.GitDirectory, cancellationToken)
             .ConfigureAwait(false);

@@ -17,6 +17,12 @@ Open the command palette with **Ctrl+K** or **⌘K**. Type `@` or select **Repos
 
 For example, `@harbor` puts **Harbor** ahead of **Harbor Docs**. If two projects share a name, try `@team/harbor` or `@harbor team`. Either slash style works. To search for a name that starts with `@`, type it twice.
 
+### Switch branches and tags
+
+Choose a local branch to switch to it. To create a local tracking branch, choose the remote branch explicitly. Selecting a tag checks out its commit with a detached HEAD.
+
+If the selected branch or tag disappears, refresh the repository and choose again. LovelyGit keeps the current checkout in place even if another branch or tag has the same short name. While a commit or remote operation is running, wait before switching or editing branches in that checkout.
+
 ### Stage part of a file
 
 Open a file in **Working Changes** and choose a changed line or hunk. You can stage a later insertion while leaving earlier edits unstaged. In the combined view, the replacement button moves the old and new lines together.
