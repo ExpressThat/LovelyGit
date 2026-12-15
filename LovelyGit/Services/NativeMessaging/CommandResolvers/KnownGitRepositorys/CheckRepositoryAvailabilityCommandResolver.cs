@@ -35,28 +35,8 @@ internal sealed class CheckRepositoryAvailabilityCommandResolver(KnownGitReposit
             return Failure("This repository is no longer in your saved list.");
         }
 
-        var path = repository.Path;
-        if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path) || !Directory.Exists(path))
-        {
-            return Failure("LovelyGit can’t reach the saved folder. It may have moved, or its drive may be disconnected.");
-        }
-
-        try
-        {
-            // Resolve only this root. Linked worktrees store HEAD and objects in different directories.
-            var paths = await GitRepositoryDiscovery.ResolveRepositoryPathsAsync(path, CancellationToken.None)
-                .ConfigureAwait(false);
-            if (!File.Exists(Path.Combine(paths.WorktreeGitDirectory, "HEAD")) ||
-                !Directory.Exists(Path.Combine(paths.GitDirectory, "objects")))
-            {
-                return Failure("Git metadata is missing or inaccessible. Check the worktree and its main repository.");
-            }
-        }
-        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException
-                                      or ArgumentException or NotSupportedException)
-        {
-            return Failure("LovelyGit can’t read the Git metadata in this folder. Check its .git entry and permissions.");
-        }
+        var error = await RepositoryRootCheck.GetErrorAsync(repository.Path).ConfigureAwait(false);
+        if (error != null) return Failure(error);
 
         return new CommandResponse<EmptyCommandArguments>
         {

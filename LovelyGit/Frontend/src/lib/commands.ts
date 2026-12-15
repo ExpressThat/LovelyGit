@@ -61,6 +61,7 @@ export async function sendRequestWithResponse<
 	} catch (error) {
 		if (
 			command.commandType !== "CheckRepositoryAvailability" &&
+			command.commandType !== "ReconnectRepository" &&
 			command.commandType !== "RemoveKnownGitRepositorys"
 		) {
 			reportRepositoryFailure(command.arguments);

@@ -47,6 +47,10 @@ namespace ExpressThat.LovelyGit.Services.NativeMessaging
         KnownGitRepositorys,
         [NativeMessageContract(typeof(CheckRepositoryAvailabilityArguments), typeof(EmptyCommandArguments))]
         CheckRepositoryAvailability,
+        [NativeMessageContract(typeof(ReconnectRepositoryArguments), typeof(KnownGitRepository))]
+        ReconnectRepository,
+        [NativeMessageContract(typeof(EmptyCommandArguments), typeof(CloneDestinationResponse))]
+        ChooseMovedRepository,
         [NativeMessageContract(typeof(EmptyCommandArguments), typeof(KnownGitRepository))]
         AddKnownGitRepositorys,
         [NativeMessageContract(typeof(RemoveKnownGitRepositorysCommandArguments), typeof(EmptyCommandArguments))]

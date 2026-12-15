@@ -19,14 +19,18 @@ internal sealed class ChooseCloneDestinationCommandResolver : CommandResponder<E
 
     public override bool CanRespondTo(NativeCommand<JsonElement> command) =>
         command.CommandType is NativeMessageType.ChooseCloneDestination or
+            NativeMessageType.ChooseMovedRepository or
             NativeMessageType.ChooseRepositoryDestination;
 
     public override async Task<CommandResponseBase> Resolve(
         NativeCommand<EmptyCommandArguments> command)
     {
-        var title = command.CommandType == NativeMessageType.ChooseCloneDestination
-            ? "Select clone destination"
-            : "Select new repository location";
+        var title = command.CommandType switch
+        {
+            NativeMessageType.ChooseCloneDestination => "Select clone destination",
+            NativeMessageType.ChooseMovedRepository => "Locate moved Git repository",
+            _ => "Select new repository location",
+        };
         var selectedFolder = await _folderPicker
             .PickFolderAsync(CancellationToken.None, title)
             .ConfigureAwait(false);

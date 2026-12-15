@@ -25,6 +25,10 @@ type RepositoryContextValue = {
 	isLoadingRepositories: boolean;
 	repositoryListError: string | null;
 	reconcileRepository: (repository: KnownGitRepository) => void;
+	reconcileMovedRepository: (
+		repository: KnownGitRepository,
+		previousPath: string,
+	) => void;
 	reconcileRepositoryRemoval: (repositoryId: string) => void;
 	reloadRepositories: () => Promise<void>;
 	repositories: KnownGitRepository[];
@@ -106,6 +110,26 @@ export function RepositoryProvider({ children }: { children: ReactNode }) {
 		setRepositories((current) => upsertRepository(current, repository));
 	}, []);
 
+	const reconcileMovedRepository = useCallback(
+		(repository: KnownGitRepository, previousPath: string) => {
+			// A late response must never recreate a tab closed while the move was in flight.
+			const changes = pendingChanges.current;
+			const pending = changes?.get(repository.id);
+			if (pending === null || (pending && pending.path !== previousPath))
+				return;
+			changes?.set(repository.id, repository);
+			invalidateRepositoryView(repository.id);
+			setRepositories((current) =>
+				current.map((item) =>
+					item.id === repository.id && item.path === previousPath
+						? repository
+						: item,
+				),
+			);
+		},
+		[],
+	);
+
 	useEffect(() => {
 		void initSettingsStore();
 		void reloadRepositories().catch(() => undefined);
@@ -142,6 +166,7 @@ export function RepositoryProvider({ children }: { children: ReactNode }) {
 			isLoadingRepositories,
 			repositoryListError,
 			reconcileRepository,
+			reconcileMovedRepository,
 			reconcileRepositoryRemoval,
 			reloadRepositories,
 			repositories,
@@ -155,6 +180,7 @@ export function RepositoryProvider({ children }: { children: ReactNode }) {
 			isLoadingRepositories,
 			repositoryListError,
 			reconcileRepository,
+			reconcileMovedRepository,
 			reconcileRepositoryRemoval,
 			reloadRepositories,
 			repositories,

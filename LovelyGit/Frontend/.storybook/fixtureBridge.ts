@@ -18,6 +18,22 @@ export async function requestNativeMessage(
 	body: unknown,
 ) {
 	switch (command) {
+		case "ChooseMovedRepository":
+			return { parentPath: "Z:/Moved/Harbor" };
+		case "ReconnectRepository": {
+			const { knownRepositoryId, expectedPath, newPath } =
+				body as NativeRequestBodies["ReconnectRepository"];
+			if (
+				knownRepositoryId !== sampleRepository.id ||
+				expectedPath !== sampleRepository.path
+			) {
+				throw new Error("The saved path changed.");
+			}
+			if (newPath !== "Z:/Moved/Harbor") {
+				throw new Error("The selected folder is missing or inaccessible.");
+			}
+			return { ...sampleRepository, path: newPath };
+		}
 		case "CloneRepository":
 		case "InitializeRepository": {
 			const { directoryName, parentPath } =

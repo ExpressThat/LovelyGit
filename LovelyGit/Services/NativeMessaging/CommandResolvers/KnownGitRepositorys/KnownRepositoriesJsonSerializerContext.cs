@@ -7,6 +7,7 @@ namespace ExpressThat.LovelyGit.Services.NativeMessaging.CommandResolvers.KnownR
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(RemoveKnownGitRepositorysCommandArguments))]
 [JsonSerializable(typeof(CheckRepositoryAvailabilityArguments))]
+[JsonSerializable(typeof(ReconnectRepositoryArguments))]
 [JsonSerializable(typeof(RevealKnownGitRepositoryCommandArguments))]
 [JsonSerializable(typeof(OpenRepositoryTerminalCommandArguments))]
 [JsonSerializable(typeof(OpenRemoteWebResourceCommandArguments))]

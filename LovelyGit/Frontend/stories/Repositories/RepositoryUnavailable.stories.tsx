@@ -22,13 +22,34 @@ const meta = {
 		docs: {
 			description: {
 				component:
-					"Offers a retry or a switch to another folder while keeping the saved path available. Removing the entry requires a separate confirmation.",
+					"Retry a disconnected drive or locate a moved repository while keeping the original tab. Escape cancels the location form and returns focus to its trigger. Removing the entry requires a separate confirmation.",
 			},
 		},
 	},
 } satisfies Meta<typeof RepositoryUnavailable>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+export const CancelLocation: Story = {
+	globals: { theme: "Midnight" },
+	play: async ({ canvas, userEvent, args }) => {
+		await canvas.findByText("Z:/Work/Harbor");
+		const trigger = await canvas.findByRole("button", {
+			name: "Locate folder",
+		});
+		await userEvent.click(trigger);
+		const field = canvas.getByRole("textbox", {
+			name: "New repository folder",
+		});
+		await expect(field).toHaveFocus();
+		await userEvent.type(field, "Z:/Wrong{Escape}");
+		await expect(
+			canvas.getByRole("button", { name: "Locate folder" }),
+		).toHaveFocus();
+		await expect(canvas.getByText("Z:/Work/Harbor")).toBeVisible();
+		await expect(args.retry).not.toHaveBeenCalled();
+	},
+};
 
 export const Offline: Story = {
 	play: async ({ canvas, userEvent, args }) => {

@@ -15,6 +15,7 @@ internal static class KnownRepositoryServiceCollectionExtensions
         services.AddSingleton<CloneRepositoryProgressPublisher>();
         services.AddSingleton<ICommandResponder, KnownGitRepositorysCommandResolver>();
         services.AddSingleton<ICommandResponder, CheckRepositoryAvailabilityCommandResolver>();
+        services.AddSingleton<ICommandResponder, ReconnectRepositoryCommandResolver>();
         services.AddSingleton<ICommandResponder, AddKnownGitRepositorysCommandResolver>();
         services.AddSingleton<ICommandResponder, RemoveKnownGitRepositorysCommandResolver>();
         services.AddSingleton<ICommandResponder, RevealKnownGitRepositoryCommandResolver>();

@@ -29,6 +29,7 @@ function Controls() {
 	const {
 		reloadRepositories,
 		reconcileRepository,
+		reconcileMovedRepository,
 		reconcileRepositoryRemoval,
 		currentRepositoryId,
 	} = useRepositoryContext();
@@ -43,6 +44,14 @@ function Controls() {
 			</button>
 			<button type="button" onClick={() => reconcileRepository(ridge)}>
 				Add Ridge
+			</button>
+			<button
+				type="button"
+				onClick={() =>
+					reconcileMovedRepository({ ...harbor, path: "Z:/Moved" }, harbor.path)
+				}
+			>
+				Move Harbor
 			</button>
 			<button
 				type="button"
@@ -104,6 +113,36 @@ it("drops stale branch data when a saved folder is recreated or removed", async 
 	await user.click(screen.getByRole("button", { name: "Forget Harbor" }));
 	expect(getCachedRepositoryRefs(harbor.id)).toBeNull();
 	expect(screen.getByText("1 of 1")).toBeVisible();
+});
+
+it("preserves a move over an older list read without switching the selected ID", async () => {
+	mocks.send.mockResolvedValueOnce({ repositories: [harbor, ridge] });
+	const user = setup();
+	await screen.findByTitle(harbor.path);
+	const pending = pendingList();
+	await user.click(screen.getByRole("button", { name: "Reload" }));
+	await user.click(screen.getByRole("button", { name: "Move Harbor" }));
+	await act(async () => pending.resolve({ repositories: [harbor, ridge] }));
+	expect(screen.getByTitle("Z:/Moved")).toBeVisible();
+	expect(screen.getByTitle(ridge.path)).toBeVisible();
+	expect(screen.queryByTitle(harbor.path)).toBeNull();
+	expect(screen.getByTestId("selection")).toHaveTextContent("harbor");
+	expect(mocks.save).not.toHaveBeenCalled();
+});
+
+it("never brings back a forgotten tab on late move completion", async () => {
+	mocks.send.mockResolvedValueOnce({ repositories: [harbor, ridge] });
+	const user = setup();
+	await screen.findByTitle(harbor.path);
+	const pending = pendingList();
+	await user.click(screen.getByRole("button", { name: "Reload" }));
+	await user.click(screen.getByRole("button", { name: "Forget Harbor" }));
+	await user.click(screen.getByRole("button", { name: "Move Harbor" }));
+	await act(async () => pending.resolve({ repositories: [harbor, ridge] }));
+	expect(screen.getByText("1 of 1")).toBeVisible();
+	expect(screen.getByTitle(ridge.path)).toBeVisible();
+	expect(screen.queryByTitle("Z:/Moved")).toBeNull();
+	expect(screen.queryByTitle(harbor.path)).toBeNull();
 });
 
 it("reports loading and failure, retains the saved selection, and recovers on retry", async () => {

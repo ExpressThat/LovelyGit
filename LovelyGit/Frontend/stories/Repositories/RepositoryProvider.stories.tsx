@@ -30,7 +30,7 @@ const meta = {
 		docs: {
 			description: {
 				component:
-					"Owns the saved repository list and current selection. Opening a different folder leaves offline entries available. Confirming removal forgets only the saved path. These examples simulate an offline drive in memory.",
+					"Owns the saved repository list and current selection. Opening a different folder leaves offline entries available. Locating the same repository updates its path in place. Confirming removal forgets only the saved path. These examples simulate an offline drive in memory.",
 			},
 		},
 	},
@@ -43,6 +43,23 @@ const meta = {
 } satisfies Meta<typeof RepositoryProvider>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+export const ReconnectMovedFolder: Story = {
+	play: async ({ canvas, userEvent }) => {
+		await userEvent.click(
+			await canvas.findByRole("button", { name: "Locate folder" }),
+		);
+		const field = canvas.getByRole("textbox", {
+			name: "New repository folder",
+		});
+		await expect(field).toHaveFocus();
+		await userEvent.type(field, "Z:/Moved/Harbor{Enter}");
+		await expect(await canvas.findByRole("status")).toHaveTextContent(
+			"Reopened Z:/Moved/Harbor",
+		);
+		await expect(canvas.queryByText("Z:/Work/Harbor")).not.toBeInTheDocument();
+	},
+};
 
 export const ChooseAnother: Story = {
 	play: async ({ canvas, userEvent }) => {

@@ -20,6 +20,24 @@ describe("RepositoryUnavailable", () => {
 		vi.resetAllMocks();
 	});
 
+	it("restores focus when locating a folder is canceled and keeps the old tab", async () => {
+		const user = userEvent.setup();
+		const retry = vi.fn();
+		render(
+			<RepositoryUnavailable checking={false} error="Offline" retry={retry} />,
+		);
+		await user.click(screen.getByRole("button", { name: "Locate folder" }));
+		expect(
+			screen.getByRole("textbox", { name: "New repository folder" }),
+		).toHaveFocus();
+		await user.keyboard("{Escape}");
+		expect(screen.getByRole("button", { name: "Locate folder" })).toHaveFocus();
+		expect(screen.getByText(context.currentRepository.path)).toBeVisible();
+		expect(context.closeRepository).not.toHaveBeenCalled();
+		expect(context.setCurrentRepositoryId).not.toHaveBeenCalled();
+		expect(retry).not.toHaveBeenCalled();
+	});
+
 	it("exposes the saved path, keeps checking bounded, and permits leaving without removal", async () => {
 		const user = userEvent.setup();
 		const retry = vi.fn();

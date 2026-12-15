@@ -73,6 +73,7 @@
 - Do not hand-edit `LovelyGit/Frontend/src/generated/**`; Biome intentionally excludes it.
 - Mark exported C# contract types with `[TypeSharp]` and include serializable arguments and responses in the feature's `*JsonSerializerContext`.
 - For each new request, add a `[NativeMessageContract]` entry to `NativeMessageType`, implement `CommandResponder<TArguments>`, register it in the feature's service collection extension, and rerun `pnpm generate:csharp-types`.
+- When a responder handles multiple request names, update both its `CanRespondTo` method and `CommandResponderCatalog.NameOverrides`. Run `CommandResponderCatalogTests` through the backend gate so the desktop app can dispatch each name.
 - The generation script runs TypeSharp, `scripts/generate-native-message-contracts.mjs` and the theme palette generator. Update `Frontend/src/lib/settings/Settings.ts` separately when adding settings in `Services/Settings`.
 
 ## Frontend Notes

@@ -11,6 +11,7 @@ internal sealed class CommandResponderCatalog(
             ["ChooseCloneDestination"] =
             [
                 NativeMessageType.ChooseCloneDestination,
+                NativeMessageType.ChooseMovedRepository,
                 NativeMessageType.ChooseRepositoryDestination,
             ],
             ["GetSettings"] = [NativeMessageType.GetSetting],
