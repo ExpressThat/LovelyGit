@@ -32,9 +32,7 @@ internal sealed class TestRepository : IDisposable
     private static bool InitializeTemplate(DirectoryInfo directory)
     {
         var repository = new TestRepository(directory, new GitCliService());
-        repository.RunAsync("init", "--initial-branch=main").GetAwaiter().GetResult();
-        repository.RunAsync("config", "user.name", "LovelyGit Test").GetAwaiter().GetResult();
-        repository.RunAsync("config", "user.email", "test@example.invalid").GetAwaiter().GetResult();
+        InitializedRepositoryTemplate.InitializeEmpty(repository.Git, directory, "main");
         File.WriteAllText(System.IO.Path.Combine(repository.Path, "shared.txt"), "base");
         repository.RunAsync("add", ".").GetAwaiter().GetResult();
         repository.RunAsync("commit", "-m", "initial").GetAwaiter().GetResult();

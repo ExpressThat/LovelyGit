@@ -1,7 +1,40 @@
+using LovelyGit.Tests.Git.Cli;
+
 namespace LovelyGit.Tests.Git;
 
 public sealed class RepositoryTemplateTests
 {
+    [Fact]
+    public void DivergedCopiesTargetTheirOwnBareRemoteAndPreserveTheCommonSeed()
+    {
+        using var divergent = TemporaryRemoteGitRepository.CreateDiverged();
+        using var clean = TemporaryRemoteGitRepository.Create();
+        Assert.NotEqual(clean.BarePath, divergent.BarePath);
+        Assert.Equal(divergent.BarePath, divergent.RemoteUrl("origin"));
+        Assert.Equal(clean.BarePath, clean.RemoteUrl("origin"));
+        Assert.NotEqual(divergent.Head(divergent.ClonePath), divergent.Head(divergent.BarePath));
+        Assert.Equal(clean.Head(clean.ClonePath), clean.Head(clean.BarePath));
+        Assert.NotEqual(clean.Head(clean.BarePath), divergent.Head(divergent.BarePath));
+        Assert.Equal("initial", File.ReadAllText(Path.Combine(clean.ClonePath, "local.txt")));
+        Assert.Equal("local change", File.ReadAllText(Path.Combine(divergent.ClonePath, "local.txt")));
+    }
+
+    [Theory]
+    [InlineData("main")]
+    [InlineData("master")]
+    public void GitSeedsDoNotInheritMachineTemplates(string branch)
+    {
+        using var folder = WorkingTree.TemporaryDirectory.Create("lovelygit-seed-layout-");
+        var hash = InitializedRepositoryTemplate.CopyInto(new DirectoryInfo(folder.Path), branch);
+        var git = Path.Combine(folder.Path, ".git");
+        Assert.Equal($"ref: refs/heads/{branch}", File.ReadAllText(Path.Combine(git, "HEAD")).Trim());
+        Assert.Equal(hash, File.ReadAllText(Path.Combine(git, "refs", "heads", branch)).Trim());
+        Assert.True(Directory.Exists(Path.Combine(git, "info")));
+        var hooks = Path.Combine(git, "hooks");
+        Assert.False(Directory.Exists(hooks) && Directory.EnumerateFiles(hooks).Any(),
+            "The shared seed copied machine-specific hook files.");
+    }
+
     [Fact]
     public void PreparedCopies_AreExclusiveAndInitializeOnlyOnce()
     {

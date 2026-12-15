@@ -14,6 +14,11 @@ internal sealed partial class TemporaryRemoteGitRepository
         string copyPrefix)
     {
         var (directory, templateRoot) = template.CreateCopy(copyPrefix);
+        return RetargetCopy(directory, templateRoot);
+    }
+
+    private static TemporaryRemoteGitRepository RetargetCopy(DirectoryInfo directory, string templateRoot)
+    {
         var repository = new TemporaryRemoteGitRepository(directory);
         RemoteRepositoryTemplate.RetargetConfig(
             repository.ClonePath, templateRoot, directory.FullName);
@@ -24,8 +29,7 @@ internal sealed partial class TemporaryRemoteGitRepository
 
     private static string InitializeDivergedTemplate(DirectoryInfo directory)
     {
-        InitializeTemplate(directory);
-        var repository = new TemporaryRemoteGitRepository(directory);
+        var repository = RetargetCopy(directory, Template.CopyInto(directory));
         repository.Commit(repository.ClonePath, "local.txt", "local change");
         repository.CommitAndPushFromUpdater("remote.txt", "remote change");
         return directory.FullName;

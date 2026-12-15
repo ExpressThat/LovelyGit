@@ -1,6 +1,7 @@
 using ExpressThat.LovelyGit.Services.Git.Bisect;
 using ExpressThat.LovelyGit.Services.Git.Cli;
 using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
+using ExpressThat.LovelyGit.Services.Git.WorkingTree;
 using LovelyGit.Tests.Git.WorkingTree;
 
 namespace LovelyGit.Tests.Git.Bisect;
@@ -43,10 +44,7 @@ public sealed class GitBisectServicesTests
             goodCommit: null,
             CancellationToken.None);
         Assert.False(reset.IsActive);
-        Assert.Equal("main", (await GitTestProcess.RunAsync(
-            repository.Path,
-            "branch",
-            "--show-current")).Trim());
+        AssertOnMain(repository);
     }
 
     [Fact]
@@ -71,10 +69,9 @@ public sealed class GitBisectServicesTests
         var reader = new NativeGitBisectStateReader();
         var service = CreateService(reader);
         var head = repository.Commits[^1];
-        var blobPath = Path.Combine(repository.Path, "not-commit.txt");
-        await File.WriteAllTextAsync(blobPath, "blob");
-        var blob = (await GitTestProcess.RunAsync(
-            repository.Path, "hash-object", "-w", "--", blobPath)).Trim();
+        var entries = await new GitIndexReader().ReadEntriesForPathAsync(
+            Path.Combine(repository.Path, ".git"), GitObjectFormat.Sha1, "behavior.txt", CancellationToken.None);
+        var blob = Assert.Single(entries).ObjectId.Value;
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.ExecuteAsync(
             repository.Path, GitBisectAction.Start, head, CancellationToken.None));
@@ -86,7 +83,14 @@ public sealed class GitBisectServicesTests
             repository.Path, GitBisectAction.Start, repository.Commits[0], cancellation.Token));
 
         Assert.False((await reader.ReadAsync(repository.Path, CancellationToken.None)).IsActive);
-        Assert.Equal(head, (await GitTestProcess.RunAsync(repository.Path, "rev-parse", "HEAD")).Trim());
+        AssertOnMain(repository);
+    }
+
+    private static void AssertOnMain(BisectRepository repository)
+    {
+        var git = Path.Combine(repository.Path, ".git");
+        Assert.Equal("ref: refs/heads/main", File.ReadAllText(Path.Combine(git, "HEAD")).Trim());
+        Assert.Equal(repository.Commits[^1], File.ReadAllText(Path.Combine(git, "refs", "heads", "main")).Trim());
     }
 
     [Fact]

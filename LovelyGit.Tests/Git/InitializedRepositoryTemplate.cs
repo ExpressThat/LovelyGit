@@ -19,14 +19,21 @@ internal static class InitializedRepositoryTemplate
         return template.CopyInto(directory);
     }
 
-    private static string Initialize(DirectoryInfo directory, string branchName)
+    internal static void InitializeEmpty(GitCliService git, DirectoryInfo directory, string branchName)
     {
-        var git = new GitCliService();
-        Run(git, directory, ["init", "--initial-branch", branchName]);
+        // Keep user template files and hooks out of every disposable checkout.
+        Run(git, directory, ["init", "--template=", "--initial-branch", branchName]);
+        Directory.CreateDirectory(Path.Combine(directory.FullName, ".git", "info"));
         File.AppendAllText(
             Path.Combine(directory.FullName, ".git", "config"),
             "\n[user]\n\tname = LovelyGit Test\n\temail = test@example.invalid\n" +
             "[core]\n\tautocrlf = false\n");
+    }
+
+    private static string Initialize(DirectoryInfo directory, string branchName)
+    {
+        var git = new GitCliService();
+        InitializeEmpty(git, directory, branchName);
         Run(git, directory, ["commit", "--allow-empty", "-m", "Initial"]);
         return File.ReadAllText(Path.Combine(
             directory.FullName,
