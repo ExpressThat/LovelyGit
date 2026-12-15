@@ -1,3 +1,5 @@
+using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser.Worktrees;
+
 namespace ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 
 internal static class RepositoryRootCheck
@@ -38,18 +40,16 @@ internal static class RepositoryRootCheck
 
     private static async Task<bool> HasValidHeadAsync(GitRepositoryPaths paths)
     {
-        var headPath = Path.Combine(paths.WorktreeGitDirectory, "HEAD");
         string value;
-        using (var stream = new FileStream(headPath, FileMode.Open, FileAccess.Read,
-                   FileShare.ReadWrite | FileShare.Delete, bufferSize: 1))
+        try
         {
-            var length = stream.Length;
-            if (length is 0 or > 4096) return false;
-            Span<byte> buffer = stackalloc byte[4096];
-            var bytes = buffer[..(int)length];
-            stream.ReadExactly(bytes);
-            value = System.Text.Encoding.UTF8.GetString(bytes).TrimEnd('\r', '\n');
+            value = GitWorktreeMetadata.ReadHead(paths.WorktreeGitDirectory, current: true, CancellationToken.None);
         }
+        catch (Exception error) when (error is InvalidDataException or System.Text.DecoderFallbackException)
+        {
+            return false;
+        }
+        if (value.Length == 0) return false;
 
         if (value.StartsWith("ref: ", StringComparison.Ordinal))
             return IsValidSymbolicHead(value);
@@ -59,13 +59,16 @@ internal static class RepositoryRootCheck
         return GitObjectId.TryParse(value.AsSpan(), format, out _);
     }
 
-    internal static bool IsValidSymbolicHead(ReadOnlySpan<char> value)
+    internal static bool IsValidSymbolicHead(ReadOnlySpan<char> value) =>
+        value.StartsWith("ref: ") && IsValidRefName(value["ref: ".Length..]);
+
+    internal static bool IsValidRefName(ReadOnlySpan<char> value)
     {
-        if (!value.StartsWith("ref: refs/") || value[^1] == '.' ||
+        if (!value.StartsWith("refs/") || value[^1] == '.' ||
             value.Contains("..", StringComparison.Ordinal) ||
             value.Contains("@{", StringComparison.Ordinal)) return false;
 
-        var name = value["ref: refs/".Length..];
+        var name = value["refs/".Length..];
         foreach (var c in name)
         {
             if (c <= ' ' || c == 127 || c is '~' or '^' or ':' or '?' or '*' or '[' or '\\')

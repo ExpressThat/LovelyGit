@@ -85,45 +85,10 @@ internal static partial class GitRefReader
         }
     }
 
-    public static async Task<GitObjectId?> ResolveHeadAsync(
+    public static Task<string?> ResolveHeadBranchNameAsync(
         string gitDirectory,
-        GitObjectFormat objectFormat,
-        IReadOnlyDictionary<string, GitRawRef> refs,
-        CancellationToken cancellationToken)
-    {
-        var headPath = Path.Combine(gitDirectory, "HEAD");
-        if (!File.Exists(headPath))
-        {
-            return null;
-        }
-
-        var text = (await File.ReadAllTextAsync(headPath, cancellationToken).ConfigureAwait(false)).Trim();
-        const string refPrefix = "ref:";
-        if (text.StartsWith(refPrefix, StringComparison.OrdinalIgnoreCase))
-        {
-            var refName = text.AsSpan(refPrefix.Length).Trim().ToString();
-            return refs.TryGetValue(refName, out var rawRef) ? rawRef.Target : null;
-        }
-
-        return GitObjectId.TryParse(text, objectFormat, out var detachedId) ? detachedId : null;
-    }
-
-    public static async Task<string?> ResolveHeadBranchNameAsync(
-        string gitDirectory,
-        CancellationToken cancellationToken)
-    {
-        var headPath = Path.Combine(gitDirectory, "HEAD");
-        if (!File.Exists(headPath))
-        {
-            return null;
-        }
-
-        var text = (await File.ReadAllTextAsync(headPath, cancellationToken).ConfigureAwait(false)).Trim();
-        const string headPrefix = "ref: refs/heads/";
-        return text.StartsWith(headPrefix, StringComparison.Ordinal)
-            ? text[headPrefix.Length..]
-            : null;
-    }
+        CancellationToken cancellationToken) =>
+        Task.FromResult(GitHeadReader.ReadBranchName(gitDirectory, cancellationToken));
 
     public static GitRefKind GetRefKind(string fullName) => GetRefKind(fullName.AsSpan());
 

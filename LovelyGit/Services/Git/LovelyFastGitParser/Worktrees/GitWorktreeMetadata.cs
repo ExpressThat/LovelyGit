@@ -28,7 +28,7 @@ internal static class GitWorktreeMetadata
         {
             return Read(Path.Combine(admin, "HEAD"), token, head: true);
         }
-        catch (FileNotFoundException)
+        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
         {
             return string.Empty;
         }

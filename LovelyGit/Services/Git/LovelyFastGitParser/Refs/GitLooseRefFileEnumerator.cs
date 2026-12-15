@@ -102,7 +102,8 @@ internal static class GitLooseRefFileEnumerator
     public static IEnumerable<string> EnumerateFingerprintPaths(
         string gitDirectory,
         GitObjectFormat objectFormat,
-        int maxTags)
+        int maxTags,
+        CancellationToken cancellationToken = default)
     {
         var refsDirectory = Path.Combine(gitDirectory, "refs");
         foreach (var path in EnumeratePaths(refsDirectory, "heads")) yield return path;
@@ -112,7 +113,7 @@ internal static class GitLooseRefFileEnumerator
                      "tags",
                      objectFormat,
                      Math.Max(0, maxTags),
-                     CancellationToken.None))
+                     cancellationToken))
         {
             yield return reference.Path;
         }

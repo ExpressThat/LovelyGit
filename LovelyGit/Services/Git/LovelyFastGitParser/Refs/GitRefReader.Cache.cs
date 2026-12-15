@@ -14,11 +14,14 @@ internal static partial class GitRefReader
         int maxTags,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var key = new CacheKey(Path.GetFullPath(gitDirectory), objectFormat, maxTags);
         var fingerprint = CreateFingerprint(
             key.GitDirectory,
             maxTags: key.MaxTags,
-            objectFormat: key.ObjectFormat);
+            objectFormat: key.ObjectFormat,
+            cancellationToken: cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         if (TryGetCached(key, fingerprint, out var cached))
         {
             return cached;
@@ -91,7 +94,8 @@ internal static partial class GitRefReader
         string gitDirectory,
         string? worktreeGitDirectory = null,
         int maxTags = DefaultTagLimit,
-        GitObjectFormat objectFormat = GitObjectFormat.Sha1)
+        GitObjectFormat objectFormat = GitObjectFormat.Sha1,
+        CancellationToken cancellationToken = default)
     {
         var hash = new HashCode();
         AddFile(Path.Combine(worktreeGitDirectory ?? gitDirectory, "HEAD"), ref hash);
@@ -101,8 +105,10 @@ internal static partial class GitRefReader
         foreach (var path in GitLooseRefFileEnumerator.EnumerateFingerprintPaths(
                      gitDirectory,
                      objectFormat,
-                     maxTags))
+                     maxTags,
+                     cancellationToken))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             AddFile(path, ref hash);
             count++;
         }

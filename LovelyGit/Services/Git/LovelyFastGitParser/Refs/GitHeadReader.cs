@@ -1,3 +1,5 @@
+using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser.Worktrees;
+
 namespace ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser.Refs;
 
 internal static class GitHeadReader
@@ -27,34 +29,49 @@ internal static class GitHeadReader
         GitObjectFormat objectFormat,
         CancellationToken cancellationToken)
     {
-        var headPath = Path.Combine(headGitDirectory, "HEAD");
-        if (!File.Exists(headPath))
-        {
-            return default;
-        }
+        var head = ReadHead(headGitDirectory, objectFormat, cancellationToken, out var reference);
+        if (reference == null) return head;
+        var target = await ResolveRefAsync(commonGitDirectory, reference, objectFormat, cancellationToken)
+            .ConfigureAwait(false);
+        return head with { Target = target };
+    }
 
-        var head = (await File.ReadAllTextAsync(headPath, cancellationToken).ConfigureAwait(false)).AsSpan().Trim();
-        const string RefPrefix = "ref:";
-        if (!head.StartsWith(RefPrefix, StringComparison.OrdinalIgnoreCase))
-        {
-            return new GitHeadState(
-                null,
-                GitObjectId.TryParse(head, objectFormat, out var detachedId) ? detachedId : null);
-        }
+    // Resolve against the graph's existing refs, taking both the branch label
+    // and the lookup key from the same worktree HEAD even during a checkout.
+    internal static GitHeadState ReadForGraph(
+        string directory, GitObjectFormat format, IReadOnlyDictionary<string, GitRawRef> refs,
+        CancellationToken token)
+    {
+        var head = ReadHead(directory, format, token, out var reference);
+        return reference != null && refs.TryGetValue(reference, out var value)
+            ? head with { Target = value.Target }
+            : head;
+    }
 
-        var refName = head[RefPrefix.Length..].Trim().ToString();
-        const string HeadPrefix = "refs/heads/";
-        var branchName = refName.StartsWith(HeadPrefix, StringComparison.Ordinal)
-            ? refName[HeadPrefix.Length..]
-            : null;
-        return new GitHeadState(
-            branchName,
-            await ResolveRefAsync(
-                    commonGitDirectory,
-                    refName,
-                    objectFormat,
-                    cancellationToken)
-                .ConfigureAwait(false));
+    internal static string? ReadBranchName(string directory, CancellationToken token)
+    {
+        var text = GitWorktreeMetadata.ReadHead(directory, current: true, token);
+        return RepositoryRootCheck.IsValidSymbolicHead(text) ? BranchName(text) : null;
+    }
+
+    private static GitHeadState ReadHead(
+        string directory, GitObjectFormat format, CancellationToken token, out string? reference)
+    {
+        var text = GitWorktreeMetadata.ReadHead(directory, current: true, token);
+        reference = null;
+        if (!RepositoryRootCheck.IsValidSymbolicHead(text))
+            return GitObjectId.TryParse(text, format, out var detached)
+                ? new GitHeadState(null, detached)
+                : default;
+
+        reference = text["ref: ".Length..];
+        return new GitHeadState(BranchName(text), null);
+    }
+
+    private static string? BranchName(string text)
+    {
+        const string prefix = "ref: refs/heads/";
+        return text.StartsWith(prefix, StringComparison.Ordinal) ? text[prefix.Length..] : null;
     }
 
     public static async Task<GitObjectId?> ResolveRefAsync(
@@ -63,6 +80,7 @@ internal static class GitHeadReader
         GitObjectFormat objectFormat,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!TryGetLooseRefPath(gitDirectory, refName, out var looseRefPath))
         {
             return null;
@@ -76,7 +94,7 @@ internal static class GitHeadReader
                 : null;
         }
 
-        return await ResolvePackedRefAsync(
+        return await GitPackedRefLookup.FindAsync(
                 gitDirectory,
                 refName,
                 objectFormat,
@@ -90,7 +108,7 @@ internal static class GitHeadReader
         out string path)
     {
         path = string.Empty;
-        if (!refName.StartsWith("refs/", StringComparison.Ordinal) || refName.Contains('\0'))
+        if (!RepositoryRootCheck.IsValidRefName(refName))
         {
             return false;
         }
@@ -111,48 +129,6 @@ internal static class GitHeadReader
         {
             return false;
         }
-    }
-
-    private static async Task<GitObjectId?> ResolvePackedRefAsync(
-        string gitDirectory,
-        string refName,
-        GitObjectFormat objectFormat,
-        CancellationToken cancellationToken)
-    {
-        var path = Path.Combine(gitDirectory, "packed-refs");
-        if (!File.Exists(path))
-        {
-            return null;
-        }
-
-        await using var stream = new FileStream(
-            path,
-            FileMode.Open,
-            FileAccess.Read,
-            FileShare.ReadWrite | FileShare.Delete,
-            bufferSize: 4096,
-            FileOptions.Asynchronous | FileOptions.SequentialScan);
-        using var reader = new StreamReader(stream);
-        while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
-        {
-            var value = line.AsSpan();
-            if (value.Length == 0 || value[0] is '#' or '^')
-            {
-                continue;
-            }
-
-            var separator = value.IndexOf(' ');
-            if (separator <= 0 || !value[(separator + 1)..].SequenceEqual(refName))
-            {
-                continue;
-            }
-
-            return GitObjectId.TryParse(value[..separator], objectFormat, out var packedId)
-                ? packedId
-                : null;
-        }
-
-        return null;
     }
 }
 

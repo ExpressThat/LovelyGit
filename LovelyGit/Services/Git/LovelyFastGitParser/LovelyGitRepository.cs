@@ -61,19 +61,15 @@ internal sealed partial class LovelyGitRepository : IDisposable
         var gitDirectory = paths.GitDirectory;
         var objectFormat = await GitRepositoryDiscovery.ReadObjectFormatAsync(gitDirectory, cancellationToken)
             .ConfigureAwait(false);
-        var objectStore = new GitObjectStore(gitDirectory, objectFormat);
         var rawRefs = await GitRefReader.LoadRefsAsync(
                 gitDirectory,
                 objectFormat,
                 GitRefReader.DefaultTagLimit,
                 cancellationToken)
             .ConfigureAwait(false);
-        var headTarget = await GitRefReader.ResolveHeadAsync(
-                paths.WorktreeGitDirectory, objectFormat, rawRefs, cancellationToken)
-            .ConfigureAwait(false);
-        var currentBranchName = await GitRefReader
-            .ResolveHeadBranchNameAsync(paths.WorktreeGitDirectory, cancellationToken)
-            .ConfigureAwait(false);
+        var head = GitHeadReader.ReadForGraph(
+            paths.WorktreeGitDirectory, objectFormat, rawRefs, cancellationToken);
+        var objectStore = new GitObjectStore(gitDirectory, objectFormat);
 
         var refsByFullName = new Dictionary<string, GitRef>(StringComparer.Ordinal);
         var refsByCommit = new Dictionary<GitObjectId, List<GitCommitRef>>();
@@ -126,8 +122,8 @@ internal sealed partial class LovelyGitRepository : IDisposable
             paths.WorkTreeDirectory,
             objectFormat,
             objectStore,
-            headTarget,
-            currentBranchName,
+            head.Target,
+            head.BranchName,
             refsByFullName,
             refsByCommit,
             remotePrefixes.Order(StringComparer.Ordinal).ToArray());
