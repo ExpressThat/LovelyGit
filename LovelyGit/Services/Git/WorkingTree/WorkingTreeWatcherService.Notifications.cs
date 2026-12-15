@@ -133,6 +133,7 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
         _graphDebounceTimer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         _lastGraphChange = null;
         _refsChanged = false;
+        _worktreesChanged = false;
         _metadata = null;
         _workTreePollCancellation?.Cancel();
         _workTreePollCancellation?.Dispose();

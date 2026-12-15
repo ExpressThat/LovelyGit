@@ -21,6 +21,7 @@ namespace ExpressThat.LovelyGit.Services.NativeMessaging.CommandResolvers.Workin
 [JsonSerializable(typeof(WorkingTreeChangesPageResponse))]
 [JsonSerializable(typeof(WorkingTreeChangedNotification))]
 [JsonSerializable(typeof(CommitGraphChangedNotification))]
+[JsonSerializable(typeof(WorktreesChangedNotification))]
 [JsonSerializable(typeof(GetWorkingTreeChangesCommandArguments))]
 [JsonSerializable(typeof(GetWorkingTreeChangesPageCommandArguments))]
 [JsonSerializable(typeof(RevealWorkingTreeFileCommandArguments))]

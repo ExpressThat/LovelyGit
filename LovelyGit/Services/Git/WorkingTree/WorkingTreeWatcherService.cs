@@ -28,6 +28,7 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
     private readonly Timer _graphDebounceTimer;
     private long? _lastGraphChange;
     private bool _refsChanged;
+    private bool _worktreesChanged;
     private MetadataPaths? _metadata;
     private CancellationTokenSource? _workTreePollCancellation;
     private readonly List<WorkingTreeChangedFile> _pendingObservedChanges = new();
@@ -127,10 +128,10 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
             if (!IncludesGitDirectory(paths))
             {
                 AddWatcher(paths.GitDirectory, "*", includeSubdirectories: false);
-                if (!string.Equals(
-                        paths.GitDirectory,
-                        paths.WorktreeGitDirectory,
-                        StringComparison.OrdinalIgnoreCase))
+                var registry = Path.Combine(paths.GitDirectory, "worktrees");
+                AddWatcher(registry, "*", includeSubdirectories: true);
+                if (!paths.GitDirectory.Equals(paths.WorktreeGitDirectory, PathComparison) &&
+                    !registry.Equals(Path.GetDirectoryName(paths.WorktreeGitDirectory), PathComparison))
                 {
                     AddWatcher(paths.WorktreeGitDirectory, "*", includeSubdirectories: false);
                 }

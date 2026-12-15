@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using ExpressThat.LovelyGit.Services.Git.CommitGraph;
+using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser.Worktrees;
 using ExpressThat.LovelyGit.Services.Git.WorkingTree.Models;
 using ExpressThat.LovelyGit.Services.NativeMessaging;
 
@@ -29,14 +31,15 @@ internal sealed partial class WorkingTreeWatcherService
         }
     }
 
-    private void QueueGraphInvalidation(object source, bool refsChanged)
+    private void QueueGraphInvalidation(object source, MetadataChange change)
     {
         lock (_lock)
         {
             if (_disposed || _metadata == null || _notificationsSuppressed ||
                 source is not FileSystemWatcher watcher || !_watchers.Contains(watcher)) return;
 
-            _refsChanged |= refsChanged;
+            _refsChanged |= (change & MetadataChange.Refs) != 0;
+            _worktreesChanged |= (change & MetadataChange.Worktrees) != 0;
             _lastGraphChange = Stopwatch.GetTimestamp();
             _graphDebounceTimer.Change(GraphDebounceDelay, Timeout.InfiniteTimeSpan);
         }
@@ -63,7 +66,9 @@ internal sealed partial class WorkingTreeWatcherService
         var head = ReadHeadSnapshot(metadata.Head);
         // Atomic HEAD replacement can emit a deletion just before the rename.
         var missing = head == null && !File.Exists(metadata.Head);
-        CommitGraphChangedNotification notification;
+        bool onlyWorktrees;
+        Guid repositoryId;
+        int generation;
         lock (_lock)
         {
             // A newer write owns the next tick. A tab switch invalidates even a
@@ -76,27 +81,60 @@ internal sealed partial class WorkingTreeWatcherService
                 QueueLocationChange(_location);
                 return;
             }
-            if (!_refsChanged && head.HasValue && head == _headSnapshot) return;
+            onlyWorktrees = !_refsChanged && head.HasValue && head == _headSnapshot;
+            if (onlyWorktrees && !_worktreesChanged) return;
             _headSnapshot = head;
             _refsChanged = false;
-            notification = new CommitGraphChangedNotification
-            {
-                RepositoryId = id,
-                Generation = unchecked(++_graphGeneration),
-            };
+            _worktreesChanged = false;
+            repositoryId = id;
+            generation = unchecked(++_graphGeneration);
+        }
+
+        if (onlyWorktrees)
+        {
+            _ = SendWorktreesAsync(metadata, repositoryId, generation);
+            return;
         }
 
         try
         {
             _nativeMessaging.Send(
                 NativeMessageType.CommitGraphChanged,
-                notification,
+                new CommitGraphChangedNotification { RepositoryId = repositoryId, Generation = generation },
                 NativeMessagingJsonContext.Default.NativeMessageResponseCommitGraphChangedNotification);
         }
         catch (Exception failure)
         {
             // A closing window must not turn a timer callback into an unhandled exception.
             Trace.TraceWarning("Could not notify the commit graph: {0}", failure);
+        }
+    }
+
+    private async Task SendWorktreesAsync(MetadataPaths metadata, Guid id, int generation)
+    {
+        try
+        {
+            // The registry changed independently of refs. Avoid paging the
+            // graph, reading the index, or enumerating unrelated branches.
+            var rows = await GitWorktreeReader.ReadAsync(metadata.Paths, CancellationToken.None)
+                .ConfigureAwait(false);
+            lock (_lock)
+            {
+                if (_disposed || _notificationsSuppressed || _metadata != metadata ||
+                    _graphGeneration != generation) return;
+            }
+            _nativeMessaging.Send(
+                NativeMessageType.WorktreesChanged,
+                new WorktreesChangedNotification
+                {
+                    RepositoryId = id,
+                    Worktrees = RepositoryRefsService.VisibleWorktrees(rows),
+                },
+                NativeMessagingJsonContext.Default.NativeMessageResponseWorktreesChangedNotification);
+        }
+        catch (Exception failure)
+        {
+            Trace.TraceWarning("Could not refresh worktrees: {0}", failure);
         }
     }
 

@@ -74,6 +74,7 @@ public sealed class CommandResponderCatalogTests
     [
         NativeMessageType.WorkingTreeChanged,
         NativeMessageType.RepositoryLocationChanged,
+        NativeMessageType.WorktreesChanged,
         NativeMessageType.CommitGraphChanged,
         NativeMessageType.CloneRepositoryProgress,
     ];

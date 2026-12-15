@@ -4,6 +4,7 @@ import type { NativeResponseBodies } from "@/lib/nativeMessaging/types";
 type RepositoryEvent =
 	| "CommitGraphChanged"
 	| "WorkingTreeChanged"
+	| "WorktreesChanged"
 	| "RepositoryLocationChanged";
 
 // A native event can already be in transit when the tab changes.

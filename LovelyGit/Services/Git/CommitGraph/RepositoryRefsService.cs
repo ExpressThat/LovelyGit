@@ -74,7 +74,7 @@ internal sealed class RepositoryRefsService
             Refs = summary.Refs.Select(reference => ToItem(reference, remoteUrl)).ToList(),
             TagLimit = GitRefReader.DefaultTagLimit,
             IsTagLimitReached = loadedTagCount >= GitRefReader.DefaultTagLimit,
-            Worktrees = worktrees.Where(item => item.UnavailableReason == null).Select(ToItem).ToList(),
+            Worktrees = VisibleWorktrees(worktrees),
             Stashes = stashes.Select(ToItem).ToList(),
             BranchUpstreams = upstreams
                 .Select(upstream => new RepositoryBranchUpstreamItem
@@ -105,6 +105,16 @@ internal sealed class RepositoryRefsService
             GitRefKind.Stash => CommitRefKind.Stash,
             _ => CommitRefKind.Local,
         };
+
+    internal static List<RepositoryWorktreeItem> VisibleWorktrees(IReadOnlyList<GitWorktree> worktrees)
+    {
+        var rows = new List<RepositoryWorktreeItem>(worktrees.Count);
+        foreach (var item in worktrees)
+        {
+            if (item.UnavailableReason == null) rows.Add(ToItem(item));
+        }
+        return rows;
+    }
 
     private static RepositoryWorktreeItem ToItem(GitWorktree worktree) =>
         new()

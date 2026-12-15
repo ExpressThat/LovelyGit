@@ -86,8 +86,9 @@ describe("useRepositoryRefs", () => {
 		let graphChanged:
 			| ((event: { repositoryId: string; generation: number }) => void)
 			| undefined;
-		subscribe.mockImplementation((_event, listener) => {
-			graphChanged = listener as typeof graphChanged;
+		subscribe.mockImplementation((event, listener) => {
+			if (event === "CommitGraphChanged")
+				graphChanged = listener as typeof graphChanged;
 			return vi.fn();
 		});
 		getCached.mockReturnValue(refs("cached"));

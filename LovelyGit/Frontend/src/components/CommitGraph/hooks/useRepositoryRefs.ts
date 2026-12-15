@@ -55,11 +55,34 @@ export function useRepositoryRefs(
 		const cached = repositoryChanged
 			? getCachedRepositoryRefs(repositoryId)
 			: null;
+		let newerWorktrees: RepositoryRefsResponse["worktrees"] | undefined;
+		const unsubscribe = subscribeToRepositoryEvent(
+			repositoryId,
+			"WorktreesChanged",
+			({ worktrees }) => {
+				if (!isActive) return;
+				newerWorktrees = worktrees;
+				const previous = getCachedRepositoryRefs(repositoryId);
+				if (previous)
+					setCachedRepositoryRefs(repositoryId, { ...previous, worktrees });
+				setState((current) =>
+					current.refs
+						? { ...current, refs: { ...current.refs, worktrees } }
+						: current,
+				);
+			},
+		);
 		const load = () => {
+			newerWorktrees = undefined;
 			loadRepositoryRefs(repositoryId, true)
 				.then((refs) => {
 					if (isActive && activeLoadKey === loadKey) {
-						setState({ status: "loaded", refs });
+						// A sibling can change while the full refs payload is in flight.
+						const latest = newerWorktrees
+							? { ...refs, worktrees: newerWorktrees }
+							: refs;
+						if (latest !== refs) setCachedRepositoryRefs(repositoryId, latest);
+						setState({ status: "loaded", refs: latest });
 					}
 				})
 				.catch((error) => {
@@ -89,6 +112,7 @@ export function useRepositoryRefs(
 
 		return () => {
 			isActive = false;
+			unsubscribe();
 			if (refreshTimer != null) window.clearTimeout(refreshTimer);
 		};
 	}, [repositoryId, loadKey]);

@@ -31,7 +31,11 @@ Drafts live in memory. Copy any text you need before quitting LovelyGit.
 
 In **Refs → Worktrees**, the highlighted row is the active checkout. **Primary** marks the original checkout even if its branch has a different name or HEAD is detached. Filter for `primary` to find it from a linked checkout. Double-click a row or focus it and press Enter or Space. Opening a saved worktree returns to its tab. Your branch and local edits stay in place.
 
-Right-click a row to open, reveal or launch a terminal in that checkout. Lock, Unlock and Remove are unavailable for the current and primary rows. If a linked checkout has moved or another repository has taken its place, LovelyGit checks both Git pointers before opening it. Restore the correct folder or repair the worktree link with Git, then refresh.
+Right-click a row to open, reveal or launch a terminal in that checkout. Lock, Unlock and Remove are unavailable for the current and primary rows. If a linked checkout has moved or another repository has taken its place, LovelyGit checks both Git pointers before opening it.
+
+If one row disappears, check the worktree registration and its HEAD. LovelyGit hides ambiguous paths, damaged backlinks and unreadable sibling HEADs so you can keep using the other checkouts. A portable checkout can still be listed while its drive is offline. **Lock reason unavailable** means the lock still applies.
+
+Restore the correct folder or repair the link with Git. When the filesystem reports a change to the worktree registration, LovelyGit updates the list automatically. If the change is missed, reopen the repository to refresh it.
 
 LovelyGit infers the primary path from an ordinary shared `.git` directory. It avoids guessing the parent of a bare repository or a separate Git directory.
 

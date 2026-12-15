@@ -15,6 +15,7 @@ internal sealed partial class WorkingTreeWatcherService
         IgnoreRules = 16,
         WorkTree = 32,
         HeadRemoved = 64,
+        Worktrees = 128,
     }
 
     private static readonly StringComparison PathComparison = OperatingSystem.IsWindows()
@@ -55,6 +56,29 @@ internal sealed partial class WorkingTreeWatcherService
             if (path.StartsWith(_common, PathComparison))
             {
                 var relative = path.AsSpan(_common.Length);
+                if (relative.Equals("worktrees", PathComparison))
+                {
+                    if (change == WatcherChangeTypes.Changed) return MetadataChange.None;
+                    // A separate Git directory needs a new recursive registry
+                    // watch when the first linked checkout appears.
+                    return _marker.Equals(Paths.GitDirectory, PathComparison) && OperatingSystem.IsWindows()
+                        ? MetadataChange.Worktrees : MetadataChange.Location;
+                }
+                if (relative.StartsWith("worktrees/", PathComparison) ||
+                    relative.StartsWith("worktrees\\", PathComparison))
+                {
+                    var entry = relative["worktrees/".Length..];
+                    var separator = entry.IndexOfAny('/', '\\');
+                    if (separator < 0)
+                    {
+                        if (change == WatcherChangeTypes.Changed) return MetadataChange.None;
+                        return path.Equals(Paths.WorktreeGitDirectory, PathComparison)
+                            ? MetadataChange.Location : MetadataChange.Worktrees;
+                    }
+                    var name = entry[(separator + 1)..];
+                    return name.Equals("HEAD", PathComparison) || name.Equals("gitdir", PathComparison) ||
+                        name.Equals("locked", PathComparison) ? MetadataChange.Worktrees : MetadataChange.None;
+                }
                 if (relative.Equals("objects", PathComparison) || relative.Equals("refs", PathComparison))
                     return change == WatcherChangeTypes.Changed ? MetadataChange.None : MetadataChange.Location;
                 if (relative.Equals("info/exclude", PathComparison) ||
@@ -97,8 +121,10 @@ internal sealed partial class WorkingTreeWatcherService
             return true;
         }
         if ((change & MetadataChange.IgnoreRules) != 0) _ = RefreshIgnoreMatcherAsync();
-        if ((change & (MetadataChange.Head | MetadataChange.HeadRemoved | MetadataChange.Refs)) != 0)
-            QueueGraphInvalidation(sender, (change & MetadataChange.Refs) != 0);
+        if ((change & (MetadataChange.Head | MetadataChange.HeadRemoved |
+                       MetadataChange.Refs | MetadataChange.Worktrees)) != 0)
+            QueueGraphInvalidation(sender, change);
+        if (change == MetadataChange.Worktrees) return true;
         if (change == MetadataChange.WorkTree) return false;
         if (change is not (MetadataChange.None or MetadataChange.HeadRemoved))
         {

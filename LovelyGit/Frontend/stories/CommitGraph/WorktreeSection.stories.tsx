@@ -1,6 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
 import { WorktreeSection } from "@/components/CommitGraph/components/WorktreeSection";
+import { useRepositoryRefs } from "@/components/CommitGraph/hooks/useRepositoryRefs";
+import {
+	liveWorktreeId,
+	seedLiveWorktrees,
+	setLiveWorktrees,
+} from "../../.storybook/fixtureBridge";
 import { expectFits, expectFocused } from "../checks";
 import {
 	primaryWorktree,
@@ -91,5 +97,55 @@ export const FilteredAndBusy: Story = {
 		await expect(
 			canvas.getByRole("button", { name: "Create worktree" }),
 		).toBeDisabled();
+	},
+};
+
+export const LiveRepair: Story = {
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"Repairing a sibling checkout adds its row without moving keyboard focus. A lock remains visible and accessible even if its note is unreadable. When the note changes, the same row announces the updated reason in its accessible name.",
+			},
+		},
+	},
+	beforeEach: () => seedLiveWorktrees([current]),
+	render: function LiveWorktrees(args) {
+		const { refs } = useRepositoryRefs(liveWorktreeId, 0);
+		return (
+			<div className="w-60 bg-sidebar p-2 text-sidebar-foreground">
+				<WorktreeSection {...args} worktrees={refs?.worktrees ?? []} />
+			</div>
+		);
+	},
+	play: async ({ canvas, userEvent }) => {
+		const active = await canvas.findByRole("button", {
+			name: /review worktree/,
+		});
+		active.focus();
+		const sibling = {
+			...worktree,
+			branchName: "portable",
+			path: "Z:/Portable",
+			isLocked: true,
+		};
+		setLiveWorktrees([
+			current,
+			{ ...sibling, lockReason: "Lock reason unavailable" },
+		]);
+		const locked = await canvas.findByRole("button", {
+			name: /portable worktree.*Lock reason unavailable/,
+		});
+		await expectFocused(active);
+		await userEvent.tab();
+		await expectFocused(locked);
+		setLiveWorktrees([current, { ...sibling, lockReason: "Offline drive" }]);
+		const repaired = await canvas.findByRole("button", {
+			name: /Locked: Offline drive/,
+		});
+		await expect(repaired).toBe(locked);
+		await expectFocused(repaired);
+		await expectFits(repaired);
+		await expect(active).toHaveAttribute("aria-current", "true");
 	},
 };

@@ -84,6 +84,13 @@ public record CommitGraphChangedNotification
 }
 
 [TypeSharp]
+public record WorktreesChangedNotification
+{
+    public Guid RepositoryId { get; init; }
+    public List<RepositoryWorktreeItem> Worktrees { get; init; } = [];
+}
+
+[TypeSharp]
 public record RepositoryLocationNotification
 {
     public Guid RepositoryId { get; set; }

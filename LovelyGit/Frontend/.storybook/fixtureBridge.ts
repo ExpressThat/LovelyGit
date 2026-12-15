@@ -1,9 +1,13 @@
-import type { KnownGitRepository } from "@/generated/types";
+import type {
+	KnownGitRepository,
+	RepositoryWorktreeItem,
+} from "@/generated/types";
 import type {
 	NativeMessageTypesWithRequest,
 	NativeRequestBodies,
 	NativeSubscriber,
 } from "@/lib/nativeMessaging/types";
+import { invalidateRepositoryRefs } from "@/lib/repositoryRefsCache";
 import { status as syncStatus } from "@/test/remoteSync";
 import { graphResponse } from "../stories/fixtures/graph";
 import { bisectRequest } from "./bisectFixture";
@@ -125,6 +129,11 @@ export async function requestNativeMessage(
 		case "GetRemoteSyncStatus":
 			return syncStatus(0, incoming);
 		case "GetRepositoryRefs":
+			if (
+				(body as NativeRequestBodies["GetRepositoryRefs"]).knownRepositoryId ===
+				liveWorktreeId
+			)
+				return { ...stashRefs(body), worktrees: liveRows };
 			return stashRefs(body);
 		case "ManageStash":
 			return manageStash(body);
@@ -155,6 +164,33 @@ export function setHistorySource(source: typeof graphResponse = graphResponse) {
 }
 
 type LocationListener = NativeSubscriber<"RepositoryLocationChanged">;
+type WorktreeListener = NativeSubscriber<"WorktreesChanged">;
+const worktreeListeners = new Set<WorktreeListener>();
+export const liveWorktreeId = "9150486c-a744-4452-96d0-26836e471b40";
+let liveRows: RepositoryWorktreeItem[] = [];
+
+export function setLiveWorktrees(rows: RepositoryWorktreeItem[]) {
+	liveRows = rows;
+	for (const listener of worktreeListeners) {
+		listener({
+			messageId: "worktrees-change",
+			success: true,
+			body: { repositoryId: liveWorktreeId, worktrees: rows },
+			error: null,
+			metrics: null,
+		});
+	}
+}
+
+export function seedLiveWorktrees(rows: RepositoryWorktreeItem[]) {
+	invalidateRepositoryRefs(liveWorktreeId);
+	liveRows = rows;
+	return () => {
+		liveRows = [];
+		invalidateRepositoryRefs(liveWorktreeId);
+	};
+}
+
 const locationListeners = new Set<LocationListener>();
 let connected = true;
 let incoming = 2;
@@ -175,11 +211,19 @@ export function setDriveConnected(value: boolean, behindCount = 2) {
 
 export function subscribeNativeMessage(
 	name: string,
-	listener: LocationListener,
+	listener: LocationListener | WorktreeListener,
 ) {
+	if (name === "WorktreesChanged") {
+		const worktrees = listener as WorktreeListener;
+		worktreeListeners.add(worktrees);
+		return () => {
+			worktreeListeners.delete(worktrees);
+		};
+	}
 	if (name !== "RepositoryLocationChanged") return () => {};
-	locationListeners.add(listener);
+	const location = listener as LocationListener;
+	locationListeners.add(location);
 	return () => {
-		locationListeners.delete(listener);
+		locationListeners.delete(location);
 	};
 }

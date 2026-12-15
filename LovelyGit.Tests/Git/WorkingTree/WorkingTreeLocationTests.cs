@@ -167,6 +167,11 @@ public sealed partial class WorkingTreeLocationTests
 
     internal sealed class Changes : INativeMessaging
     {
+        private readonly Channel<WorktreesChangedNotification> _worktrees =
+            Channel.CreateUnbounded<WorktreesChangedNotification>();
+        public bool HasPendingWorktrees => _worktrees.Reader.TryPeek(out _);
+        public Task<WorktreesChangedNotification> WorktreesAsync() => NextAsync(_worktrees);
+
         private readonly Channel<RepositoryLocationNotification> _locations =
             Channel.CreateUnbounded<RepositoryLocationNotification>();
         private readonly Channel<WorkingTreeChangedNotification> _changes =
@@ -193,6 +198,7 @@ public sealed partial class WorkingTreeLocationTests
 
         private void Record(object? body)
         {
+            if (body is WorktreesChangedNotification worktrees) _worktrees.Writer.TryWrite(worktrees);
             if (body is WorkingTreeChangedNotification change) _changes.Writer.TryWrite(change);
             if (body is CommitGraphChangedNotification graph) _graphs.Writer.TryWrite(graph);
             if (body is RepositoryLocationNotification location) _locations.Writer.TryWrite(location);

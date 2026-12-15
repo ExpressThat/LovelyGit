@@ -39,3 +39,13 @@ In the regular checkout fixture above, three watcher select/deselect pairs took 
 - Open each required metadata file once, size the read from its handle, and reuse the list capacity. Keep the small read on the stack. The unusual larger input uses one bounded array. The 4 KiB HEAD limit matches repository validation. Backlinks and lock notes have a 128 KiB limit.
 - The earlier candidate decoded a lock note before trimming its newline and grew the result list incrementally. It allocated 3,374,088 bytes on the same fixture. Trim ASCII padding before decoding and reserve room for the known registrations.
 - A missing or malformed backlink produces no usable path. Conflicting rows and unreadable sibling HEADs reserve their paths for command validation but stay out of the sidebar. A lock with an unreadable reason remains a lock. The 256 KiB malformed-input checks cover both notes and backlinks.
+
+## Live sibling updates
+
+**Refresh worktree rows after external repairs without reloading history** follows `8b703c0b`. The selected tab already watches the checkout recursively on Windows. Linked checkouts now watch the shared worktrees directory recursively in place of the individual admin folder. This covers siblings without a handle per checkout. A separate Git directory outside that registry keeps its own admin watch.
+
+Before this change the desktop still showed two rows 1.5 seconds after repairing the third registration. Creating a tag forced an unrelated graph refresh to expose it. After the change, CMG observed the repaired third row and updated lock reason at the 670 ms check, with no ref changes. These are observation points, not latency measurements. The same keyboard-focused button survived both removing and restoring the adjacent row.
+
+- The existing 200 ms timer combines registry events. When only sibling metadata changes, one native scan produces a worktree list. Its memory and message size scale with registrations. Sibling index writes, reflogs and lockfile staging are ignored. A simultaneous ref change uses the ordinary full refresh.
+- `WorkingTreeLocationTests` exercises primary and linked tabs, registration repair, lock edits, branch changes, removal, tab switches and mixed events. Isolated sibling changes produce zero graph or working-tree invalidations. The frontend tests verify that cached updates send zero requests and that an older full read cannot overwrite newer rows.
+- In the two full runs after adding live updates, ten 200-worktree reads took 118.98 and 102.06 ms, allocating 3,307,360 bytes each time. The three ordinary watcher select/deselect pairs took 1.83 and 1.90 ms, with 16,416 bytes allocated in each run.

@@ -14,6 +14,7 @@ namespace ExpressThat.LovelyGit.Services.NativeMessaging;
 [JsonSerializable(typeof(NativeMessageResponse<WorkingTreeChangedNotification>))]
 [JsonSerializable(typeof(NativeMessageResponse<CommitGraphChangedNotification>))]
 [JsonSerializable(typeof(NativeMessageResponse<RepositoryLocationNotification>))]
+[JsonSerializable(typeof(NativeMessageResponse<WorktreesChangedNotification>))]
 [JsonSerializable(typeof(NativeMessageResponse<object>))]
 [JsonSerializable(typeof(string))]
 internal partial class NativeMessagingJsonContext : JsonSerializerContext;
