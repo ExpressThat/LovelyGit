@@ -51,6 +51,27 @@ public sealed class SparsePatternFileTests
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CleanPrefixCanSwitchToInPlaceCompactionMidFile(bool bom)
+    {
+        var directory = Directory.CreateTempSubdirectory("lovelygit-sparse-compact-");
+        try
+        {
+            var prefix = string.Concat(Enumerable.Repeat("/utf8/日本語/**\n", 6000));
+            var source = prefix + "  spaced  \n# comment\r\n\r\n!/skip/**\r\n/a/**\n\t# end\n\u3000末尾\u00a0";
+            var state = await ReadAsync(directory, source, new UTF8Encoding(bom));
+
+            Assert.Equal(6004, state.PatternCount);
+            Assert.Equal(prefix + "spaced\n!/skip/**\n/a/**\n末尾", state.PatternText);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
     [Fact]
     public async Task AllCommentsProduceAnEmptyEnabledSpecification()
     {
