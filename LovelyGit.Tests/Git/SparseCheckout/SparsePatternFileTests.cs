@@ -10,6 +10,9 @@ public sealed class SparsePatternFileTests
     [InlineData("ascii", "\n", false)]
     [InlineData("unicode", "\n", true)]
     [InlineData("utf16", "\r\n", false)]
+    [InlineData("utf16be", "\n", false)]
+    [InlineData("utf32", "\n", true)]
+    [InlineData("utf32be", "\r\n", false)]
     public async Task KeepsOrderDuplicatesAndEscapesAcrossLargeFiles(
         string format, string newline, bool finalNewline)
     {
@@ -19,6 +22,9 @@ public sealed class SparsePatternFileTests
             var encoding = format switch
             {
                 "utf16" => Encoding.Unicode,
+                "utf16be" => Encoding.BigEndianUnicode,
+                "utf32" => Encoding.UTF32,
+                "utf32be" => new UTF32Encoding(true, true),
                 "ascii" => new UTF8Encoding(false),
                 _ => Encoding.UTF8,
             };
@@ -57,6 +63,36 @@ public sealed class SparsePatternFileTests
             Assert.True(state.Enabled);
             Assert.Empty(state.PatternText);
             Assert.Equal(0, state.PatternCount);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData(65_535)]
+    [InlineData(65_536)]
+    [InlineData(65_537)]
+    [InlineData(4 * 1024 * 1024)]
+    [InlineData(4 * 1024 * 1024 + 1)]
+    public async Task Utf8WhitespaceAndCommentsMatchStreamingAcrossSizeBoundaries(int size)
+    {
+        var directory = Directory.CreateTempSubdirectory("lovelygit-sparse-edges-");
+        try
+        {
+            const string content =
+                "\n\u3000 \t\u00a0# 省略\r\n" +
+                "\u00a0\t\u3000漢 字/🦊\u2003 \u3000\n" +
+                "\u2003\u00a0\n" +
+                "é\u00a0é\r\n" +
+                "🦊/\\#literal\t\u2009 ";
+            var encoding = new UTF8Encoding(false);
+            var input = "#" + new string('x', size - 1 - encoding.GetByteCount(content)) + content;
+            var state = await ReadAsync(directory, input, encoding);
+
+            Assert.Equal(3, state.PatternCount);
+            Assert.Equal("漢 字/🦊\né\u00a0é\n🦊/\\#literal", state.PatternText);
         }
         finally
         {

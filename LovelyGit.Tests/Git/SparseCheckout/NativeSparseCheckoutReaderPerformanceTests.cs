@@ -13,7 +13,7 @@ public sealed class NativeSparseCheckoutReaderPerformanceTests(ITestOutputHelper
     private static readonly RepositoryTemplate<bool> Template = new(
         "lovelygit-sparse-performance-template-",
         InitializeTemplate,
-        prewarmCopies: 1);
+        prewarmCopies: 2);
 
     [Fact]
     public async Task ReadAsync_LoadsLargePatternListWithinManagerBudget()
@@ -53,6 +53,37 @@ public sealed class NativeSparseCheckoutReaderPerformanceTests(ITestOutputHelper
             Assert.True(json.Length < 500_000, $"Payload retained {json.Length:N0} characters.");
             Assert.True(serializeElapsed < TimeSpan.FromMilliseconds(50));
             Assert.True(serializeAllocated < 10_000_000);
+        }
+        finally
+        {
+            RepositoryTemplateLifetime.DeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
+    public async Task ReadAsync_LargeUtf8PatternsStayWithinTheSameAllocationBudget()
+    {
+        var (directory, _) = Template.CreateCopy("lovelygit-sparse-utf8-");
+        try
+        {
+            var file = Path.Combine(directory.FullName, ".git", "info", "sparse-checkout");
+            var source = File.ReadAllText(file).Replace("module", "日本語", StringComparison.Ordinal);
+            File.WriteAllText(file, source, Encoding.UTF8);
+            var expected = source.ReplaceLineEndings("\n").TrimEnd('\n');
+            var reader = new NativeSparseCheckoutReader();
+            var allocatedBefore = GC.GetTotalAllocatedBytes(precise: true);
+            var startedAt = Stopwatch.GetTimestamp();
+
+            var state = await reader.ReadAsync(directory.FullName, CancellationToken.None);
+
+            var elapsed = Stopwatch.GetElapsedTime(startedAt);
+            var allocated = GC.GetTotalAllocatedBytes(precise: true) - allocatedBefore;
+            output.WriteLine($"ElapsedMs={elapsed.TotalMilliseconds:F2}; AllocatedBytes={allocated:N0}");
+            Assert.True(state.Enabled);
+            Assert.False(state.ConeMode);
+            Assert.Equal(100_000, state.PatternCount);
+            Assert.Equal(expected, state.PatternText);
+            Assert.True(allocated < 8_000_000, $"Read allocated {allocated:N0} bytes.");
         }
         finally
         {

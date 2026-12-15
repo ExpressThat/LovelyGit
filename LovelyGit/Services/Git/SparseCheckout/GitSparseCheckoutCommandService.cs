@@ -77,52 +77,63 @@ internal sealed class GitSparseCheckoutCommandService(
             throw new ArgumentException("The sparse-checkout specification is empty or too large.");
         }
 
-        var result = new StringBuilder(patternText.Length + 1);
-        var seen = new HashSet<string>(EstimatePatternCapacity(patternText), StringComparer.Ordinal);
-        var count = 0;
-        var start = 0;
-        for (var index = 0; index <= patternText.Length; index++)
+        var normalized = patternText.Replace('\\', '/');
+        var text = normalized.AsMemory();
+        var capacity = Math.Min(normalized.AsSpan().Count('\n') + 1, MaximumPatterns);
+        var seen = new HashSet<ReadOnlyMemory<char>>(capacity, PatternComparer.Instance);
+        StringBuilder? result = null;
+        foreach (var range in normalized.AsSpan().Split('\n'))
         {
-            if (index < patternText.Length && patternText[index] != '\n') continue;
-            var pattern = patternText[start..index].Trim().Replace('\\', '/');
-            start = index + 1;
-            if (pattern.Length == 0) continue;
+            var start = range.Start.Value;
+            if (start == normalized.Length) break;
+            var raw = text[range];
+            var pattern = raw.Trim();
             if (pattern.Length > MaximumPatternLength ||
-                pattern.IndexOfAny(['\0', '\r', '\n']) >= 0)
+                pattern.Span.IndexOfAny('\0', '\r') >= 0)
             {
                 throw new ArgumentException("A sparse-checkout path or pattern is invalid.");
             }
-            if (coneMode) pattern = ValidateConePath(pattern);
-            if (!seen.Add(pattern)) continue;
-            if (++count > MaximumPatterns)
+            if (coneMode && !pattern.IsEmpty) pattern = ValidateConePath(pattern);
+            var keep = !pattern.IsEmpty && seen.Add(pattern);
+            if (seen.Count > MaximumPatterns)
             {
                 throw new ArgumentException($"Choose at most {MaximumPatterns:N0} sparse paths.");
             }
-            result.Append(pattern).Append('\n');
+
+            // Reuse a clean prefix until a trim, duplicate or blank line
+            // makes it necessary to rebuild the output.
+            if (result == null && (!keep || pattern.Length != raw.Length))
+            {
+                result = new StringBuilder(normalized.Length + 1);
+                result.Append(normalized.AsSpan(0, start));
+            }
+            if (keep && result != null) result.Append(pattern.Span).Append('\n');
         }
-        if (count == 0) throw new ArgumentException("Choose at least one sparse path.");
-        return result.ToString();
+        if (seen.Count == 0) throw new ArgumentException("Choose at least one sparse path.");
+        if (result != null) return result.ToString();
+        return normalized.EndsWith('\n') ? normalized : normalized + "\n";
     }
 
-    private static int EstimatePatternCapacity(ReadOnlySpan<char> patternText)
+    private sealed class PatternComparer : IEqualityComparer<ReadOnlyMemory<char>>
     {
-        var count = 1;
-        foreach (var character in patternText)
-        {
-            if (character == '\n' && count <= MaximumPatterns) count++;
-        }
-        return count;
+        public static readonly PatternComparer Instance = new();
+
+        public bool Equals(ReadOnlyMemory<char> left, ReadOnlyMemory<char> right) =>
+            left.Span.SequenceEqual(right.Span);
+
+        public int GetHashCode(ReadOnlyMemory<char> value) =>
+            string.GetHashCode(value.Span, StringComparison.Ordinal);
     }
 
-    private static string ValidateConePath(string pattern)
+    private static ReadOnlyMemory<char> ValidateConePath(ReadOnlyMemory<char> pattern)
     {
-        if (Path.IsPathRooted(pattern))
+        if (Path.IsPathRooted(pattern.Span))
         {
             throw new ArgumentException("Cone-mode paths must be relative to the repository.");
         }
 
         pattern = pattern.Trim('/');
-        if (pattern.Length == 0 || ContainsForbiddenConeSegment(pattern))
+        if (pattern.IsEmpty || ContainsForbiddenConeSegment(pattern.Span))
         {
             throw new ArgumentException("A cone-mode sparse path is invalid.");
         }
