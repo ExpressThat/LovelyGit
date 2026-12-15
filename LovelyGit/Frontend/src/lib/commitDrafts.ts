@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from "react";
 
 type Message = { title: string; body: string };
-type Draft = {
+export type CommitDraft = {
+	closing?: boolean;
 	normal: Message;
 	amend: (Message & { hash: string }) | null;
 	pending: symbol | null;
@@ -9,16 +10,22 @@ type Draft = {
 };
 
 const blank = { title: "", body: "" };
-const empty: Draft = { normal: blank, amend: null, pending: null, error: null };
-const drafts = new Map<string, Draft>();
+const empty: CommitDraft = {
+	normal: blank,
+	amend: null,
+	pending: null,
+	error: null,
+};
+const drafts = new Map<string, CommitDraft>();
 const listeners = new Map<string, Set<() => void>>();
 
 export function getCommitDraft(id: string) {
 	return drafts.get(id) ?? empty;
 }
 
-function publish(id: string, value: Draft) {
+function publish(id: string, value: CommitDraft) {
 	if (
+		!value.closing &&
 		!value.pending &&
 		!value.error &&
 		!value.normal.title &&
@@ -32,7 +39,7 @@ function publish(id: string, value: Draft) {
 
 export function clearCommitError(id: string) {
 	const draft = getCommitDraft(id);
-	if (draft.error) publish(id, { ...draft, error: null });
+	if (draft.error && !draft.closing) publish(id, { ...draft, error: null });
 }
 
 export function forgetCommitDraft(id: string) {
@@ -41,7 +48,7 @@ export function forgetCommitDraft(id: string) {
 
 export function editCommitDraft(id: string, message: Message, hash?: string) {
 	const current = getCommitDraft(id);
-	if (current.pending) return;
+	if (current.pending || current.closing) return;
 	publish(
 		id,
 		hash
@@ -54,7 +61,7 @@ export function editCommitDraft(id: string, message: Message, hash?: string) {
 // response must never clear text typed after the tab was removed.
 export function commitDraftSubmission(id: string, amending: boolean) {
 	const token = Symbol();
-	function update(change: (draft: Draft) => Draft) {
+	function update(change: (draft: CommitDraft) => CommitDraft) {
 		const current = getCommitDraft(id);
 		if (current.pending === token) publish(id, change(current));
 	}
@@ -75,7 +82,48 @@ export function commitDraftSubmission(id: string, amending: boolean) {
 	};
 }
 
+export function hasCommitDraft(draft: CommitDraft) {
+	return Boolean(draft.normal.title || draft.normal.body || draft.amend);
+}
+
+export async function withRepositoryClose<T>(
+	id: string,
+	confirmed: CommitDraft | undefined,
+	remove: () => Promise<T>,
+) {
+	const draft = getCommitDraft(id);
+	if (draft.pending)
+		throw new Error(
+			"Wait for the commit to finish before closing this repository.",
+		);
+	if (draft.closing) throw new Error("This repository is already closing.");
+	if (hasCommitDraft(draft) && confirmed !== draft)
+		throw new Error(
+			"Review the unsent commit draft before removing this repository.",
+		);
+	const closing = { ...draft, closing: true };
+	publish(id, closing);
+	try {
+		return await remove();
+	} finally {
+		if (getCommitDraft(id) === closing) publish(id, draft);
+	}
+}
+
+// A tab only needs to re-render when its close action changes, not for every keystroke.
+export function useRepositoryCloseStatus(id: string) {
+	return useDraftSnapshot(id, (draft) => {
+		if (draft.closing) return "closing";
+		if (draft.pending) return "committing";
+		return hasCommitDraft(draft) ? "draft" : "empty";
+	});
+}
+
 export function useCommitDraft(id: string) {
+	return useDraftSnapshot(id, (draft) => draft);
+}
+
+function useDraftSnapshot<T>(id: string, select: (draft: CommitDraft) => T) {
 	return useSyncExternalStore(
 		(notify) => {
 			let subscribers = listeners.get(id);
@@ -89,6 +137,6 @@ export function useCommitDraft(id: string) {
 				if (!subscribers.size) listeners.delete(id);
 			};
 		},
-		() => getCommitDraft(id),
+		() => select(getCommitDraft(id)),
 	);
 }

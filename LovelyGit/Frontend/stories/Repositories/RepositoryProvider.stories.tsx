@@ -36,7 +36,7 @@ const meta = {
 		docs: {
 			description: {
 				component:
-					"Owns the saved repository list and current selection. Opening a different folder leaves offline entries available. Locating the same repository updates its path in place. Removing a tab clears its in-memory commit draft after the saved path is removed. Files on disk stay in place. These examples simulate an offline drive in memory.",
+					"Owns the saved repository list and current selection. Opening a different folder leaves offline entries available. Locating the same repository updates its path in place. Explicitly discarding the draft and removing a tab clears its in-memory commit draft after the saved path is removed. Files on disk stay in place. These examples simulate an offline drive in memory.",
 			},
 		},
 	},
@@ -105,6 +105,7 @@ export const ForgetEntry: Story = {
 		await expect(canvas.getByRole("status")).toHaveTextContent(
 			"All files on disk",
 		);
+		await expect(canvas.getByRole("status")).toHaveTextContent("unsent commit");
 		await userEvent.click(canvas.getByRole("button", { name: "Cancel" }));
 		await expect(getCommitDraft(sampleRepository.id).normal.title).toBe(
 			"Check tide marks",
@@ -112,7 +113,7 @@ export const ForgetEntry: Story = {
 		await expect(canvas.getByText("Z:/Work/Harbor")).toBeVisible();
 		await userEvent.click(canvas.getByRole("button", { name: "Remove entry" }));
 		await userEvent.click(
-			canvas.getByRole("button", { name: "Remove from LovelyGit" }),
+			canvas.getByRole("button", { name: "Discard draft and remove" }),
 		);
 		await waitFor(() =>
 			expect(

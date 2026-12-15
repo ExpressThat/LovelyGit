@@ -33,7 +33,7 @@ const meta = {
 		docs: {
 			description: {
 				component:
-					"Retry a disconnected drive or locate a moved repository while keeping the original tab. Escape cancels the location form and returns focus to its trigger. Removing the entry requires a separate confirmation.",
+					"Retry a disconnected drive or locate a moved repository while keeping the original tab. Escape cancels the location form and returns focus to its trigger. Removing the entry requires a separate confirmation. Cancel receives focus and returns you to Remove entry. Any unsent drafts are identified before removal.",
 			},
 		},
 	},
@@ -75,7 +75,11 @@ export const Offline: Story = {
 		await expect(canvas.getByRole("status")).toHaveTextContent(
 			"All files on disk",
 		);
-		await userEvent.click(canvas.getByRole("button", { name: "Cancel" }));
+		await expect(canvas.getByRole("button", { name: "Cancel" })).toHaveFocus();
+		await userEvent.keyboard("{Enter}");
+		await expect(
+			canvas.getByRole("button", { name: "Remove entry" }),
+		).toHaveFocus();
 		await expect(canvas.getByText("Z:/Work/Harbor")).toBeVisible();
 		await userEvent.click(canvas.getByRole("button", { name: "Try again" }));
 		await expect(args.retry).toHaveBeenCalledTimes(1);

@@ -88,6 +88,7 @@ export function useCommitComposer(
 			activeRepository.current !== repositoryId ||
 			loading ||
 			draft.pending ||
+			draft.closing ||
 			getCommitDraft(repositoryId) !== draft
 		)
 			return;
@@ -125,6 +126,7 @@ export function useCommitComposer(
 		setCommitTitle: (value: string) => edit("title", value),
 		setCommitBody: (value: string) => edit("body", value),
 		isCommitting: Boolean(draft.pending),
+		isClosing: Boolean(draft.closing),
 		isAmending: Boolean(preview),
 		isLoadingAmendMessage: loading,
 		isSigningCommit: sign ?? signByDefault,

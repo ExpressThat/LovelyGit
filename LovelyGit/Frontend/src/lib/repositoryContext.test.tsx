@@ -4,6 +4,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { KnownGitRepository } from "@/generated/types";
 import { editCommitDraft, getCommitDraft } from "@/lib/commitDrafts";
+import { deferred } from "@/test/remoteSync";
 import {
 	RepositoryProvider,
 	resolveCurrentRepositoryId,
@@ -207,7 +208,10 @@ function CurrentRepositoryProbe() {
 			</span>
 			<button
 				onClick={() =>
-					void closeRepository("repository-2").catch(state.closeError)
+					void closeRepository(
+						"repository-2",
+						getCommitDraft("repository-2"),
+					).catch(state.closeError)
 				}
 				type="button"
 			>
@@ -231,14 +235,6 @@ function CurrentRepositoryProbe() {
 
 function directResponse(repositories: KnownGitRepository[]) {
 	return { compactRepositoriesGzipBase64: null, repositories };
-}
-
-function deferred<T>() {
-	let resolve!: (value: T) => void;
-	const promise = new Promise<T>((resolvePromise) => {
-		resolve = resolvePromise;
-	});
-	return { promise, resolve };
 }
 
 function repository(id: string): KnownGitRepository {

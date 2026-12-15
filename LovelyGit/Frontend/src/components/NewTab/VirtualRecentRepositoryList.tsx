@@ -1,6 +1,7 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { type KeyboardEvent, useLayoutEffect, useRef } from "react";
 import type { KnownGitRepository } from "@/generated/types";
+import type { CommitDraft } from "@/lib/commitDrafts";
 import { RecentRepositoryRow } from "./RecentRepositoryRow";
 
 const ESTIMATED_ROW_HEIGHT = 48;
@@ -13,7 +14,7 @@ export function VirtualRecentRepositoryList({
 	repositories,
 }: {
 	onOpen: (repositoryId: string) => void;
-	onRemove: (repositoryId: string) => Promise<void>;
+	onRemove: (repositoryId: string, confirmed?: CommitDraft) => Promise<void>;
 	repositories: KnownGitRepository[];
 }) {
 	const scrollRef = useRef<HTMLDivElement>(null);
@@ -126,7 +127,7 @@ export function VirtualRecentRepositoryList({
 						>
 							<RecentRepositoryRow
 								onOpen={() => onOpen(repository.id)}
-								onRemove={() => onRemove(repository.id)}
+								onRemove={(confirmed) => onRemove(repository.id, confirmed)}
 								repository={repository}
 							/>
 						</li>

@@ -28,6 +28,19 @@ CMG exercised this workflow in a separate disposable checkout with a 1240 × 104
 - The composer keyboard tests passed in Vitest. In WebView2 the CMG Enter and Space sequences sent key events with empty codes and produced no button click. Pointer activation and focus transfer were verified in WebView2. Physical keyboard activation still needs checking.
 - The final page-error and error-console checks were clean. Local evidence includes `artifacts/access-draft-badge.png`, `artifacts/access-draft-return.png`, `artifacts/access-draft-stale.png`, `artifacts/draft-stale.json` and `artifacts/access-draft-final.png`.
 
+## Closing a saved repository with a draft
+
+The tab name and close action are separate buttons. In the 15 December desktop check, CMG drove an isolated WebView2 session with disposable repositories. The narrower run had a 570 × 610 CSS viewport, a device pixel ratio of 1.25 and a page-side reduced-motion override.
+
+- **No draft** — The close button kept focus while showing **Sure?**. Escape cancelled it. Confirming removal of the last tab focused **Open new tab**.
+- **Unsent draft** — The named alert dialog focused **Keep repository**. Tab moved to **Discard draft and remove**. Escape restored focus to the close button. Opening it again and confirming removed the saved entry. The dialog fit without horizontal scrolling.
+- **Recent repositories** — With focus on **Open new tab**, right-click a recent row and choose **Remove from LovelyGit…**. Cancelling initially returned focus to the plus button. With an explicit dialog return target, focus went back to the row. Reopening the repository showed the original title and body. Confirming from the context menu removed the entry.
+- **Unavailable folder** — Renaming the checkout brought up recovery. **Remove entry** showed the draft warning and focused **Cancel**. Cancelling restored focus to **Remove entry**. Confirming removal while offline succeeded. Restoring the directory left the saved list empty.
+
+The branch hashes and index checksums were unchanged. The page-error and error-console gates passed. Local evidence includes `artifacts/access-close-confirm.png`, `artifacts/access-close-recent.png`, `artifacts/access-close-offline.png` and `artifacts/close-tab-alert.json`.
+
+Vitest also covers late selection changes, stale approval, duplicate removal, pending commits, failed removal and retry. Storybook exercises the offscreen end of a 1,000-repository strip. These tests cover removing saved entries. Git worktree deletion is a separate operation.
+
 ## Limits
 
 The Chromium story for **BulkIndexActions** verifies forward and backward tab order. In WebView2, CMG’s Shift+Tab produced a Tab keydown with `shiftKey=false` and `defaultPrevented=false`. It moved forward. Verify reverse navigation with a physical keyboard before signing off that behavior.

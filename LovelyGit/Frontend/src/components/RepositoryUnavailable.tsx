@@ -6,6 +6,7 @@ import {
 	Unlink,
 } from "@/components/icons/lovelyIcons";
 import { Button } from "@/components/ui/button";
+import { hasCommitDraft, useCommitDraft } from "@/lib/commitDrafts";
 import { motion, useReducedMotion } from "@/lib/motion";
 import { useRepositoryContext } from "@/lib/repositoryContext";
 import { LocateRepositoryForm } from "./LocateRepositoryForm";
@@ -21,7 +22,19 @@ export function RepositoryUnavailable({
 }) {
 	const { currentRepository, closeRepository, setCurrentRepositoryId } =
 		useRepositoryContext();
+	const draft = useCommitDraft(currentRepository?.id ?? "");
+	const discard = hasCommitDraft(draft);
+	const removeButton = useRef<HTMLButtonElement>(null);
+	const cancelButton = useRef<HTMLButtonElement>(null);
+	const restoreRemove = useRef(false);
 	const [confirm, setConfirm] = useState(false);
+	useLayoutEffect(() => {
+		if (confirm) cancelButton.current?.focus();
+		else if (restoreRemove.current) {
+			restoreRemove.current = false;
+			removeButton.current?.focus();
+		}
+	}, [confirm]);
 	const [locating, setLocating] = useState(false);
 	const titleId = useId();
 	const locateButton = useRef<HTMLButtonElement>(null);
@@ -36,11 +49,13 @@ export function RepositoryUnavailable({
 	const [removeError, setRemoveError] = useState<string | null>(null);
 	const reduced = useReducedMotion();
 	const remove = async () => {
-		if (!currentRepository || removing) return;
+		if (!currentRepository || removing || draft.pending || draft.closing)
+			return;
 		setRemoveError(null);
 		setRemoving(true);
 		try {
-			await closeRepository(currentRepository.id);
+			if (discard) await closeRepository(currentRepository.id, draft);
+			else await closeRepository(currentRepository.id);
 		} catch (failure) {
 			setRemoveError(
 				failure instanceof Error
@@ -97,26 +112,42 @@ export function RepositoryUnavailable({
 						<p role="status" className="mt-4 text-sm">
 							Remove this entry from LovelyGit? All files on disk will stay
 							where they are.
+							{discard && (
+								<strong className="mt-2 block">
+									Any unsent commit and amend drafts for this repository will be
+									discarded.
+								</strong>
+							)}
+							{draft.pending && " Wait for the commit to finish."}
 						</p>
 						{removeError && (
-							<p role="alert" className="mt-2 text-sm text-destructive">
+							<p role="alert" className="mt-2 text-sm [overflow-wrap:anywhere]">
 								{removeError}
 							</p>
 						)}
 						<div className="mt-4 flex flex-wrap gap-2">
 							<Button
 								disabled={removing}
-								onClick={() => setConfirm(false)}
+								ref={cancelButton}
+								onClick={() => {
+									restoreRemove.current = true;
+									setConfirm(false);
+								}}
 								variant="secondary"
 							>
 								Cancel
 							</Button>
 							<Button
-								disabled={removing}
+								disabled={removing || Boolean(draft.pending) || draft.closing}
 								onClick={() => void remove()}
 								variant="destructive"
+								className="h-auto min-h-8 whitespace-normal text-foreground focus-visible:outline-2 focus-visible:outline-ring"
 							>
-								{removing ? "Removing…" : "Remove from LovelyGit"}
+								{removing
+									? "Removing…"
+									: discard
+										? "Discard draft and remove"
+										: "Remove from LovelyGit"}
 							</Button>
 						</div>
 					</>
@@ -146,6 +177,7 @@ export function RepositoryUnavailable({
 						</Button>
 						{currentRepository && (
 							<Button
+								ref={removeButton}
 								onClick={() => {
 									setRemoveError(null);
 									setConfirm(true);

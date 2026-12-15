@@ -10,17 +10,26 @@ import {
 } from "react";
 import type { KnownGitRepository } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
-import { forgetCommitDraft } from "@/lib/commitDrafts";
+import {
+	type CommitDraft,
+	forgetCommitDraft,
+	withRepositoryClose,
+} from "@/lib/commitDrafts";
 import { invalidateRepositoryView } from "@/lib/invalidateRepositoryView";
 import { expandKnownRepositories } from "@/lib/knownRepositoriesPayload";
 import {
+	getSetting,
 	initSettingsStore,
 	setSetting,
 	useSetting,
 } from "@/lib/settings/settingsStore";
 
 type RepositoryContextValue = {
-	closeRepository: (repositoryId: string) => Promise<void>;
+	closeRepository: (
+		repositoryId: string,
+		confirmed?: CommitDraft,
+		fallbackId?: string,
+	) => Promise<void>;
 	currentRepository: KnownGitRepository | null;
 	currentRepositoryId: string | null;
 	isLoadingRepositories: boolean;
@@ -94,16 +103,19 @@ export function RepositoryProvider({ children }: { children: ReactNode }) {
 		);
 	}, []);
 	const closeRepository = useCallback(
-		async (repositoryId: string) => {
-			await sendRequestWithResponse({
-				commandType: "RemoveKnownGitRepositorys",
-				arguments: {
-					knownRepositoryId: repositoryId,
-				},
-			});
+		(repositoryId: string, confirmed?: CommitDraft, fallbackId?: string) =>
+			withRepositoryClose(repositoryId, confirmed, async () => {
+				await sendRequestWithResponse({
+					commandType: "RemoveKnownGitRepositorys",
+					arguments: {
+						knownRepositoryId: repositoryId,
+					},
+				});
 
-			reconcileRepositoryRemoval(repositoryId);
-		},
+				if (fallbackId && getSetting("CurrentGitRepositoryId") === repositoryId)
+					await setSetting("CurrentGitRepositoryId", fallbackId);
+				reconcileRepositoryRemoval(repositoryId);
+			}),
 		[reconcileRepositoryRemoval],
 	);
 	const reconcileRepository = useCallback((repository: KnownGitRepository) => {

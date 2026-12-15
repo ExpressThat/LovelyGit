@@ -17,7 +17,15 @@ Open **Working Changes** and expand **Commit staged changes**. Your title and bo
 
 Enable **Amend last commit** to review HEAD. Switching it off restores your regular draft. Reopening the panel starts in normal mode. Enable Amend again to resume edits for the same commit. LovelyGit checks the previewed hash immediately before starting Git and asks you to review again if HEAD has changed.
 
-If a commit times out, Git may still be running a hook or waiting for a signature. Check the commit history before retrying. Removing the repository tab or quitting LovelyGit clears its drafts. Copy any text you want to keep before doing either.
+If a commit times out, Git may still be running a hook or waiting for a signature. Check the commit history before retrying.
+
+### Close a repository safely
+
+Tab from a repository name to its close button. For a tab without a draft, confirm **Sure?** or press Escape to cancel. Closing a tab removes it from recent repositories. Files on disk stay in place.
+
+If you have an unsent message, **Keep repository** preserves it. **Discard draft and remove** clears both regular and amended messages for that repository after removal succeeds. The same warning appears when removing a recent repository or an unavailable folder. While a commit is pending, wait for it to finish before closing the tab.
+
+Drafts live in memory. Copy any text you need before quitting LovelyGit.
 
 ### Recover a missing repository
 

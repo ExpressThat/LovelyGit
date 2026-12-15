@@ -1,39 +1,41 @@
-import { useEffect, useRef } from "react";
-import { X } from "@/components/icons/lovelyIcons";
+import { useEffect, useRef, useState } from "react";
+import { LoaderCircle, X } from "@/components/icons/lovelyIcons";
+import { RemoveRepositoryDialog } from "@/components/RemoveRepositoryDialog";
 import type { KnownGitRepository } from "@/generated/types";
-import { AnimatePresence, motion } from "@/lib/motion";
+import { type CommitDraft, useRepositoryCloseStatus } from "@/lib/commitDrafts";
+import { motion, useReducedMotion } from "@/lib/motion";
 import { cn, getPathTail } from "@/lib/utils";
 
 type RepositoryTabProps = {
-	closeRepository: (repositoryId: string) => void;
+	closeRepository: (
+		repositoryId: string,
+		confirmed?: CommitDraft,
+	) => Promise<void>;
 	currentRepositoryId: string | null;
 	isLoadingRepositories: boolean;
-	pendingCloseRepositoryId: string | null;
 	repository: KnownGitRepository;
 	setCurrentRepositoryId: (repositoryId: string) => void;
-	setPendingCloseRepositoryId: (repositoryId: string | null) => void;
-	setSuppressCloseRepositoryId: (
-		setter: (repositoryId: string | null) => string | null,
-	) => void;
-	suppressCloseRepositoryId: string | null;
+	onError: (message: string | null) => void;
 };
 
 export function RepositoryTab({
 	closeRepository,
 	currentRepositoryId,
 	isLoadingRepositories,
-	pendingCloseRepositoryId,
 	repository,
 	setCurrentRepositoryId,
-	setPendingCloseRepositoryId,
-	setSuppressCloseRepositoryId,
-	suppressCloseRepositoryId,
+	onError,
 }: RepositoryTabProps) {
 	const isActive = currentRepositoryId === repository.id;
-	const isPendingClose = pendingCloseRepositoryId === repository.id;
 	const label = repository.name || getPathTail(repository.path ?? "") || "Repo";
-	const path = repository.path ?? "";
+	const status = useRepositoryCloseStatus(repository.id);
+	const busy = status === "closing" || status === "committing";
+	const [confirming, setConfirming] = useState(false);
+	const [dialog, setDialog] = useState(false);
+	const close = useRef<HTMLButtonElement>(null);
 	const tabRef = useRef<HTMLDivElement>(null);
+	const reduced = useReducedMotion();
+	const sure = confirming && status === "empty";
 	useEffect(() => {
 		if (isActive) {
 			tabRef.current?.scrollIntoView?.({
@@ -44,112 +46,109 @@ export function RepositoryTab({
 		}
 	}, [isActive]);
 
-	const onMouseLeave = () => {
-		if (pendingCloseRepositoryId !== repository.id) {
+	async function requestClose() {
+		onError(null);
+		if (status === "draft") {
+			setConfirming(false);
+			setDialog(true);
 			return;
 		}
-
-		setPendingCloseRepositoryId(null);
-		setSuppressCloseRepositoryId((current) =>
-			current === repository.id ? null : repository.id,
-		);
-		window.setTimeout(() => {
-			setSuppressCloseRepositoryId((current) =>
-				current === repository.id ? null : current,
+		if (!sure) {
+			setConfirming(true);
+			return;
+		}
+		setConfirming(false);
+		try {
+			await closeRepository(repository.id);
+		} catch (failure) {
+			onError(
+				failure instanceof Error && failure.message
+					? failure.message
+					: "Could not close the repository.",
 			);
-		}, 140);
-	};
+		}
+	}
+
+	const action =
+		status === "committing"
+			? `Committing in ${label}`
+			: status === "closing"
+				? `Closing ${label} tab`
+				: sure
+					? `Sure? Close ${label} tab`
+					: `Close ${label} tab`;
 
 	return (
-		// biome-ignore lint/a11y/useSemanticElements: The tab contains its own close button, so a native button wrapper would create nested buttons.
 		<div
-			aria-current={isActive ? "page" : undefined}
-			aria-disabled={isLoadingRepositories}
 			data-repository-tab
 			className={cn(
-				"relative -mb-px inline-flex h-8 max-w-48 shrink-0 items-center rounded-t-md border px-2.5 text-xs font-semibold transition-colors focus-visible:z-20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+				"relative -mb-px inline-flex h-8 max-w-48 shrink-0 items-center rounded-t-md border pr-1 text-xs font-semibold transition-colors motion-reduce:transition-none",
 				isActive
-					? "z-10 border-border border-b-background text-foreground"
+					? "z-10 border-border border-b-background bg-background text-foreground"
 					: "border-transparent text-muted-foreground hover:border-border/70 hover:bg-accent/60 hover:text-accent-foreground",
-				isLoadingRepositories ? "pointer-events-none opacity-60" : null,
+				isLoadingRepositories && "opacity-60",
 			)}
-			onClick={() => {
-				if (!isLoadingRepositories) {
-					setCurrentRepositoryId(repository.id);
-				}
-			}}
-			onKeyDown={(event) => {
-				if (isLoadingRepositories) {
-					return;
-				}
-				if (event.key === "Enter" || event.key === " ") {
-					event.preventDefault();
-					setCurrentRepositoryId(repository.id);
-				}
-			}}
-			onMouseLeave={onMouseLeave}
 			ref={tabRef}
-			role="button"
-			tabIndex={isLoadingRepositories ? -1 : 0}
-			title={path || label}
 		>
-			{isActive ? (
-				<span className="absolute inset-0 rounded-t-md bg-background" />
-			) : null}
-			<span className="relative z-10 flex min-w-0 flex-1 items-center">
-				<span className="min-w-0 flex-1 truncate text-left">{label}</span>
-				<motion.span
-					animate={{ width: isPendingClose ? 44 : 16 }}
-					className="relative ml-1 inline-flex h-5 shrink-0 items-center justify-center overflow-visible"
-					layout
-					transition={{ type: "spring", stiffness: 340, damping: 28 }}
-				>
-					<AnimatePresence initial={false}>
-						{isPendingClose ? (
-							<motion.button
-								animate={{ opacity: 1 }}
-								className="absolute inset-0 m-auto h-fit w-fit rounded bg-destructive/15 px-0.5 py-0.5 text-[10px] font-bold text-destructive hover:bg-destructive/20"
-								exit={{ opacity: 0 }}
-								initial={{ opacity: 0 }}
-								key="sure"
-								onClick={(event) => {
-									event.stopPropagation();
-									closeRepository(repository.id);
-								}}
-								transition={{ duration: 0.16 }}
-								type="button"
-							>
-								Sure?
-							</motion.button>
-						) : (
-							<motion.button
-								animate={{ opacity: 1 }}
-								aria-label={`Close ${label} tab`}
-								className="absolute inset-0 m-auto h-fit w-fit rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
-								exit={{ opacity: 0 }}
-								initial={{ opacity: 0 }}
-								key="close"
-								onClick={(event) => {
-									event.stopPropagation();
-									setSuppressCloseRepositoryId(() => null);
-									setPendingCloseRepositoryId(repository.id);
-								}}
-								style={{
-									opacity: suppressCloseRepositoryId === repository.id ? 0 : 1,
-									pointerEvents:
-										suppressCloseRepositoryId === repository.id
-											? "none"
-											: "auto",
-								}}
-								transition={{ duration: 0.16 }}
-								type="button"
-							>
-								<X className="size-3 hover:text-destructive" />
-							</motion.button>
-						)}
-					</AnimatePresence>
-				</motion.span>
-			</span>
+			<button
+				aria-current={isActive ? "page" : undefined}
+				disabled={isLoadingRepositories || status === "closing"}
+				className="h-full min-w-0 flex-1 truncate rounded-t-md pr-1 pl-2.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+				onClick={() => setCurrentRepositoryId(repository.id)}
+				title={repository.path || label}
+				type="button"
+			>
+				{label}
+			</button>
+			<motion.button
+				animate={{ width: sure ? 46 : 24 }}
+				transition={
+					reduced
+						? { duration: 0 }
+						: { type: "spring", stiffness: 340, damping: 28 }
+				}
+				aria-label={action}
+				title={action}
+				disabled={busy || isLoadingRepositories}
+				className={cn(
+					"inline-flex h-6 shrink-0 items-center justify-center rounded focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+					sure
+						? "bg-destructive/15 text-[11px] text-foreground hover:bg-destructive/20"
+						: "text-muted-foreground hover:bg-accent hover:text-foreground",
+				)}
+				onMouseLeave={() => setConfirming(false)}
+				onBlur={() => setConfirming(false)}
+				onKeyDown={(event) => {
+					if (event.key === "Escape" && sure) {
+						event.stopPropagation();
+						setConfirming(false);
+					}
+					if (event.repeat && (event.key === "Enter" || event.key === " "))
+						event.preventDefault();
+				}}
+				onClick={() => void requestClose()}
+				ref={close}
+				type="button"
+			>
+				{busy ? (
+					<LoaderCircle
+						aria-hidden="true"
+						className="size-3.5 motion-safe:animate-spin"
+					/>
+				) : sure ? (
+					"Sure?"
+				) : (
+					<X aria-hidden="true" className="size-3.5" />
+				)}
+			</motion.button>
+			{dialog && (
+				<RemoveRepositoryDialog
+					repository={repository}
+					onRemove={(confirmed) => closeRepository(repository.id, confirmed)}
+					returnFocus={close}
+					onClose={() => setDialog(false)}
+				/>
+			)}
 		</div>
 	);
 }

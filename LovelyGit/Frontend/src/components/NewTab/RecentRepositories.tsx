@@ -102,7 +102,9 @@ export function RecentRepositories() {
 									<RecentRepositoryRow
 										key={repository.id}
 										onOpen={() => void setCurrentRepositoryId(repository.id)}
-										onRemove={() => closeRepository(repository.id)}
+										onRemove={(confirmed) =>
+											closeRepository(repository.id, confirmed)
+										}
 										repository={repository}
 									/>
 								))

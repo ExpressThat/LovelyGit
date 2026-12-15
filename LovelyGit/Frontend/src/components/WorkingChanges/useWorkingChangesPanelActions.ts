@@ -81,7 +81,10 @@ export function useWorkingChangesPanelActions({
 				setSelectedKeys,
 			}),
 		isBusy:
-			isMutating || composer.isCommitting || composer.isLoadingAmendMessage,
+			isMutating ||
+			composer.isClosing ||
+			composer.isCommitting ||
+			composer.isLoadingAmendMessage,
 		ignorePath: (path: string, target: "Local" | "Shared") =>
 			ignoreWorkingTreePath({
 				clearOptimisticChanges,

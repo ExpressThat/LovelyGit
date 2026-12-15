@@ -3,6 +3,11 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	editCommitDraft,
+	forgetCommitDraft,
+	getCommitDraft,
+} from "@/lib/commitDrafts";
 import { RepositoryUnavailable } from "./RepositoryUnavailable";
 
 const context = vi.hoisted(() => ({
@@ -18,6 +23,32 @@ vi.mock("@/lib/repositoryContext", () => ({
 describe("RepositoryUnavailable", () => {
 	beforeEach(() => {
 		vi.resetAllMocks();
+		forgetCommitDraft("id");
+	});
+
+	it("warns about drafts in missing folders and focuses the safe choice", async () => {
+		editCommitDraft("id", { title: "Keep this", body: "" });
+		const user = userEvent.setup();
+		render(
+			<RepositoryUnavailable
+				checking={false}
+				error="Offline"
+				retry={vi.fn()}
+			/>,
+		);
+		await user.click(screen.getByRole("button", { name: "Remove entry" }));
+		expect(screen.getByRole("status")).toHaveTextContent(/unsent commit/i);
+		expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
+		await user.keyboard("{Enter}");
+		expect(screen.getByRole("button", { name: "Remove entry" })).toHaveFocus();
+		expect(context.closeRepository).not.toHaveBeenCalled();
+		expect(getCommitDraft("id").normal.title).toBe("Keep this");
+		await user.click(screen.getByRole("button", { name: "Remove entry" }));
+		await user.click(screen.getByRole("button", { name: /Discard draft/ }));
+		expect(context.closeRepository).toHaveBeenCalledWith(
+			"id",
+			getCommitDraft("id"),
+		);
 	});
 
 	it("restores focus when locating a folder is canceled and keeps the old tab", async () => {

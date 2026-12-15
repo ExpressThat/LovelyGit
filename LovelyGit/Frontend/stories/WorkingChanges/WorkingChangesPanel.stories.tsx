@@ -2,7 +2,11 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type ComponentProps, useState } from "react";
 import { expect, fn, waitFor } from "storybook/test";
 import { WorkingChangesPanel } from "@/components/WorkingChanges/WorkingChangesPanel";
-import { forgetCommitDraft } from "@/lib/commitDrafts";
+import {
+	forgetCommitDraft,
+	getCommitDraft,
+	withRepositoryClose,
+} from "@/lib/commitDrafts";
 import {
 	sampleRepository,
 	slowCommitRepositoryId,
@@ -37,7 +41,7 @@ const meta = {
 		docs: {
 			description: {
 				component:
-					"Inspect staged and unstaged files, then expand the commit composer. A draft stays in memory while this saved repository tab exists. Closing the panel keeps the message. Closing the repository or quitting the app clears it. Re-enable Amend to review the latest HEAD. The example bridge performs no Git operations.",
+					"Inspect staged and unstaged files, then expand the commit composer. A draft stays in memory while this saved repository tab exists. Closing the panel keeps the message. Removing the repository asks before discarding the draft. The editor locks during removal and unlocks if it fails. Quitting the app clears drafts. Re-enable Amend to review the latest HEAD. The example bridge performs no Git operations.",
 			},
 		},
 	},
@@ -160,5 +164,27 @@ export const DelayedResponse: Story = {
 		await expect(args.onCommitSuccess).not.toHaveBeenCalled();
 		await expect(title).toHaveValue("Check the signature");
 		await expectFullyVisible(await canvas.findByText(/Quinn Ellis/));
+	},
+};
+export const LockWhileClosing: Story = {
+	play: async ({ canvas, userEvent, args }) => {
+		await userEvent.click(
+			canvas.getByRole("button", { name: /Commit staged changes/ }),
+		);
+		const title = canvas.getByRole("textbox", { name: "Commit title" });
+		await userEvent.type(title, "Preserve this draft");
+		const failure = new Error("Database busy");
+		await expect(
+			withRepositoryClose(id, getCommitDraft(id), async () => {
+				await waitFor(() => expect(title).toBeDisabled());
+				await expect(
+					canvas.getByRole("button", { name: "Commit" }),
+				).toBeDisabled();
+				throw failure;
+			}),
+		).rejects.toBe(failure);
+		await waitFor(() => expect(title).toBeEnabled());
+		await expect(title).toHaveValue("Preserve this draft");
+		await expect(args.onCommitSuccess).not.toHaveBeenCalled();
 	},
 };

@@ -5,6 +5,11 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { KnownGitRepository } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
+import {
+	editCommitDraft,
+	forgetCommitDraft,
+	getCommitDraft,
+} from "@/lib/commitDrafts";
 import { RecentRepositoryRow } from "./RecentRepositoryRow";
 
 const toastError = vi.hoisted(() => vi.fn());
@@ -17,6 +22,29 @@ describe("RecentRepositoryRow", () => {
 	beforeEach(() => {
 		send.mockReset();
 		toastError.mockReset();
+		forgetCommitDraft("repo-1");
+	});
+
+	it("requires explicit draft discard from recent repositories", async () => {
+		editCommitDraft("repo-1", { title: "Keep me", body: "" });
+		const user = userEvent.setup();
+		const onRemove = vi.fn();
+		renderRow({ onRemove });
+		const outside = render(<button type="button">Another action</button>);
+		await user.click(outside.getByText("Another action"));
+		await openRemoveDialog(user);
+		expect(screen.getByRole("alertdialog")).toHaveTextContent(/unsent commit/i);
+		await user.keyboard("{Escape}");
+		await waitFor(() =>
+			expect(
+				screen.getByRole("button", { name: /Lovely fixture/ }),
+			).toHaveFocus(),
+		);
+		expect(onRemove).not.toHaveBeenCalled();
+		expect(getCommitDraft("repo-1").normal.title).toBe("Keep me");
+		await openRemoveDialog(user);
+		await user.click(screen.getByRole("button", { name: /Discard draft/ }));
+		expect(onRemove).toHaveBeenCalledWith(getCommitDraft("repo-1"));
 	});
 
 	it("opens the repository from the row and context menu", async () => {
