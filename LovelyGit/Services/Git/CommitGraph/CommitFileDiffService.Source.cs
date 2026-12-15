@@ -22,8 +22,10 @@ internal sealed partial class CommitFileDiffService : IDisposable
         bool ignoreWhitespace,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var key = string.Concat(repositoryPath, '\0', commitHash, '\0', comparisonCommitHash, '\0',
             parentIndex, '\0', oldPath, '\0', path);
+        if (_sourceCache.GetRendered(key, viewMode, ignoreWhitespace) is { } ready) return ready;
         if (!_sourceCache.TryGet(key, out var source))
         {
             source = await BuildCommitFileDiffSourceAsync(
@@ -47,6 +49,8 @@ internal sealed partial class CommitFileDiffService : IDisposable
             ignoreWhitespace,
             source,
             hasCompressedSourceBundle ? compressedSourceBundle : null);
+        cancellationToken.ThrowIfCancellationRequested();
+        _sourceCache.SetRendered(key, ignoreWhitespace, response);
         if (!string.IsNullOrEmpty(response.CompactSourceBundleGzipBase64)
             && !hasCompressedSourceBundle)
         {

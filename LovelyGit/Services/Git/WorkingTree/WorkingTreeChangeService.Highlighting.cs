@@ -37,14 +37,6 @@ internal sealed partial class WorkingTreeChangeService
         : System.Text.Encoding.UTF8.GetString(bytes)
             .Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
 
-    internal static bool IsBinary(byte[] bytes)
-    {
-        var length = Math.Min(bytes.Length, 8000);
-        for (var index = 0; index < length; index++)
-            if (bytes[index] == 0) return true;
-        return false;
-    }
-
     private static string NormalizePath(string path) => path.Replace('\\', '/').TrimStart('/');
 
     private static string FromGitPath(string path) => path.Replace('/', Path.DirectorySeparatorChar);

@@ -51,7 +51,7 @@ public sealed class StagedDiffPerformanceTests(ITestOutputHelper output)
             Assert.True(
                 sideBySide < TimeSpan.FromMilliseconds(150),
                 $"Side-by-side view switches took {sideBySide}.");
-            Assert.True(allocated < 45_000_000, $"View switches allocated {allocated:N0} bytes.");
+            Assert.True(allocated < 5_000_000, $"View switches allocated {allocated:N0} bytes.");
         }
         finally
         {

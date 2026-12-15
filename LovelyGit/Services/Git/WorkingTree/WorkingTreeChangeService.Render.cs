@@ -147,7 +147,7 @@ internal sealed partial class WorkingTreeChangeService
         Lines = lines,
     };
 
-    private static CommitFileDiffResponse BuildUnreadableFileDiff(
+    private static CommitFileDiffResponse BuildBinaryFileDiff(
         string hash,
         string path,
         string status,

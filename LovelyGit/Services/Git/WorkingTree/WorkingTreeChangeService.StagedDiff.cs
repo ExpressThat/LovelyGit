@@ -1,12 +1,13 @@
 using ExpressThat.LovelyGit.Services.Git.CommitGraph.Models;
 using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser.Refs;
+using ExpressThat.LovelyGit.Services.Git.WorkingTree.Models;
 
 namespace ExpressThat.LovelyGit.Services.Git.WorkingTree;
 
 internal sealed partial class WorkingTreeChangeService
 {
-    private static async Task<CommitFileDiffResponse> BuildStagedFileDiffAsync(
+    private async Task<CommitFileDiffResponse> BuildStagedFileDiffAsync(
         string repositoryPath,
         string path,
         string? oldPath,
@@ -48,16 +49,17 @@ internal sealed partial class WorkingTreeChangeService
             }
         }
 
+        if (headFile == null && indexEntry == null)
+            throw new FileNotFoundException($"File is absent from HEAD and the index: {path}", path);
+
         var oldBytes = headFile == null
             ? Array.Empty<byte>()
-            : await TryReadBlobBytesAsync(
-                objectStore, headFile.ObjectId, headFile.Mode, cancellationToken).ConfigureAwait(false)
-                ?? Array.Empty<byte>();
+            : await ReadDiffBlobAsync(
+                objectStore, headFile.ObjectId, headFile.Mode, cancellationToken).ConfigureAwait(false);
         var newBytes = indexEntry == null
             ? Array.Empty<byte>()
-            : await TryReadBlobBytesAsync(
-                objectStore, indexEntry.ObjectId, indexEntry.Mode, cancellationToken).ConfigureAwait(false)
-                ?? Array.Empty<byte>();
+            : await ReadDiffBlobAsync(
+                objectStore, indexEntry.ObjectId, indexEntry.Mode, cancellationToken).ConfigureAwait(false);
         var status = headFile != null
             && indexEntry != null
             && oldPath != null
@@ -68,7 +70,8 @@ internal sealed partial class WorkingTreeChangeService
                     : indexEntry == null
                         ? "Deleted"
                         : "Modified";
-        return BuildDiffResponse(
-            "WORKTREE", path, status, viewMode, ignoreWhitespace, oldBytes, newBytes);
+        return RenderWorkingDiff(
+            paths.WorkTreeDirectory, WorkingTreeChangeGroup.Staged, path, status,
+            viewMode, ignoreWhitespace, oldBytes, newBytes, cancellationToken);
     }
 }

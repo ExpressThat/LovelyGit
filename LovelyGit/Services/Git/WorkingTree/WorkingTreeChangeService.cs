@@ -98,8 +98,8 @@ internal sealed partial class WorkingTreeChangeService
         using var trace = LovelyGitTrace.Time(
             "working-tree.file-diff",
             $"{group} {viewMode} {path}");
-        path = NormalizePath(path);
-        oldPath = string.IsNullOrEmpty(oldPath) ? null : NormalizePath(oldPath);
+        path = WorkingTreePath.NormalizeRelative(path);
+        oldPath = string.IsNullOrEmpty(oldPath) ? null : WorkingTreePath.NormalizeRelative(oldPath);
         if (group == WorkingTreeChangeGroup.Untracked)
         {
             var paths = await GitRepositoryDiscovery
@@ -134,7 +134,7 @@ internal sealed partial class WorkingTreeChangeService
             .ConfigureAwait(false);
     }
 
-    private static async Task<CommitFileDiffResponse> BuildUnstagedFileDiffAsync(
+    private async Task<CommitFileDiffResponse> BuildUnstagedFileDiffAsync(
         string repositoryPath,
         string path,
         CommitDiffViewMode viewMode,
@@ -150,52 +150,63 @@ internal sealed partial class WorkingTreeChangeService
         var indexEntry = entries.FirstOrDefault(entry => entry.Stage == 0)
             ?? throw new FileNotFoundException("Index entry not found.", path);
         using var objectStore = new GitObjectStore(paths.GitDirectory, objectFormat);
-        var oldBytes = await TryReadBlobBytesAsync(
-            objectStore, indexEntry.ObjectId, indexEntry.Mode, cancellationToken).ConfigureAwait(false)
-            ?? Array.Empty<byte>();
-        var worktreePath = Path.Combine(paths.WorkTreeDirectory, FromGitPath(path));
-        var exists = File.Exists(worktreePath);
-        var newBytes = exists
-            ? await TryReadWorktreeFileBytesAsync(worktreePath, cancellationToken).ConfigureAwait(false)
-            : null;
-        if (exists && newBytes == null)
+        var oldBytes = await ReadDiffBlobAsync(
+            objectStore, indexEntry.ObjectId, indexEntry.Mode, cancellationToken).ConfigureAwait(false);
+        var worktreePath = WorkingTreePath.Resolve(paths.WorkTreeDirectory, path);
+        var status = "Modified";
+        byte[]? newBytes;
+        try
         {
-            return BuildUnreadableFileDiff("WORKTREE", path, "Modified", viewMode);
+            newBytes = await ReadWorkingFileAsync(worktreePath, true, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException ||
+            (error is UnauthorizedAccessException or IOException && Directory.Exists(worktreePath)))
+        {
+            status = "Deleted";
+            newBytes = [];
+        }
+        if (newBytes == null)
+        {
+            return BuildBinaryFileDiff("WORKTREE", path, status, viewMode);
         }
 
-        return BuildDiffResponse(
-            "WORKTREE",
+        return RenderWorkingDiff(
+            paths.WorkTreeDirectory,
+            WorkingTreeChangeGroup.Unstaged,
             path,
-            exists ? "Modified" : "Deleted",
+            status,
             viewMode,
             ignoreWhitespace,
             oldBytes,
-            newBytes ?? Array.Empty<byte>());
+            newBytes,
+            cancellationToken);
     }
 
-    private static async Task<CommitFileDiffResponse> BuildUntrackedFileDiffAsync(
+    private async Task<CommitFileDiffResponse> BuildUntrackedFileDiffAsync(
         string workTreeDirectory,
         string path,
         CommitDiffViewMode viewMode,
         bool ignoreWhitespace,
         CancellationToken cancellationToken)
     {
-        var worktreePath = Path.Combine(workTreeDirectory, FromGitPath(path));
-        var untrackedBytes = await TryReadWorktreeFileBytesAsync(worktreePath, cancellationToken)
+        var worktreePath = WorkingTreePath.Resolve(workTreeDirectory, path);
+        var untrackedBytes = await ReadWorkingFileAsync(worktreePath, true, cancellationToken)
             .ConfigureAwait(false);
         if (untrackedBytes == null)
         {
-            return BuildUnreadableFileDiff("WORKTREE", path, "Added", viewMode);
+            return BuildBinaryFileDiff("WORKTREE", path, "Added", viewMode);
         }
 
-        return BuildDiffResponse(
-            "WORKTREE",
+        return RenderWorkingDiff(
+            workTreeDirectory,
+            WorkingTreeChangeGroup.Untracked,
             path,
             "Added",
             viewMode,
             ignoreWhitespace,
             Array.Empty<byte>(),
-            untrackedBytes);
+            untrackedBytes,
+            cancellationToken);
     }
 
 }

@@ -152,11 +152,7 @@ internal sealed partial class WorkingTreeChangeService
     {
         try
         {
-            await using var file = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            var length = file.Length <= int.MaxValue ? (int)file.Length : 0;
-            using var output = length > 0 ? new MemoryStream(length) : new MemoryStream();
-            await file.CopyToAsync(output, cancellationToken).ConfigureAwait(false);
-            return output.ToArray();
+            return await ReadWorkingFileAsync(path, false, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested && exception is IOException or UnauthorizedAccessException)
         {

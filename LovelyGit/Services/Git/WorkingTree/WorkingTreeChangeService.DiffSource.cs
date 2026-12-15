@@ -68,28 +68,17 @@ internal sealed partial class WorkingTreeChangeService
         }
     }
 
-    private static async Task<byte[]?> TryReadBlobBytesAsync(
+    private static async Task<byte[]> ReadDiffBlobAsync(
         GitObjectStore objectStore,
         GitObjectId objectId,
         string mode,
         CancellationToken cancellationToken)
     {
-        if (IsSubmoduleMode(mode))
-        {
-            return null;
-        }
-
-        try
-        {
-            var data = await objectStore
-                .ReadObjectAsync(objectId, cancellationToken)
-                .ConfigureAwait(false);
-            return data.Kind == GitObjectKind.Blob ? data.Data : null;
-        }
-        catch when (!cancellationToken.IsCancellationRequested)
-        {
-            return null;
-        }
+        if (IsSubmoduleMode(mode)) return [];
+        var data = await objectStore.ReadObjectAsync(objectId, cancellationToken).ConfigureAwait(false);
+        if (data.Kind != GitObjectKind.Blob)
+            throw new InvalidDataException($"Expected a file blob for Git object {objectId}.");
+        return data.Data;
     }
 
     private static (uint Additions, uint Deletions, bool IsBinary) CalculateStats(byte[]? oldBytes, byte[]? newBytes)
@@ -156,19 +145,8 @@ internal sealed partial class WorkingTreeChangeService
         using var trace = LovelyGitTrace.Time(
             "working-tree.build-diff-response",
             $"{path} old={oldBytes.Length} new={newBytes.Length}");
-        var isBinary = IsBinary(oldBytes) || IsBinary(newBytes);
-        if (isBinary)
-        {
-            return new CommitFileDiffResponse
-            {
-                CommitHash = commitHash,
-                Path = path,
-                Status = status,
-                ViewMode = viewMode,
-                IsBinary = true,
-                HasDifferences = true,
-            };
-        }
+        if (IsBinary(oldBytes) || IsBinary(newBytes))
+            return BuildBinaryFileDiff(commitHash, path, status, viewMode);
 
         if (oldBytes.Length == 0 && ShouldUseCompressedVirtualBytes(newBytes))
         {

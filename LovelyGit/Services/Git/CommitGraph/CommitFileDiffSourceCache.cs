@@ -1,3 +1,6 @@
+using ExpressThat.LovelyGit.Services.Git.CommitGraph.Models;
+using ExpressThat.LovelyGit.Services.Git.Diffing;
+
 namespace ExpressThat.LovelyGit.Services.Git.CommitGraph;
 
 internal sealed class CommitFileDiffSourceCache
@@ -6,6 +9,8 @@ internal sealed class CommitFileDiffSourceCache
     private readonly object _gate = new();
     private string? _key;
     private CommitFileDiffService.CommitFileDiffSource? _source;
+    private ReusableDiffPayload? _rendered;
+    private bool _ignoreWhitespace;
     private string? _bundleKey;
     private string? _compressedSourceBundle;
 
@@ -28,8 +33,30 @@ internal sealed class CommitFileDiffSourceCache
                 _bundleKey = null;
                 _compressedSourceBundle = null;
             }
+            _rendered = null;
             _key = retain ? key : null;
             _source = retain ? source : null;
+        }
+    }
+
+    public CommitFileDiffResponse? GetRendered(string key, CommitDiffViewMode mode, bool ignoreWhitespace)
+    {
+        ReusableDiffPayload? payload;
+        lock (_gate)
+        {
+            payload = _key == key && _ignoreWhitespace == ignoreWhitespace ? _rendered : null;
+        }
+        return payload?.ForView(mode);
+    }
+
+    public void SetRendered(string key, bool ignoreWhitespace, CommitFileDiffResponse response)
+    {
+        var payload = ReusableDiffPayload.Capture(response);
+        lock (_gate)
+        {
+            if (_key != key) return;
+            _rendered = payload;
+            _ignoreWhitespace = ignoreWhitespace;
         }
     }
 
@@ -56,6 +83,7 @@ internal sealed class CommitFileDiffSourceCache
     {
         lock (_gate)
         {
+            _rendered = null;
             _key = null;
             _source = null;
             _bundleKey = null;
