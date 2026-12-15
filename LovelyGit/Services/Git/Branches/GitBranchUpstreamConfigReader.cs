@@ -7,11 +7,25 @@ internal static class GitBranchUpstreamConfigReader
     public static async Task<GitBranchUpstream?> ReadForBranchAsync(
         string gitDirectory,
         string targetBranchName,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? configText = null)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        var state = new TargetParseState(targetBranchName);
+        if (configText != null)
+        {
+            var text = configText.AsSpan().TrimStart('\uFEFF');
+            foreach (var line in text.Split('\n'))
+            {
+                state.ProcessLine(text[line]);
+                if (state.Upstream != null) break;
+            }
+            state.Complete();
+            return state.Upstream;
+        }
+
         var path = Path.Combine(gitDirectory, "config");
         if (!File.Exists(path)) return null;
-        var state = new TargetParseState(targetBranchName);
         await PooledTextLineReader.ReadAsync(
                 path,
                 state,

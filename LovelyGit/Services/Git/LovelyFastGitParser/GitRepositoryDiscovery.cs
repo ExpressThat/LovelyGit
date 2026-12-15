@@ -84,17 +84,26 @@ internal static class GitRepositoryDiscovery
 
     public static async Task<GitObjectFormat> ReadObjectFormatAsync(
         string gitDirectory,
+        CancellationToken cancellationToken) =>
+        (await ReadConfigSnapshotAsync(gitDirectory, cancellationToken).ConfigureAwait(false)).Format;
+
+    // Null text requests streaming for large files and alternate encodings.
+    internal readonly record struct ConfigSnapshot(GitObjectFormat Format, string? Text);
+
+    internal static async ValueTask<ConfigSnapshot> ReadConfigSnapshotAsync(
+        string gitDirectory,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var configPath = Path.Combine(gitDirectory, "config");
         if (!File.Exists(configPath))
         {
-            return GitObjectFormat.Sha1;
+            return new ConfigSnapshot(GitObjectFormat.Sha1, string.Empty);
         }
 
-        if (TryReadSmallObjectFormat(configPath, cancellationToken, out var smallFormat))
+        if (TryReadSmallConfig(configPath, cancellationToken, out var snapshot))
         {
-            return smallFormat;
+            return snapshot;
         }
 
         var state = new ObjectFormatParseState();
@@ -104,13 +113,13 @@ internal static class GitRepositoryDiscovery
                 static (line, parseState) => parseState.ProcessLine(line),
                 cancellationToken)
             .ConfigureAwait(false);
-        return state.Format ?? GitObjectFormat.Sha1;
+        return new ConfigSnapshot(state.Format ?? GitObjectFormat.Sha1, null);
     }
 
-    private static bool TryReadSmallObjectFormat(
+    private static bool TryReadSmallConfig(
         string path,
         CancellationToken cancellationToken,
-        out GitObjectFormat format)
+        out ConfigSnapshot snapshot)
     {
         const int maximumBytes = 8 * 1024;
         cancellationToken.ThrowIfCancellationRequested();
@@ -128,12 +137,21 @@ internal static class GitRepositoryDiscovery
         Span<byte> overflow = stackalloc byte[1];
         if (length == bytes.Length && RandomAccess.Read(handle, overflow, length) != 0)
         {
-            format = default;
+            snapshot = default;
+            return false;
+        }
+
+        var content = bytes[..length];
+        if (content.StartsWith(Encoding.Unicode.Preamble) ||
+            content.StartsWith(Encoding.BigEndianUnicode.Preamble) ||
+            content is [0, 0, 0xfe, 0xff, ..])
+        {
+            snapshot = default;
             return false;
         }
 
         var state = new ObjectFormatParseState();
-        var text = Encoding.UTF8.GetString(bytes[..length]);
+        var text = Encoding.UTF8.GetString(content);
         var remaining = text.AsSpan().TrimStart('\uFEFF');
         while (true)
         {
@@ -143,7 +161,7 @@ internal static class GitRepositoryDiscovery
             remaining = remaining[(newline + 1)..];
         }
         if (!remaining.IsEmpty) state.ProcessLine(remaining);
-        format = state.Format ?? GitObjectFormat.Sha1;
+        snapshot = new ConfigSnapshot(state.Format ?? GitObjectFormat.Sha1, text);
         return true;
     }
 

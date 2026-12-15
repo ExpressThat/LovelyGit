@@ -89,7 +89,7 @@ public sealed class NativeRemoteSyncPerformanceTests(ITestOutputHelper output)
         output.WriteLine($"ElapsedMs={elapsed.TotalMilliseconds:F2}");
         output.WriteLine($"AllocatedBytes={allocated:N0}");
         Assert.True(elapsed < TimeSpan.FromMilliseconds(150), $"Refreshes took {elapsed}.");
-        Assert.True(allocated < 4_000_000, $"Refreshes allocated {allocated:N0} bytes.");
+        Assert.True(allocated < 2_000_000, $"Refreshes allocated {allocated:N0} bytes.");
     }
 
     private static void SeedUnrelatedRefs(string repositoryPath, string commit, int count)

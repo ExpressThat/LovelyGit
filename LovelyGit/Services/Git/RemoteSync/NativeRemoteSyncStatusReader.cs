@@ -14,9 +14,10 @@ internal static class NativeRemoteSyncStatusReader
         var paths = await GitRepositoryDiscovery
             .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
             .ConfigureAwait(false);
-        var objectFormat = await GitRepositoryDiscovery
-            .ReadObjectFormatAsync(paths.GitDirectory, cancellationToken)
+        var config = await GitRepositoryDiscovery
+            .ReadConfigSnapshotAsync(paths.GitDirectory, cancellationToken)
             .ConfigureAwait(false);
+        var objectFormat = config.Format;
         var head = await GitHeadReader
             .ReadAsync(
                 paths.WorktreeGitDirectory,
@@ -32,7 +33,7 @@ internal static class NativeRemoteSyncStatusReader
         }
 
         var upstream = await GitBranchUpstreamConfigReader
-            .ReadForBranchAsync(paths.GitDirectory, branchName, cancellationToken)
+            .ReadForBranchAsync(paths.GitDirectory, branchName, cancellationToken, config.Text)
             .ConfigureAwait(false);
         if (upstream == null)
         {
