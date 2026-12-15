@@ -1,8 +1,10 @@
+using System.Security.Cryptography;
+
 namespace ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser.Refs;
 
 internal static class GitPackedRefDictionaryReader
 {
-    public static async Task ReadAsync(
+    public static async Task<string> ReadAsync(
         string path,
         GitObjectFormat objectFormat,
         Dictionary<string, GitRawRef> refs,
@@ -11,12 +13,17 @@ internal static class GitPackedRefDictionaryReader
         CancellationToken cancellationToken)
     {
         var state = new ParseState(objectFormat, refs, maxTags, tagCount);
+        using var hash = SHA256.Create();
+        await using var file = new FileStream(path, FileMode.Open, FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        await using var input = new CryptoStream(file, hash, CryptoStreamMode.Read, leaveOpen: true);
         await PooledTextLineReader.ReadAsync(
-                path,
+                input,
                 state,
                 static (line, parseState) => parseState.ProcessLine(line),
                 cancellationToken)
             .ConfigureAwait(false);
+        return Convert.ToHexString(hash.Hash!);
     }
 
     private sealed class ParseState(

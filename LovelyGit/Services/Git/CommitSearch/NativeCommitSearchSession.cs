@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Text;
 using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
-using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser.Refs;
 
 namespace ExpressThat.LovelyGit.Services.Git.CommitSearch;
 
@@ -15,7 +14,6 @@ internal sealed partial class NativeCommitSearchSession : IDisposable
     private readonly long? _afterUnixSeconds;
     private readonly long? _beforeUnixSeconds;
     private readonly int _resultLimit;
-    private readonly GitRefReader.RefFingerprint _refFingerprint;
     private readonly byte[] _queryUtf8;
     private readonly byte[] _authorUtf8;
     private readonly Stack<GitObjectId> _primaryHistory = [];
@@ -48,10 +46,6 @@ internal sealed partial class NativeCommitSearchSession : IDisposable
         _afterUnixSeconds = afterUnixSeconds;
         _beforeUnixSeconds = beforeUnixSeconds;
         _resultLimit = resultLimit;
-        _refFingerprint = GitRefReader.CreateFingerprint(
-            repository.GitDirectory,
-            repository.WorktreeGitDirectory,
-            objectFormat: repository.ObjectFormat);
         _queryUtf8 = Encoding.UTF8.GetBytes(query);
         _authorUtf8 = Encoding.UTF8.GetBytes(author);
         _directResult = directResult;
@@ -75,6 +69,7 @@ internal sealed partial class NativeCommitSearchSession : IDisposable
         int limit,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var normalizedQuery = query.Trim();
         var normalizedAuthor = author.Trim();
         var normalizedScope = scope.Trim();
@@ -83,6 +78,11 @@ internal sealed partial class NativeCommitSearchSession : IDisposable
             .ConfigureAwait(false);
         try
         {
+            if (!Directory.Exists(Path.Combine(repository.GitDirectory, "objects")))
+                throw new DirectoryNotFoundException("Git objects are unavailable. Check the repository folder.");
+            if (repository.RefFingerprint.Head.Length == 0)
+                throw new IOException("Git HEAD is missing or empty. Check the selected checkout.");
+
             var directResult = normalizedAuthor.Length == 0
                 && normalizedScope.Length == 0
                 && afterUnixSeconds == null
@@ -113,36 +113,6 @@ internal sealed partial class NativeCommitSearchSession : IDisposable
         }
     }
 
-    public bool Matches(
-        string repositoryPath,
-        string query,
-        string author,
-        string scope,
-        long? afterUnixSeconds,
-        long? beforeUnixSeconds,
-        int limit)
-    {
-        try
-        {
-            return string.Equals(_repositoryPath, Path.GetFullPath(repositoryPath), PathComparison)
-                && _query == query.Trim()
-                && _author == author.Trim()
-                && _scope == scope.Trim()
-                && _afterUnixSeconds == afterUnixSeconds
-                && _beforeUnixSeconds == beforeUnixSeconds
-                && _resultLimit == Math.Clamp(
-                    limit, 1, NativeCommitSearchReader.MaximumResultLimit)
-                && _refFingerprint == GitRefReader.CreateFingerprint(
-                    _repository.GitDirectory,
-                    _repository.WorktreeGitDirectory,
-                    objectFormat: _repository.ObjectFormat);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
-    }
-
     public async Task<CommitSearchResponse> ScanAsync(
         int maximumCommits,
         TimeSpan maximumDuration,
@@ -150,6 +120,7 @@ internal sealed partial class NativeCommitSearchSession : IDisposable
         int? responsiveMatchScanCount = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        cancellationToken.ThrowIfCancellationRequested();
         if (_directResult != null) return BuildDirectResponse();
         var scanLimit = Math.Max(1, maximumCommits);
         var startedAt = Stopwatch.GetTimestamp();

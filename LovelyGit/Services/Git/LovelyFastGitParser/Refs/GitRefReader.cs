@@ -4,19 +4,16 @@ internal static partial class GitRefReader
 {
     public const int DefaultTagLimit = 500;
 
-    private static async Task<Dictionary<string, GitRawRef>> LoadRefsCoreAsync(
+    private static async Task<Snapshot> LoadRefsCoreAsync(
         string gitDirectory,
         GitObjectFormat objectFormat,
         int maxTags,
+        IReadOnlyList<GitLooseRefFile> looseRefs,
+        string looseHash,
         CancellationToken cancellationToken)
     {
-        var refs = new Dictionary<string, GitRawRef>(StringComparer.Ordinal);
+        var refs = new Dictionary<string, GitRawRef>(looseRefs.Count, StringComparer.Ordinal);
         var tagCount = 0;
-        var looseRefs = await GitLooseRefFileEnumerator.ReadSummaryRefsAsync(
-            gitDirectory,
-            objectFormat,
-            maxTags,
-            cancellationToken).ConfigureAwait(false);
         foreach (var file in looseRefs)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -29,9 +26,10 @@ internal static partial class GitRefReader
         }
 
         var packedRefsPath = Path.Combine(gitDirectory, "packed-refs");
+        string? packedHash = null;
         if (File.Exists(packedRefsPath))
         {
-            await GitPackedRefDictionaryReader.ReadAsync(
+            packedHash = await GitPackedRefDictionaryReader.ReadAsync(
                     packedRefsPath,
                     objectFormat,
                     refs,
@@ -41,9 +39,9 @@ internal static partial class GitRefReader
                 .ConfigureAwait(false);
         }
 
-        await GitStashRefReader.LoadAsync(gitDirectory, objectFormat, refs, cancellationToken)
+        var stashHash = await GitStashRefReader.LoadAsync(gitDirectory, objectFormat, refs, cancellationToken)
             .ConfigureAwait(false);
-        return refs;
+        return new Snapshot(refs, new RefContents(looseHash, packedHash, stashHash));
     }
 
     public static Task<string?> ResolveHeadBranchNameAsync(

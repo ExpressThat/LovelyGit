@@ -12,74 +12,54 @@ internal static partial class GitRefReader
         string gitDirectory,
         GitObjectFormat objectFormat,
         int maxTags,
+        CancellationToken cancellationToken) =>
+        (await LoadSnapshotAsync(gitDirectory, objectFormat, maxTags, cancellationToken)
+            .ConfigureAwait(false)).Refs;
+
+    internal static async Task<Snapshot> LoadSnapshotAsync(
+        string gitDirectory,
+        GitObjectFormat objectFormat,
+        int maxTags,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var key = new CacheKey(Path.GetFullPath(gitDirectory), objectFormat, maxTags);
-        var fingerprint = CreateFingerprint(
-            key.GitDirectory,
-            maxTags: key.MaxTags,
-            objectFormat: key.ObjectFormat,
-            cancellationToken: cancellationToken);
+        var loose = await GitLooseRefFileEnumerator.ReadSummaryRefsAsync(
+            key.GitDirectory, objectFormat, maxTags, cancellationToken).ConfigureAwait(false);
+        var signature = HashLooseRefs(loose, cancellationToken);
+        var cached = GetCached(key);
+        if (cached != null && signature == cached.Snapshot.Contents.Loose &&
+            await FilesMatchAsync(key.GitDirectory, cached.Snapshot.Contents, cancellationToken)
+                .ConfigureAwait(false))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return cached.Snapshot;
+        }
+
+        var snapshot = await LoadRefsCoreAsync(
+            key.GitDirectory, objectFormat, maxTags, loose, signature, cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
-        if (TryGetCached(key, fingerprint, out var cached))
-        {
-            return cached;
-        }
-
-        var refs = await LoadRefsCoreAsync(
-                key.GitDirectory,
-                objectFormat,
-                maxTags,
-                cancellationToken)
-            .ConfigureAwait(false);
-        if (refs.Count <= MaximumCachedRefs)
-        {
-            Store(key, fingerprint, refs);
-        }
-
-        return refs;
+        if (snapshot.Refs.Count <= MaximumCachedRefs) Store(key, snapshot);
+        return snapshot;
     }
 
-    private static bool TryGetCached(
-        CacheKey key,
-        RefFingerprint fingerprint,
-        out IReadOnlyDictionary<string, GitRawRef> refs)
+    private static CacheEntry? GetCached(CacheKey key)
     {
         lock (CacheLock)
         {
-            if (Cache.TryGetValue(key, out var node) && node.Value.Fingerprint == fingerprint)
-            {
-                CacheLru.Remove(node);
-                CacheLru.AddLast(node);
-                refs = node.Value.Refs;
-                return true;
-            }
-
-            if (node != null)
-            {
-                Cache.Remove(key);
-                CacheLru.Remove(node);
-            }
+            if (!Cache.TryGetValue(key, out var node)) return null;
+            CacheLru.Remove(node);
+            CacheLru.AddLast(node);
+            return node.Value;
         }
-
-        refs = null!;
-        return false;
     }
 
-    private static void Store(
-        CacheKey key,
-        RefFingerprint fingerprint,
-        IReadOnlyDictionary<string, GitRawRef> refs)
+    private static void Store(CacheKey key, Snapshot snapshot)
     {
         lock (CacheLock)
         {
-            if (Cache.Remove(key, out var existing))
-            {
-                CacheLru.Remove(existing);
-            }
-
-            var node = CacheLru.AddLast(new CacheEntry(key, fingerprint, refs));
+            if (Cache.Remove(key, out var existing)) CacheLru.Remove(existing);
+            var node = CacheLru.AddLast(new CacheEntry(key, snapshot));
             Cache.Add(key, node);
             while (Cache.Count > MaximumCachedRepositories)
             {
@@ -90,60 +70,7 @@ internal static partial class GitRefReader
         }
     }
 
-    internal static RefFingerprint CreateFingerprint(
-        string gitDirectory,
-        string? worktreeGitDirectory = null,
-        int maxTags = DefaultTagLimit,
-        GitObjectFormat objectFormat = GitObjectFormat.Sha1,
-        CancellationToken cancellationToken = default)
-    {
-        var hash = new HashCode();
-        AddFile(Path.Combine(worktreeGitDirectory ?? gitDirectory, "HEAD"), ref hash);
-        AddFile(Path.Combine(gitDirectory, "packed-refs"), ref hash);
-        AddFile(Path.Combine(gitDirectory, "logs", "refs", "stash"), ref hash);
-        var count = 0;
-        foreach (var path in GitLooseRefFileEnumerator.EnumerateFingerprintPaths(
-                     gitDirectory,
-                     objectFormat,
-                     maxTags,
-                     cancellationToken))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            AddFile(path, ref hash);
-            count++;
-        }
-
-        return new RefFingerprint(hash.ToHashCode(), count);
-    }
-
-    private static void AddFile(string path, ref HashCode hash)
-    {
-        if (!File.Exists(path))
-        {
-            hash.Add(false);
-            return;
-        }
-
-        var info = new FileInfo(path);
-        hash.Add(path, GetPathComparer());
-        hash.Add(info.Length);
-        hash.Add(info.LastWriteTimeUtc.Ticks);
-    }
-
-    private static StringComparer GetPathComparer() =>
-        OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
-            ? StringComparer.OrdinalIgnoreCase
-            : StringComparer.Ordinal;
-
-    private readonly record struct CacheKey(
-        string GitDirectory,
-        GitObjectFormat ObjectFormat,
-        int MaxTags);
-
-    internal readonly record struct RefFingerprint(int Hash, int LooseRefCount);
-
-    private sealed record CacheEntry(
-        CacheKey Key,
-        RefFingerprint Fingerprint,
-        IReadOnlyDictionary<string, GitRawRef> Refs);
+    private readonly record struct CacheKey(string GitDirectory, GitObjectFormat ObjectFormat, int MaxTags);
+    private sealed record CacheEntry(CacheKey Key, Snapshot Snapshot);
+    internal readonly record struct Snapshot(IReadOnlyDictionary<string, GitRawRef> Refs, RefContents Contents);
 }

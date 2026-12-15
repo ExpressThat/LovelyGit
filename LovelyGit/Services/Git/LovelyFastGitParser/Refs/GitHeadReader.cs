@@ -29,7 +29,8 @@ internal static class GitHeadReader
         GitObjectFormat objectFormat,
         CancellationToken cancellationToken)
     {
-        var head = ReadHead(headGitDirectory, objectFormat, cancellationToken, out var reference);
+        var text = GitWorktreeMetadata.ReadHead(headGitDirectory, current: true, cancellationToken);
+        var head = ParseHead(text, objectFormat, out var reference);
         if (reference == null) return head;
         var target = await ResolveRefAsync(commonGitDirectory, reference, objectFormat, cancellationToken)
             .ConfigureAwait(false);
@@ -39,10 +40,9 @@ internal static class GitHeadReader
     // Resolve against the graph's existing refs, taking both the branch label
     // and the lookup key from the same worktree HEAD even during a checkout.
     internal static GitHeadState ReadForGraph(
-        string directory, GitObjectFormat format, IReadOnlyDictionary<string, GitRawRef> refs,
-        CancellationToken token)
+        string text, GitObjectFormat format, IReadOnlyDictionary<string, GitRawRef> refs)
     {
-        var head = ReadHead(directory, format, token, out var reference);
+        var head = ParseHead(text, format, out var reference);
         return reference != null && refs.TryGetValue(reference, out var value)
             ? head with { Target = value.Target }
             : head;
@@ -54,10 +54,8 @@ internal static class GitHeadReader
         return RepositoryRootCheck.IsValidSymbolicHead(text) ? BranchName(text) : null;
     }
 
-    private static GitHeadState ReadHead(
-        string directory, GitObjectFormat format, CancellationToken token, out string? reference)
+    private static GitHeadState ParseHead(string text, GitObjectFormat format, out string? reference)
     {
-        var text = GitWorktreeMetadata.ReadHead(directory, current: true, token);
         reference = null;
         if (!RepositoryRootCheck.IsValidSymbolicHead(text))
             return GitObjectId.TryParse(text, format, out var detached)
@@ -89,9 +87,10 @@ internal static class GitHeadReader
         if (File.Exists(looseRefPath))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            return GitLooseRefReader.TryReadObjectId(looseRefPath, objectFormat, out var looseId)
-                ? looseId
-                : null;
+            if (GitLooseRefReader.TryReadObjectId(looseRefPath, objectFormat, out var looseId))
+                return looseId;
+            // Existing malformed loose refs still mask their packed copies.
+            if (File.Exists(looseRefPath)) return null;
         }
 
         return await GitPackedRefLookup.FindAsync(

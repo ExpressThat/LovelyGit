@@ -7,27 +7,53 @@ internal static class GitLooseRefReader
         GitObjectFormat objectFormat,
         out GitObjectId id)
     {
-        Span<byte> buffer = stackalloc byte[128];
-        using var handle = File.OpenHandle(
-            path,
-            FileMode.Open,
-            FileAccess.Read,
-            FileShare.ReadWrite | FileShare.Delete,
-            FileOptions.SequentialScan);
-        var length = RandomAccess.Read(handle, buffer, 0);
-        Span<byte> overflow = stackalloc byte[1];
-        if (length == buffer.Length && RandomAccess.Read(handle, overflow, length) != 0)
+        try
         {
-            return GitObjectId.TryParse(
-                File.ReadAllText(path).AsSpan().Trim(),
-                objectFormat,
-                out id);
-        }
+            using var handle = File.OpenHandle(path, FileMode.Open, FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete, FileOptions.SequentialScan);
+            Span<byte> buffer = stackalloc byte[128];
+            var length = RandomAccess.Read(handle, buffer, 0);
+            if (length == buffer.Length && RandomAccess.GetLength(handle) > length)
+                return ReadPaddedId(handle, objectFormat, out id);
 
-        return GitObjectId.TryParseAscii(
-            TrimAsciiWhitespace(buffer[..length]),
-            objectFormat,
-            out id);
+            return GitObjectId.TryParseAscii(
+                TrimAsciiWhitespace(buffer[..length]), objectFormat, out id);
+        }
+        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
+        {
+            // Git may remove a loose ref after enumeration during pack-refs.
+            id = default;
+            return false;
+        }
+    }
+
+    private static bool ReadPaddedId(
+        Microsoft.Win32.SafeHandles.SafeFileHandle handle,
+        GitObjectFormat format,
+        out GitObjectId id)
+    {
+        // Keep the original handle so a rename cannot switch files mid-read.
+        using var stream = new FileStream(handle, FileAccess.Read, bufferSize: 1);
+        stream.Position = 0;
+        using var reader = new StreamReader(stream);
+        Span<char> chunk = stackalloc char[4096];
+        Span<char> target = stackalloc char[GitObjectId.GetTextLength(format)];
+        var written = 0;
+        int count;
+        while ((count = reader.Read(chunk)) != 0)
+        {
+            ReadOnlySpan<char> part = chunk[..count];
+            if (written == 0) part = part.TrimStart();
+            var take = Math.Min(part.Length, target.Length - written);
+            part[..take].CopyTo(target[written..]);
+            written += take;
+            if (!part[take..].IsWhiteSpace())
+            {
+                id = default;
+                return false;
+            }
+        }
+        return GitObjectId.TryParse(target[..written], format, out id);
     }
 
     private static ReadOnlySpan<byte> TrimAsciiWhitespace(ReadOnlySpan<byte> value)

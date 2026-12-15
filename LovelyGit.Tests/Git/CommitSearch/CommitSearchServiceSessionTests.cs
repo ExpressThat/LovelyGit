@@ -6,7 +6,7 @@ using LovelyGit.Tests.Git.Branches;
 
 namespace LovelyGit.Tests.Git.CommitSearch;
 
-public sealed class CommitSearchServiceSessionTests
+public sealed partial class CommitSearchServiceSessionTests
 {
     private const int CommitCount = 66;
     private static readonly RepositoryTemplate<bool> Template = new(
@@ -42,6 +42,71 @@ public sealed class CommitSearchServiceSessionTests
             await WaitForNoRetainedSessionsAsync(service);
             Assert.Equal(0, service.RetainedSessionCount);
             Assert.False(service.ExpirationScheduled);
+        }
+        finally
+        {
+            TemporaryGitDirectory.Delete(directory);
+        }
+    }
+
+    [Fact]
+    public async Task DeepSearchUsesTheNewCheckoutWhenTheSavedPathIsRepointed()
+    {
+        var (directory, _) = Template.CreateCopy("lovelygit-search-repoint-");
+        try
+        {
+            var admin = directory.CreateSubdirectory(Path.Combine(".git", "worktrees", "linked"));
+            File.WriteAllText(Path.Combine(admin.FullName, "HEAD"), "ref: refs/heads/master\n");
+            File.WriteAllText(Path.Combine(admin.FullName, "commondir"), "../..\n");
+            var selected = directory.CreateSubdirectory("linked");
+            var marker = Path.Combine(selected.FullName, ".git");
+            File.WriteAllText(marker, "gitdir: ../.git/worktrees/linked\n");
+            using var service = new CommitSearchService();
+            var id = Guid.NewGuid();
+            var initial = await SearchAsync(service, id, selected.FullName, deep: false);
+            Assert.True(initial.IsPartial);
+            Assert.Equal("newest session needle", Assert.Single(initial.Results).Subject);
+
+            InitializedRepositoryTemplate.CopyInto(directory.CreateSubdirectory("replacement"));
+            File.WriteAllText(marker, "gitdir: ../replacement/.git\n");
+            var current = await SearchAsync(service, id, selected.FullName, deep: true);
+
+            Assert.Empty(current.Results);
+            Assert.Equal(1, current.ScannedCommitCount);
+            Assert.False(current.IsPartial);
+            Assert.Equal(0, service.RetainedSessionCount);
+            Assert.Equal("gitdir: ../replacement/.git\n", File.ReadAllText(marker));
+        }
+        finally
+        {
+            TemporaryGitDirectory.Delete(directory);
+        }
+    }
+
+    [Fact]
+    public async Task MissingLinkedFolderCannotResumeASearchFromSurvivingMetadata()
+    {
+        var (directory, _) = Template.CreateCopy("lovelygit-search-offline-");
+        try
+        {
+            var selected = directory.CreateSubdirectory("linked");
+            File.WriteAllText(Path.Combine(selected.FullName, ".git"), "gitdir: ../.git\n");
+            using var service = new CommitSearchService();
+            var id = Guid.NewGuid();
+            var initial = await SearchAsync(service, id, selected.FullName, deep: false);
+            Assert.True(initial.IsPartial);
+            var away = Path.Combine(directory.FullName, "offline");
+            Directory.Move(selected.FullName, away);
+            await Assert.ThrowsAnyAsync<IOException>(() =>
+                SearchAsync(service, id, selected.FullName, deep: true));
+            Assert.False(Directory.Exists(selected.FullName));
+            Assert.Equal(0, service.RetainedSessionCount);
+            Assert.False(service.ExpirationScheduled);
+
+            Directory.Move(away, selected.FullName);
+            var retry = await SearchAsync(service, id, selected.FullName, deep: true);
+            Assert.Equal(CommitCount, retry.ScannedCommitCount);
+            Assert.Equal("newest session needle", Assert.Single(retry.Results).Subject);
         }
         finally
         {

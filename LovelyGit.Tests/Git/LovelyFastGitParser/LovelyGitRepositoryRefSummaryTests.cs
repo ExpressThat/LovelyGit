@@ -136,10 +136,10 @@ public sealed class LovelyGitRepositoryRefSummaryTests
         var paths = await GitRepositoryDiscovery.ResolveRepositoryPathsAsync(
             temporary.Path,
             CancellationToken.None);
-        var first = GitRefReader.CreateFingerprint(paths.GitDirectory);
+        var first = await GitRefReader.CreateFingerprintAsync(paths.GitDirectory);
 
         await temporary.RunGitAsync(["checkout", "--detach", "HEAD"]);
-        var detached = GitRefReader.CreateFingerprint(paths.GitDirectory);
+        var detached = await GitRefReader.CreateFingerprintAsync(paths.GitDirectory);
 
         Assert.NotEqual(first, detached);
     }

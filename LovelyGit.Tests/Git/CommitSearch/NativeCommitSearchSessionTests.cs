@@ -68,8 +68,8 @@ public sealed class NativeCommitSearchSessionTests
         using var session = await OpenAsync(repository, "initial");
         await CommitAsync(repository, "repository changed");
 
-        Assert.False(session.Matches(
-            repository.Path, "initial", string.Empty, string.Empty, null, null, 10));
+        Assert.False(await session.MatchesAsync(
+            repository.Path, "initial", string.Empty, string.Empty, null, null, 10, default));
     }
 
     private static Task<NativeCommitSearchSession> OpenAsync(

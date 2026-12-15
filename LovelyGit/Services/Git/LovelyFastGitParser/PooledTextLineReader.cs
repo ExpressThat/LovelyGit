@@ -15,14 +15,26 @@ internal static class PooledTextLineReader
         int bufferSize = DefaultBufferSize)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(bufferSize);
+        await using var stream = new FileStream(
+            path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete,
+            bufferSize, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        await ReadAsync(stream, state, processLine, cancellationToken, bufferSize, 1024).ConfigureAwait(false);
+    }
+
+    public static async Task ReadAsync<TState>(
+        Stream stream,
+        TState state,
+        ReadOnlySpanAction<char, TState> processLine,
+        CancellationToken cancellationToken,
+        int bufferSize = DefaultBufferSize,
+        int readerBufferSize = DefaultBufferSize)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(bufferSize);
         var buffer = ArrayPool<char>.Shared.Rent(bufferSize);
         StringBuilder? pending = null;
         try
         {
-            await using var stream = new FileStream(
-                path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete,
-                bufferSize, FileOptions.Asynchronous | FileOptions.SequentialScan);
-            using var reader = new StreamReader(stream);
+            using var reader = new StreamReader(stream, bufferSize: readerBufferSize, leaveOpen: true);
             int read;
             while ((read = await reader.ReadAsync(
                        buffer.AsMemory(0, bufferSize), cancellationToken).ConfigureAwait(false)) > 0)

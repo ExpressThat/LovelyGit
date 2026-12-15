@@ -1,4 +1,5 @@
 using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser.Refs;
+using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser.Worktrees;
 using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser.CommitGraph;
 
 namespace ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
@@ -50,6 +51,7 @@ internal sealed partial class LovelyGitRepository : IDisposable
     public GitObjectFormat ObjectFormat { get; }
     public GitObjectId? HeadTarget { get; }
     public string? CurrentBranchName { get; }
+    internal GitRefReader.RefFingerprint RefFingerprint { get; private init; }
     public IReadOnlyList<string> RemotePrefixes => _remotePrefixes;
     internal bool IsCommitGraphInitialized => _commitGraphInitialized;
     internal bool HasCommitGraph => GetCommitGraph() != null;
@@ -61,14 +63,15 @@ internal sealed partial class LovelyGitRepository : IDisposable
         var gitDirectory = paths.GitDirectory;
         var objectFormat = await GitRepositoryDiscovery.ReadObjectFormatAsync(gitDirectory, cancellationToken)
             .ConfigureAwait(false);
-        var rawRefs = await GitRefReader.LoadRefsAsync(
+        var snapshot = await GitRefReader.LoadSnapshotAsync(
                 gitDirectory,
                 objectFormat,
                 GitRefReader.DefaultTagLimit,
                 cancellationToken)
             .ConfigureAwait(false);
-        var head = GitHeadReader.ReadForGraph(
-            paths.WorktreeGitDirectory, objectFormat, rawRefs, cancellationToken);
+        var rawRefs = snapshot.Refs;
+        var text = GitWorktreeMetadata.ReadHead(paths.WorktreeGitDirectory, current: true, cancellationToken);
+        var head = GitHeadReader.ReadForGraph(text, objectFormat, rawRefs);
         var objectStore = new GitObjectStore(gitDirectory, objectFormat);
 
         var refsByFullName = new Dictionary<string, GitRef>(rawRefs.Count, StringComparer.Ordinal);
@@ -126,7 +129,10 @@ internal sealed partial class LovelyGitRepository : IDisposable
             head.BranchName,
             refsByFullName,
             refsByCommit,
-            remotePrefixes.Order(StringComparer.Ordinal).ToArray());
+            remotePrefixes.Order(StringComparer.Ordinal).ToArray())
+        {
+            RefFingerprint = new GitRefReader.RefFingerprint(snapshot.Contents, text),
+        };
     }
 
     public async Task<GitTreeComparison> GetChangedTreeFilesAsync(

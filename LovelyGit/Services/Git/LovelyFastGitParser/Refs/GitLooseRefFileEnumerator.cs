@@ -1,3 +1,5 @@
+using System.Buffers;
+
 namespace ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser.Refs;
 
 internal static class GitLooseRefFileEnumerator
@@ -14,7 +16,7 @@ internal static class GitLooseRefFileEnumerator
         var paths = EnumeratePaths(refsDirectory, "heads")
             .Concat(EnumeratePaths(refsDirectory, "remotes"))
             .ToArray();
-        var refs = new List<GitLooseRefFile>(paths.Length + Math.Max(0, maxTags));
+        var refs = new List<GitLooseRefFile>(paths.Length);
         await ReadPathsAsync(refsDirectory, paths, objectFormat, refs, cancellationToken)
             .ConfigureAwait(false);
         await ReadTagsAsync(
@@ -37,33 +39,53 @@ internal static class GitLooseRefFileEnumerator
 
     private static async Task ReadPathsAsync(
         string refsDirectory,
-        string[] paths,
+        IReadOnlyList<string> paths,
         GitObjectFormat objectFormat,
         List<GitLooseRefFile> refs,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        int limit = int.MaxValue)
     {
-        if (paths.Length == 0) return;
-        var parsed = new GitLooseRefFile?[paths.Length];
-        var options = new ParallelOptions
+        if (paths.Count == 0) return;
+        cancellationToken.ThrowIfCancellationRequested();
+        if (paths.Count == 1)
         {
-            CancellationToken = cancellationToken,
-            MaxDegreeOfParallelism = MaxConcurrentReads,
-        };
-        await Task.Run(
-                () => Parallel.For(0, paths.Length, options, index =>
-                {
-                    var path = paths[index];
-                    if (GitLooseRefReader.TryReadObjectId(path, objectFormat, out var target))
-                    {
-                        parsed[index] = CreateRef(refsDirectory, path, target);
-                    }
-                }),
-                cancellationToken)
-            .ConfigureAwait(false);
-        foreach (var reference in parsed)
-        {
-            if (reference is { } value) refs.Add(value);
+            if (ReadOne(paths[0]) is { } item) refs.Add(item);
+            return;
         }
+
+        // Keep enumeration order independent of which file opened first.
+        var parsed = ArrayPool<GitLooseRefFile?>.Shared.Rent(paths.Count);
+        try
+        {
+            await Parallel.ForAsync(
+                0, paths.Count,
+                new ParallelOptions
+                {
+                    CancellationToken = cancellationToken,
+                    MaxDegreeOfParallelism = MaxConcurrentReads,
+                },
+                (index, _) =>
+                {
+                    parsed[index] = ReadOne(paths[index]);
+                    return ValueTask.CompletedTask;
+                }).ConfigureAwait(false);
+
+            refs.EnsureCapacity(refs.Count + Math.Min(paths.Count, limit));
+            for (var index = 0; index < paths.Count && limit > 0; index++)
+            {
+                if (parsed[index] is not { } value) continue;
+                refs.Add(value);
+                limit--;
+            }
+        }
+        finally
+        {
+            ArrayPool<GitLooseRefFile?>.Shared.Return(parsed, clearArray: true);
+        }
+
+        GitLooseRefFile? ReadOne(string path) =>
+            GitLooseRefReader.TryReadObjectId(path, objectFormat, out var target)
+                ? CreateRef(refsDirectory, path, target) : null;
     }
 
     private static async Task ReadTagsAsync(
@@ -75,51 +97,17 @@ internal static class GitLooseRefFileEnumerator
     {
         if (limit == 0) return;
         using var paths = EnumeratePaths(refsDirectory, "tags").GetEnumerator();
-        var validCount = 0;
-        while (validCount < limit)
+        var remaining = limit;
+        while (remaining > 0 && paths.MoveNext())
         {
-            var batchSize = Math.Clamp(limit - validCount, MaxConcurrentReads, 512);
-            var batch = new List<string>(batchSize);
+            var batchSize = Math.Clamp(remaining, MaxConcurrentReads, 512);
+            var batch = new List<string>(batchSize) { paths.Current };
             while (batch.Count < batchSize && paths.MoveNext()) batch.Add(paths.Current);
-            if (batch.Count == 0) return;
-
-            var parsed = new List<GitLooseRefFile>(batch.Count);
-            await ReadPathsAsync(
-                    refsDirectory,
-                    batch.ToArray(),
-                    objectFormat,
-                    parsed,
-                    cancellationToken)
+            var before = refs.Count;
+            await ReadPathsAsync(refsDirectory, batch, objectFormat, refs, cancellationToken, remaining)
                 .ConfigureAwait(false);
-            foreach (var reference in parsed)
-            {
-                if (validCount++ >= limit) return;
-                refs.Add(reference);
-            }
+            remaining -= refs.Count - before;
         }
-    }
-
-    public static IEnumerable<string> EnumerateFingerprintPaths(
-        string gitDirectory,
-        GitObjectFormat objectFormat,
-        int maxTags,
-        CancellationToken cancellationToken = default)
-    {
-        var refsDirectory = Path.Combine(gitDirectory, "refs");
-        foreach (var path in EnumeratePaths(refsDirectory, "heads")) yield return path;
-        foreach (var path in EnumeratePaths(refsDirectory, "remotes")) yield return path;
-        foreach (var reference in EnumerateNamespace(
-                     refsDirectory,
-                     "tags",
-                     objectFormat,
-                     Math.Max(0, maxTags),
-                     cancellationToken))
-        {
-            yield return reference.Path;
-        }
-
-        var stashPath = Path.Combine(refsDirectory, "stash");
-        if (File.Exists(stashPath)) yield return stashPath;
     }
 
     public static IEnumerable<GitLooseRefFile> Enumerate(
@@ -158,11 +146,8 @@ internal static class GitLooseRefFileEnumerator
         CancellationToken cancellationToken)
     {
         if (limit == 0) yield break;
-        var directory = Path.Combine(refsDirectory, name);
-        if (!Directory.Exists(directory)) yield break;
-
         var count = 0;
-        foreach (var path in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories))
+        foreach (var path in EnumeratePaths(refsDirectory, name))
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (!GitLooseRefReader.TryReadObjectId(path, objectFormat, out var target)) continue;
@@ -176,6 +161,7 @@ internal static class GitLooseRefFileEnumerator
         var directory = Path.Combine(refsDirectory, name);
         return Directory.Exists(directory)
             ? Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories)
+                .Where(static path => !path.EndsWith(".lock", StringComparison.Ordinal))
             : [];
     }
 

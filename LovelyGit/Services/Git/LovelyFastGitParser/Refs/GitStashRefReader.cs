@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Security.Cryptography;
 
 namespace ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser.Refs;
 
@@ -8,7 +9,7 @@ internal static class GitStashRefReader
 {
     private const int BlockSize = 64 * 1024;
 
-    public static async Task LoadAsync(
+    public static async Task<string?> LoadAsync(
         string gitDirectory,
         GitObjectFormat format,
         Dictionary<string, GitRawRef> refs,
@@ -16,21 +17,22 @@ internal static class GitStashRefReader
     {
         token.ThrowIfCancellationRequested();
         var path = Path.Combine(gitDirectory, "logs", "refs", "stash");
-        if (!File.Exists(path)) return;
+        if (!File.Exists(path)) return null;
 
         var targets = new List<GitObjectId>();
+        string digest;
         try
         {
-            await ReadTargetsAsync(path, format, targets, token).ConfigureAwait(false);
+            digest = await ReadTargetsAsync(path, format, targets, token).ConfigureAwait(false);
         }
         catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
         {
             // The last stash may have been dropped since discovery.
-            return;
+            return null;
         }
 
         token.ThrowIfCancellationRequested();
-        if (targets.Count == 0) return;
+        if (targets.Count == 0) return digest;
         refs.EnsureCapacity(checked(refs.Count + targets.Count));
         for (var index = 0; index < targets.Count; index++)
         {
@@ -39,15 +41,17 @@ internal static class GitStashRefReader
             // An explicit loose or packed stash tip takes precedence.
             refs.TryAdd(name, new GitRawRef(targets[^(index + 1)], null, RequiresPeeling: false));
         }
+        return digest;
     }
 
-    private static async Task ReadTargetsAsync(
+    private static async Task<string> ReadTargetsAsync(
         string path, GitObjectFormat format, List<GitObjectId> targets, CancellationToken token)
     {
         await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read,
             FileShare.ReadWrite | FileShare.Delete, bufferSize: 1,
             FileOptions.Asynchronous | FileOptions.SequentialScan);
         var remaining = stream.Length;
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         var buffer = ArrayPool<byte>.Shared.Rent(BlockSize);
         try
         {
@@ -57,9 +61,11 @@ internal static class GitStashRefReader
             {
                 var count = (int)Math.Min(remaining, BlockSize);
                 await stream.ReadExactlyAsync(buffer.AsMemory(0, count), token).ConfigureAwait(false);
+                hash.AppendData(buffer.AsSpan(0, count));
                 reader.Append(buffer.AsSpan(0, count), token);
                 remaining -= count;
             }
+            return Convert.ToHexString(hash.GetHashAndReset());
         }
         finally
         {

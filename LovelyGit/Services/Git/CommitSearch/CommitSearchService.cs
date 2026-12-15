@@ -47,41 +47,35 @@ internal sealed class CommitSearchService : IDisposable
         int limit,
         bool deep)
     {
-        var source = new CancellationTokenSource();
+        CancellationTokenSource source;
         CancellationTokenSource? previous;
         NativeCommitSearchSession? session = null;
-        NativeCommitSearchSession? discardedSession = null;
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
+            source = new CancellationTokenSource();
             _activeSearches.Remove(repositoryId, out previous);
             _activeSearches[repositoryId] = source;
             if (_retainedSessions.Remove(repositoryId, out var retained))
             {
-                if (deep && retained.Session.Matches(
-                    repositoryPath,
-                    query,
-                    author,
-                    scope,
-                    afterUnixSeconds,
-                    beforeUnixSeconds,
-                    limit))
-                {
-                    session = retained.Session;
-                }
-                else
-                {
-                    discardedSession = retained.Session;
-                }
-
+                session = retained.Session;
                 ScheduleExpirationLocked();
             }
         }
 
-        previous?.Cancel();
-        discardedSession?.Dispose();
         try
         {
+            CancelIfActive(previous);
+            // The caller owns the removed session. Never hold the service
+            // lock during repository I/O or block cancellation in another tab.
+            if (session != null && (!deep || !await session.MatchesAsync(
+                repositoryPath, query, author, scope, afterUnixSeconds, beforeUnixSeconds, limit,
+                source.Token).ConfigureAwait(false)))
+            {
+                session.Dispose();
+                session = null;
+            }
+            source.Token.ThrowIfCancellationRequested();
             session ??= await NativeCommitSearchSession.OpenAsync(
                 repositoryPath, query, author, scope, afterUnixSeconds, beforeUnixSeconds, limit, source.Token)
                 .ConfigureAwait(false);
@@ -95,6 +89,7 @@ internal sealed class CommitSearchService : IDisposable
                 source.Token,
                 deep ? null : NativeCommitSearchReader.DefaultResponsiveMatchScanCount)
                 .ConfigureAwait(false);
+            source.Token.ThrowIfCancellationRequested();
             if (response.IsPartial && TryRetain(repositoryId, source, session))
             {
                 session = null;
@@ -117,6 +112,14 @@ internal sealed class CommitSearchService : IDisposable
         }
     }
 
+    private static void CancelIfActive(CancellationTokenSource? source)
+    {
+        // A completed search can dispose its source after removal from the
+        // active map and before a replacement or cancellation signals it.
+        try { source?.Cancel(); }
+        catch (ObjectDisposedException) { }
+    }
+
     public void Cancel(Guid repositoryId)
     {
         CancellationTokenSource? activeSearch;
@@ -132,7 +135,7 @@ internal sealed class CommitSearchService : IDisposable
             ScheduleExpirationLocked();
         }
 
-        activeSearch?.Cancel();
+        CancelIfActive(activeSearch);
         retainedSession?.Dispose();
     }
 
@@ -154,7 +157,7 @@ internal sealed class CommitSearchService : IDisposable
         _expirationTimer.Dispose();
         foreach (var search in searches)
         {
-            search.Cancel();
+            CancelIfActive(search);
         }
         foreach (var session in sessions)
         {

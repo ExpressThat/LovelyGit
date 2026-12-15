@@ -30,3 +30,21 @@
 - The pooled buffer is returned on success, failure or cancellation. The temporary list holds one object ID per valid record for newest-first numbering. Its size scales with entry count. The parser carries at most one split hash between blocks. The graph still needs the final names and targets.
 - The raw dictionary already supplies one entry per full ref name. Within each kind, removing a constant namespace prefix preserves uniqueness. Checking the list of labels on each insertion made a shared commit quadratic. The graph now appends each label once and uses two stable passes to put stash tips before ordinary branches. HEAD retains first position and duplicate tips are still visited once.
 - Tests cover malformed entries, a writer holding the log open, an exclusive file lock followed by retry, split delimiters and hashes, SHA-256, tags, cancellation and ordered reporting of missing objects.
+
+## Reference cache validation and resumed searches
+
+**Validate cached refs and resumed searches against the selected checkout** follows `f7ec5698`. Equal file sizes and modification times previously allowed replaced refs to keep their old targets. Native opens now use the parsed loose names and IDs together with SHA-256 digests of the packed file and stash log. The parser computes those digests from the bytes it actually consumes. Search retains this signature plus the HEAD text from the same open. It resolves the saved checkout and common directory again before continuing. No repository I/O runs inside the search service lock.
+
+`RefSnapshotPerformanceTests` makes five warm cache checks against a disposable checkout with 4,000 branches through `PackedRefFixture` and 500 loose tags. Each check must return the same dictionary. The other case reads one loose ref with 2 MiB of whitespace and a split hash.
+
+| Windows Debug sample | Before | After |
+| --- | ---: | ---: |
+| Five warm checks | 370.80 ms | 46.48 ms |
+| Warm check allocation, total | 1,340,440 bytes | 1,336,264 bytes |
+| Padded ref allocation | 8,429,808 bytes | 3,552 bytes |
+
+The first implementation allocated 1,832,960 bytes for five warm checks. Returning the parallel parse buffer to the pool, adding tag batches directly to the result list and avoiding a second file buffer brought allocation back near the original level. Two full gates measured 49.37 and 49.54 ms, with 1,316,104 and 1,276,584 bytes allocated.
+
+- The four-repository and 10,000-ref admission limits remain unchanged. Validating a cache entry reads packed and stash bytes, so the cost scales with their size and storage speed. The warm fixture does not measure a network volume or a large stash history. A changed packed file can require another read to parse its new entries.
+- Loose ref validation uses the existing 32-worker cap and at most the requested number of valid loose tags. Temporary lock files are ignored. A vanished file leaves the rest of the scan usable. Access errors still propagate, and a later retry can succeed.
+- Rewinding a loose or packed branch between the initial and deep searches in a 66-commit fixture removed the obsolete match and scanned the remaining 65 commits. Separate cases cover repointed and disconnected worktrees, unavailable metadata, interrupted reads, cancellation and retry.
