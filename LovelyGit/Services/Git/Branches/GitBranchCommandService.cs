@@ -93,10 +93,16 @@ internal sealed partial class GitBranchCommandService
         string operationName,
         IReadOnlyList<string> arguments,
         string recoveryHint,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? remote = null,
+        GitTransfer transfer = GitTransfer.Push)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var paths = await resolve(cancellationToken).ConfigureAwait(false);
+        var paths = remote == null
+            ? await resolve(cancellationToken).ConfigureAwait(false)
+            : await GitRemoteDestination.ResolveAsync(
+                resolve, remote, transfer, _operations.ReadTransferConfigAsync, cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
         await _operations.ExecuteRequiredBufferedAsync(
             operationName,
             arguments,

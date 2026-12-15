@@ -23,7 +23,7 @@ internal sealed partial class GitBranchCommandService
             "Push branch",
             ["push", "--set-upstream", remote, $"refs/heads/{branch}:refs/heads/{branch}"],
             "Check authentication, remote permissions, and whether the remote branch has diverged.",
-            cancellationToken);
+            cancellationToken, remote);
     }
 
     public Task PullBranchAsync(
@@ -35,7 +35,7 @@ internal sealed partial class GitBranchCommandService
             "Pull branch",
             ["pull", "--ff-only", "origin", NormalizeBranchName(branchName)],
             "Resolve local divergence or choose a merge/rebase pull strategy.",
-            cancellationToken);
+            cancellationToken, "origin", GitTransfer.Pull);
 
     public Task DeleteRemoteBranchAsync(
         ResolveSavedCheckout resolve,
@@ -48,7 +48,7 @@ internal sealed partial class GitBranchCommandService
             "Delete remote branch",
             ["push", "--quiet", "--delete", remote, $"refs/heads/{branch}"],
             "Check authentication, remote permissions, and whether the remote branch still exists.",
-            cancellationToken);
+            cancellationToken, remote);
     }
 
     public Task SetBranchUpstreamAsync(

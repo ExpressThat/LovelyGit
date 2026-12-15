@@ -8,13 +8,19 @@ internal sealed class GitTagCommandService
         string operation, IReadOnlyList<string> arguments, string directory, string hint, CancellationToken token);
 
     private readonly RunGit _runGit;
+    private readonly GitRemoteDestination.ReadConfig _readConfig;
 
     public GitTagCommandService(GitOperationService operations)
     {
         _runGit = operations.ExecuteRequiredBufferedAsync;
+        _readConfig = operations.ReadTransferConfigAsync;
     }
 
-    internal GitTagCommandService(RunGit runGit) => _runGit = runGit;
+    internal GitTagCommandService(RunGit runGit)
+    {
+        _runGit = runGit;
+        _readConfig = new GitCliService().ReadTransferConfigAsync;
+    }
 
     public async Task CreateTagAsync(
         ResolveSavedCheckout resolve,
@@ -75,7 +81,7 @@ internal sealed class GitTagCommandService
             "Push tag",
             ["push", remote, $"refs/tags/{name}:refs/tags/{name}"],
             "Check authentication, remote permissions, and whether the remote tag already differs.",
-            cancellationToken);
+            cancellationToken, remote);
     }
 
     public Task DeleteRemoteTagAsync(
@@ -91,7 +97,7 @@ internal sealed class GitTagCommandService
             "Delete remote tag",
             ["push", remote, "--delete", $"refs/tags/{name}"],
             "Check authentication, remote permissions, and whether the remote tag still exists.",
-            cancellationToken);
+            cancellationToken, remote);
     }
 
     private async Task RunAsync(
@@ -99,10 +105,14 @@ internal sealed class GitTagCommandService
         string operationName,
         IReadOnlyList<string> arguments,
         string recoveryHint,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? remote = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var paths = await resolve(cancellationToken).ConfigureAwait(false);
+        var paths = remote == null
+            ? await resolve(cancellationToken).ConfigureAwait(false)
+            : await GitRemoteDestination.ResolveAsync(
+                resolve, remote, GitTransfer.Push, _readConfig, cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
         await _runGit(
             operationName,

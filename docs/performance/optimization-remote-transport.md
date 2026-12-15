@@ -14,3 +14,28 @@
 - Suppressed unused successful Pull output and raised only Pull's bounded parallel checkout from four to eight workers. A rotated direct median falls from 1,921.9 to 1,436.3 ms and the compiled desktop from 6,337.4 to 5,673.1 ms; twelve workers and the Windows wrapper were rejected for poor speed/memory trade-offs (current pull-parallelism checkpoint).
 - Suppressed stale remote-status failures after leaving a repository and made missing-repository status lookup explicitly nullable. The real desktop now reaches New Tab with clean page-error and error-console gates even when the superseded request rejects; direct data/resolver and frontend stale-request regressions are covered. Two final backend gates pass all 976 tests in 50.37 and 49.63 seconds (current remote-transfer checkpoint).
 - Suppressed redundant successful `git push --delete` output for remote-branch deletion while preserving stderr failure diagnostics. Alternating local-bare-remote samples improved from 191.0 to 184.2 ms average; the compiled desktop paints protected feedback in 36.1 ms, succeeds in 263.7 ms, and removes the authoritative ref in 313.7 ms without changing local state (current remote-delete checkpoint).
+
+## Verify transfer destinations
+
+**Reject missing remotes before Git can interpret their names as folders** follows `3b2c8c9f`.
+
+Ten Windows regression cases used a private checkout, a bare remote and a different bare repository in a subfolder named `origin`. After renaming the configured remote, the old commands pushed branches and tags into the subfolder, deleted refs from it or wrote `FETCH_HEAD`. The failures also affected implicit push and pull with a stale branch remote. The new checks reject those requests before starting the transfer. Tests inspect refs, HEAD, the index, local edits and the absence of a fetch result.
+
+For an explicitly named remote, a pooled native scan can verify a straightforward local URL. Default selection, included settings and ambiguous syntax use one read-only Git configuration process. Git then performs the transfer under its original remote name and handles refspecs, push URLs and authentication. The fallback holds Git's configuration output and a temporary map for the duration of verification. It does not put configuration output in the user-facing error or a persistent cache.
+
+The service checks the saved checkout twice and compares SHA-256 digests of the common and per-worktree config files across that check. A same-size URL change with a restored timestamp stops the operation. This is a preflight check. It cannot lock out other clients after the last read, or detect every concurrent edit of an external include or global config.
+
+### Named remote cost
+
+`VerifyNamedDestinationDoesNotBuildAListOfUnrelatedRemotes` checks the last of 10,000 added remotes plus origin. It uses a stable test checkout resolver and rejects any attempt to start a config process. The measurement includes the two digest passes, parsing and path comparison. It excludes database access, the desktop bridge and the transfer. The earlier commands performed no destination check.
+
+| Windows Debug | Time per check | Allocated bytes |
+| --- | ---: | ---: |
+| Stream hashing, focused 1 | 21.00 ms | 68,088 |
+| Stream hashing, focused 2 | 24.70 ms | 79,008 |
+| Pooled 64 KiB reads, focused 1 | 10.17 ms | 187,104 |
+| Pooled 64 KiB reads, focused 2 | 9.88 ms | 134,008 |
+| Pooled reads, full suite 1 | 9.17 ms | 67,960 |
+| Pooled reads, full suite 2 | 9.56 ms | 68,144 |
+
+Large files now use incremental hashing with a cleared 64 KiB rental. Small files keep the stream implementation. Pool availability affects process-wide allocations. The gate caps the warmed check at 250,000 bytes. Reading all remote models in the two full runs allocated about 3.86 MB. The full 1,818-test gates took 63.89 and 59.99 seconds.

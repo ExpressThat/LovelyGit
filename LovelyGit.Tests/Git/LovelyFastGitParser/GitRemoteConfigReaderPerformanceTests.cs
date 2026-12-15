@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Text;
+using ExpressThat.LovelyGit.Services.Git.Cli;
+using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser.Remotes;
 using Xunit.Abstractions;
 
@@ -8,6 +10,26 @@ namespace LovelyGit.Tests.Git.LovelyFastGitParser;
 [Collection(PerformanceTestCollection.Name)]
 public sealed class GitRemoteConfigReaderPerformanceTests(ITestOutputHelper output)
 {
+    [Fact]
+    public async Task VerifyNamedDestinationDoesNotBuildAListOfUnrelatedRemotes()
+    {
+        using var fixture = await RemoteConfigFixture.CreateAsync(10_000);
+        var paths = new GitRepositoryPaths(fixture.Path, fixture.Path, fixture.Path);
+        ValueTask<GitRepositoryPaths> Verify() => GitRemoteDestination.ResolveAsync(
+            _ => ValueTask.FromResult(paths), "remote-09999", GitTransfer.Push,
+            (_, _) => throw new InvalidOperationException("Unexpected config process"), default);
+
+        Assert.Equal(paths, await Verify());
+        var before = GC.GetTotalAllocatedBytes(true);
+        var start = Stopwatch.GetTimestamp();
+        var target = await Verify();
+        var elapsed = Stopwatch.GetElapsedTime(start);
+        var allocated = GC.GetTotalAllocatedBytes(true) - before;
+        output.WriteLine($"Verified remote: {elapsed.TotalMilliseconds:F2} ms, {allocated:N0} bytes");
+        Assert.Equal(paths, target);
+        Assert.True(allocated < 250_000, $"One destination check allocated {allocated:N0} bytes.");
+    }
+
     [Fact]
     public async Task ReadPrimaryRemoteUrlAsync_HandlesLargeConfigWithinRefreshBudget()
     {

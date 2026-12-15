@@ -37,7 +37,7 @@ Repeated remote pack replacement also remains bounded. Twelve real Fetch operati
 
 Fetch, Pull, and Push now await their native Git process instead of reporting success after dispatch. With a deterministic 3.1-second local transport delay, their controls painted disabled in 1-5 ms and remained protected for 3.37-3.50 seconds until Git actually completed.
 
-Successful remote operations now invalidate the active graph directly instead of waiting for the repository watcher. Pull-to-local-ref presentation fell from 186 ms after completion to 5 ms, and fetched remote refs appeared 12 ms after completion.
+The [remote destination check](docs/performance/optimization-remote-transport.md#verify-transfer-destinations) runs before Git starts a transfer. Successful remote operations invalidate the active graph directly instead of waiting for the repository watcher. Pull-to-local-ref presentation fell from 186 ms after completion to 5 ms, and fetched remote refs appeared 12 ms after completion.
 
 Frontend wall-clock performance tests now run as a sequential Vitest project after the ordinary parallel suite, preventing unrelated workers from invalidating strict latency budgets. Two complete 709-test gates passed in 50.69 and 49.76 seconds without relaxing any threshold.
 

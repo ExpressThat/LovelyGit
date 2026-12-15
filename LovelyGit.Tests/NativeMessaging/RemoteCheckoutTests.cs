@@ -102,7 +102,7 @@ public sealed class RemoteCheckoutTests
             await store.RemoveAsync(unrelated.Id);
             Assert.Equal(saved, await store.FindByIdAsync(saved.Id));
             throw new IOException("remote unavailable");
-        });
+        }, (_, _) => Task.FromResult("remote.origin.url\nlocal.git\0"));
 
         Task<CommandResponseBase> Run()
         {

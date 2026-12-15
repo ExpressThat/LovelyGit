@@ -9,13 +9,19 @@ internal sealed partial class GitRemoteCommandService
         string directory, IReadOnlyList<string> arguments, CancellationToken cancellationToken);
 
     private readonly RunGit _runGit;
+    private readonly GitRemoteDestination.ReadConfig _readConfig;
 
     public GitRemoteCommandService(GitCliService gitCliService)
     {
         _runGit = (directory, arguments, token) => ExecuteAsync(gitCliService, directory, arguments, token);
+        _readConfig = gitCliService.ReadTransferConfigAsync;
     }
 
-    internal GitRemoteCommandService(RunGit runGit) => _runGit = runGit;
+    internal GitRemoteCommandService(RunGit runGit, GitRemoteDestination.ReadConfig? readConfig = null)
+    {
+        _runGit = runGit;
+        _readConfig = readConfig ?? new GitCliService().ReadTransferConfigAsync;
+    }
 
     public Task FetchAsync(
         ResolveSavedCheckout resolve,
@@ -23,8 +29,8 @@ internal sealed partial class GitRemoteCommandService
         bool prune,
         CancellationToken cancellationToken)
     {
-        return RunRemoteCommandAsync(
-            resolve,
+        return TransferAsync(
+            resolve, remoteName, GitTransfer.Fetch,
             BuildFetchArguments(remoteName, prune),
             cancellationToken);
     }
@@ -47,8 +53,8 @@ internal sealed partial class GitRemoteCommandService
         string? remoteName,
         CancellationToken cancellationToken)
     {
-        return RunRemoteCommandAsync(
-            resolve,
+        return TransferAsync(
+            resolve, remoteName, GitTransfer.Pull,
             BuildPullArguments(mode, remoteName),
             cancellationToken);
     }
@@ -75,8 +81,8 @@ internal sealed partial class GitRemoteCommandService
         IReadOnlyList<string> arguments = mode == GitPushMode.ForceWithLease
             ? ["push", "--force-with-lease"]
             : ["push"];
-        return RunRemoteCommandAsync(
-            resolve,
+        return TransferAsync(
+            resolve, remoteName, GitTransfer.Push,
             AddRemote(arguments, remoteName),
             cancellationToken);
     }
@@ -96,6 +102,16 @@ internal sealed partial class GitRemoteCommandService
         }
 
         return arguments.Concat([remoteName.Trim()]).ToArray();
+    }
+
+    private async Task TransferAsync(
+        ResolveSavedCheckout resolve, string? name, GitTransfer transfer,
+        IReadOnlyList<string> arguments, CancellationToken token)
+    {
+        var paths = await GitRemoteDestination.ResolveAsync(resolve, name, transfer, _readConfig, token)
+            .ConfigureAwait(false);
+        token.ThrowIfCancellationRequested();
+        await _runGit(paths.WorkTreeDirectory, arguments, token).ConfigureAwait(false);
     }
 
     private async Task RunRemoteCommandAsync(

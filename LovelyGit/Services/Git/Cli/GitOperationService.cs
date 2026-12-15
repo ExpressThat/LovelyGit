@@ -12,6 +12,9 @@ internal sealed class GitOperationService
         _gitCliService = gitCliService;
     }
 
+    internal Task<string> ReadTransferConfigAsync(string directory, CancellationToken token) =>
+        _gitCliService.ReadTransferConfigAsync(directory, token);
+
     public async Task<GitOperationResult> ExecuteBufferedAsync(
         string operationName,
         IReadOnlyList<string> arguments,
