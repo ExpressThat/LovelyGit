@@ -23,7 +23,8 @@ internal sealed class NativeGitLfsStateReader
             .ConfigureAwait(false);
         return new LfsRepositoryState
         {
-            IsAvailable = FindLfsExecutable(_gitCliService.Installation) != null,
+            IsAvailable = FindLfsExecutable(
+                _gitCliService.Installation, Environment.GetEnvironmentVariable("PATH")) != null,
             IsInitialized = await HasLfsPrePushHookAsync(
                     paths.GitDirectory,
                     cancellationToken)
@@ -33,7 +34,7 @@ internal sealed class NativeGitLfsStateReader
         };
     }
 
-    internal static string? FindLfsExecutable(GitCliInstallation installation)
+    internal static string? FindLfsExecutable(GitCliInstallation installation, string? inheritedPath)
     {
         var executableName = installation.OperatingSystem == GitCliOperatingSystem.Windows
             ? "git-lfs.exe"
@@ -44,6 +45,20 @@ internal sealed class NativeGitLfsStateReader
             if (File.Exists(candidate)) return candidate;
         }
 
+        // Git also searches its helper directory and the PATH inherited by GitCliService.
+        var helpers = installation.OperatingSystem == GitCliOperatingSystem.Windows
+            ? Path.Combine(installation.RootDirectory, "mingw64", "libexec", "git-core")
+            : Path.Combine(installation.RootDirectory, "libexec", "git-core");
+        var helper = Path.Combine(helpers, executableName);
+        if (File.Exists(helper)) return helper;
+        if (string.IsNullOrWhiteSpace(inheritedPath)) return null;
+        foreach (var segment in inheritedPath.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var directory = segment.Trim().Trim('"');
+            if (!Path.IsPathFullyQualified(directory)) continue;
+            var candidate = Path.Combine(directory, executableName);
+            if (File.Exists(candidate)) return candidate;
+        }
         return null;
     }
 

@@ -33,6 +33,7 @@ public sealed class LineDiffPreparationTests(ITestOutputHelper output)
     }
 
     [Fact]
+    [Trait("Category", "Performance")]
     public void Prepare_WithBaseline_AvoidsDuplicateStringsForLocalizedConflictEdits()
     {
         var baseText = CreateText();

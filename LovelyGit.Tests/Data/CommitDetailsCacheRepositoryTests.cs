@@ -10,6 +10,7 @@ namespace LovelyGit.Tests.Data;
 public sealed class CommitDetailsCacheRepositoryTests(ITestOutputHelper output)
 {
     [Fact]
+    [Trait("Category", "Performance")]
     public async Task SaveCommitDetails_BulkPersistsAndReplacesLargeFileLists()
     {
         using var directory = TemporaryDirectory.Create("lovelygit-details-cache-");

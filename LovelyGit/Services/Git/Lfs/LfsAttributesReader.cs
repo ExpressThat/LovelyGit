@@ -32,7 +32,7 @@ internal static class LfsAttributesReader
         {
             await using var stream = new FileStream(
                 path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete,
-                BufferSize, FileOptions.Asynchronous | FileOptions.SequentialScan);
+                BufferSize, FileOptions.Asynchronous);
             using var reader = new StreamReader(stream);
             int read;
             while (patterns.Count < MaximumPatterns &&
@@ -86,6 +86,8 @@ internal static class LfsAttributesReader
         List<string> patterns,
         HashSet<string> seen)
     {
+        // Most attribute lines have no LFS filter. Still parse positive matches as tokens.
+        if (!raw.Contains("filter=lfs", StringComparison.Ordinal)) return;
         var line = raw.Trim();
         if (line.IsEmpty || line[0] == '#') return;
         var separator = FindPatternEnd(line);

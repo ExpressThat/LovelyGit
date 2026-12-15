@@ -81,6 +81,7 @@ public sealed class SparseCheckoutNormalizationTests(ITestOutputHelper output)
     }
 
     [Fact]
+    [Trait("Category", "Performance")]
     public void NormalizePatternText_PreparesMaximumRealisticDraftWithinBudget()
     {
         var patterns = string.Join(

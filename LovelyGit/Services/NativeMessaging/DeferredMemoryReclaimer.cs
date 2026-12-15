@@ -7,7 +7,7 @@ internal sealed class DeferredMemoryReclaimer : IDisposable
     private readonly object _gate = new();
     private readonly Action _collect;
     private readonly TimeSpan _delay;
-    private readonly Timer _timer;
+    private readonly ITimer _timer;
     private int _activeOperations;
     private bool _disposed;
     private bool _pending;
@@ -17,13 +17,13 @@ internal sealed class DeferredMemoryReclaimer : IDisposable
     {
     }
 
-    internal DeferredMemoryReclaimer(TimeSpan delay, Action collect)
+    internal DeferredMemoryReclaimer(TimeSpan delay, Action collect, TimeProvider? clock = null)
     {
         _delay = delay >= TimeSpan.Zero
             ? delay
             : throw new ArgumentOutOfRangeException(nameof(delay));
         _collect = collect ?? throw new ArgumentNullException(nameof(collect));
-        _timer = new Timer(
+        _timer = (clock ?? TimeProvider.System).CreateTimer(
             static state => ((DeferredMemoryReclaimer)state!).Reclaim(),
             this,
             Timeout.InfiniteTimeSpan,

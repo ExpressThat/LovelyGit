@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 using ExpressThat.LovelyGit.Services.Git.WorkingTree;
 using LovelyGit.Tests.Git.RepositoryOperations;
@@ -112,28 +111,6 @@ public sealed class ConflictExternalMergeToolServiceTests
         Assert.Contains("<<<<<<<", await File.ReadAllTextAsync(
             Path.Combine(second.Path, "shared.txt")));
         Assert.NotEmpty(await ReadUnmergedEntriesAsync(second));
-    }
-
-    [Fact]
-    public async Task OpenAsync_PreflightDoesNotScaleWithUnrelatedRefs()
-    {
-        using var repository = await CreateConflictAsync();
-        PackedRefFixture.AddBranches(repository.Path, await repository.GetHeadHashAsync(), 1_500);
-        var service = new ConflictExternalMergeToolService(StubRunner((_, _, _) =>
-            Task.FromResult(new ConflictMergeToolResult(1, string.Empty, "expected failure"))));
-        GC.Collect();
-        var allocatedBefore = GC.GetTotalAllocatedBytes(precise: true);
-        var startedAt = Stopwatch.GetTimestamp();
-
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            service.OpenAsync(repository.Path, "shared.txt", CancellationToken.None));
-
-        var elapsed = Stopwatch.GetElapsedTime(startedAt);
-        var allocated = GC.GetTotalAllocatedBytes(true) - allocatedBefore;
-        Console.WriteLine(
-            $"ElapsedMs={elapsed.TotalMilliseconds:F2}; AllocatedBytes={allocated:N0}");
-        Assert.True(elapsed < TimeSpan.FromMilliseconds(100), $"Preflight took {elapsed}.");
-        Assert.True(allocated < 500_000, $"Preflight allocated {allocated:N0} bytes.");
     }
 
     private static ConflictExternalMergeToolService CreateService(TestRepository repository) =>

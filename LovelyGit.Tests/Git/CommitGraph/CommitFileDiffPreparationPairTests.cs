@@ -92,6 +92,7 @@ public sealed class CommitFileDiffPreparationPairTests(ITestOutputHelper output)
     }
 
     [Fact]
+    [Trait("Category", "Performance")]
     public void Pair_allocates_less_than_two_independent_renders()
     {
         var source = Source(BuildText("before"), BuildText("after"));

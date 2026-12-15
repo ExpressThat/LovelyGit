@@ -73,6 +73,7 @@ public sealed class WorkingTreePreliminaryIndexReaderTests
     }
 
     [Fact]
+    [Trait("Category", "Performance")]
     public void CountMissingRootEntries_DoesNotAllocatePerTrackedEntry()
     {
         using var directory = TemporaryDirectory.Create("lovelygit-preliminary-index-allocation-");

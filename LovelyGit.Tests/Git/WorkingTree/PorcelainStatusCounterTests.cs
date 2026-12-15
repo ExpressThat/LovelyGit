@@ -37,6 +37,7 @@ public sealed class PorcelainStatusCounterTests(ITestOutputHelper output)
     }
 
     [Fact]
+    [Trait("Category", "Performance")]
     public void CountWideStatus_HasConstantMemory()
     {
         const int recordCount = 100_000;

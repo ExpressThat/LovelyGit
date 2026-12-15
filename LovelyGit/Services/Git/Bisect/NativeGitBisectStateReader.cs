@@ -41,6 +41,7 @@ internal sealed class NativeGitBisectStateReader
             GoodCommits = goodCommits,
             FirstBadCommit = await ReadFirstBadCommitAsync(
                     Path.Combine(paths.WorktreeGitDirectory, "BISECT_LOG"),
+                    objectFormat,
                     cancellationToken)
                 .ConfigureAwait(false),
         };
@@ -94,17 +95,25 @@ internal sealed class NativeGitBisectStateReader
 
     private static async Task<string?> ReadFirstBadCommitAsync(
         string logPath,
+        GitObjectFormat objectFormat,
         CancellationToken cancellationToken)
     {
         if (!File.Exists(logPath)) return null;
-        const string prefix = "# first bad commit: [";
+        const string legacy = "# first bad commit: [";
+        const string quoted = "# first 'bad' commit: [";
         string? result = null;
         using var reader = new StreamReader(logPath);
         while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
         {
-            if (!line.StartsWith(prefix, StringComparison.Ordinal)) continue;
-            var end = line.IndexOf(']', prefix.Length);
-            if (end > prefix.Length) result = line[prefix.Length..end];
+            var start = line.StartsWith(quoted, StringComparison.Ordinal) ? quoted.Length
+                : line.StartsWith(legacy, StringComparison.Ordinal) ? legacy.Length
+                : 0;
+            if (start == 0) continue;
+            var end = line.IndexOf(']', start);
+            if (end > start && GitObjectId.TryParse(line.AsSpan(start, end - start), objectFormat, out var id))
+            {
+                result = id.ToString();
+            }
         }
 
         return result;

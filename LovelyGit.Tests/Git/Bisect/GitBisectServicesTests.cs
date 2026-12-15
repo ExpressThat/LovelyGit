@@ -117,6 +117,29 @@ public sealed class GitBisectServicesTests
             CancellationToken.None);
     }
 
+    [Theory]
+    [InlineData("bad")]
+    [InlineData("'bad'")]
+    public async Task Reader_UsesOnlyConfirmedResultsWithValidObjectIds(string term)
+    {
+        using var repository = CreateRepository();
+        var git = Path.Combine(repository.Path, ".git");
+        var bad = repository.Commits[2];
+        SeedBisectRefs(git, bad, repository.Commits[0]);
+        var log = Path.Combine(git, "BISECT_LOG");
+        var reader = new NativeGitBisectStateReader();
+        var noise = $"# possible first {term} commit: [{bad}] ambiguous\n" +
+            $"# first {term} commit: [invalid] broken\n" +
+            $"# first {term} commit: [{bad}\n";
+        await File.WriteAllTextAsync(log, noise);
+        Assert.Null((await reader.ReadAsync(repository.Path, CancellationToken.None)).FirstBadCommit);
+
+        await File.AppendAllTextAsync(log, $"# first {term} commit: [{bad}] confirmed\n" + noise);
+        var state = await reader.ReadAsync(repository.Path, CancellationToken.None);
+        Assert.Equal(bad, state.FirstBadCommit);
+        Assert.Equal(bad, state.BadCommit);
+    }
+
     [Fact]
     public async Task Reader_UsesLinkedWorktreeBisectRefsInsteadOfCommonRefs()
     {

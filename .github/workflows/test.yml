@@ -59,8 +59,14 @@ jobs:
         run: pnpm generate:csharp-types
 
       - name: Test frontend with coverage
+        id: frontend
         working-directory: LovelyGit/Frontend
-        run: pnpm test:coverage
+        run: pnpm test:unit:coverage
+
+      - name: Check frontend performance without coverage probes
+        if: ${{ !cancelled() && steps.frontend.outcome != 'skipped' }}
+        working-directory: LovelyGit/Frontend
+        run: pnpm test:performance
 
       - name: Build production frontend
         working-directory: LovelyGit/Frontend
@@ -85,11 +91,14 @@ jobs:
         run: pnpm storybook:build
 
       - name: Test backend with coverage
-        run: >
-          dotnet test LovelyGit.slnx
-          --settings coverlet.runsettings
-          --collect:"XPlat Code Coverage"
-          --results-directory artifacts/coverage/backend
+        id: backend
+        shell: powershell
+        run: ./scripts/Invoke-LovelyGitCiTests.ps1 -Suite Coverage
+
+      - name: Check backend performance without coverage probes
+        if: ${{ !cancelled() && steps.backend.outcome != 'skipped' }}
+        shell: powershell
+        run: ./scripts/Invoke-LovelyGitCiTests.ps1 -Suite Performance
 
       - name: Upload coverage reports
         if: always()

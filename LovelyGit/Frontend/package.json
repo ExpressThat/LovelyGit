@@ -26,7 +26,9 @@
     "git-binaries:download": "node scripts/download-local-dugite-binaries.ts",
     "prod": "pnpm build",
     "test": "vitest run",
-    "test:coverage": "vitest run --coverage",
+    "test:coverage": "pnpm test:unit:coverage && pnpm test:performance",
+    "test:unit:coverage": "vitest run --coverage --project unit",
+    "test:performance": "vitest run --project performance --maxWorkers=1",
     "test:watch": "vitest"
   },
   "dependencies": {

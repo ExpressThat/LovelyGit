@@ -13,6 +13,7 @@ namespace LovelyGit.Tests.Git.CommitGraph;
 public sealed class CommitGraphPageServiceCacheTests(ITestOutputHelper output)
 {
     [Fact]
+    [Trait("Category", "Performance")]
     public async Task RepeatGraphReset_PreservesImmutableDetailsAndClearsTraversalState()
     {
         using var directory = TemporaryDirectory.Create("lovelygit-graph-reset-");

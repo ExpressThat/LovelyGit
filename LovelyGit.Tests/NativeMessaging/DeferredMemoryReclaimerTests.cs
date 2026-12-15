@@ -1,21 +1,24 @@
+using Microsoft.Extensions.Time.Testing;
 using ExpressThat.LovelyGit.Services.NativeMessaging;
 
 namespace LovelyGit.Tests.NativeMessaging;
 
 public sealed class DeferredMemoryReclaimerTests
 {
+    private const int Large = DeferredMemoryReclaimer.MinimumPayloadCharacters;
+    private static readonly TimeSpan Delay = TimeSpan.FromMilliseconds(40);
+    private readonly FakeTimeProvider _clock = new();
+    private int _collections;
+
+    private DeferredMemoryReclaimer Create() => new(Delay, () => _collections++, _clock);
+
     [Fact]
-    public async Task Schedule_IgnoresSmallPayload()
+    public void Schedule_IgnoresSmallPayload()
     {
-        var collections = 0;
-        using var reclaimer = new DeferredMemoryReclaimer(
-            TimeSpan.FromMilliseconds(10),
-            () => Interlocked.Increment(ref collections));
-
-        reclaimer.Schedule(DeferredMemoryReclaimer.MinimumPayloadCharacters - 1);
-        await Task.Delay(40);
-
-        Assert.Equal(0, Volatile.Read(ref collections));
+        using var reclaimer = Create();
+        reclaimer.Schedule(Large - 1);
+        _clock.Advance(Delay * 2);
+        Assert.Equal(0, _collections);
     }
 
     [Fact]
@@ -26,112 +29,83 @@ public sealed class DeferredMemoryReclaimerTests
             TimeSpan.FromMilliseconds(10),
             () => collected.TrySetResult());
 
-        reclaimer.Schedule(DeferredMemoryReclaimer.MinimumPayloadCharacters);
+        reclaimer.Schedule(Large);
 
         await collected.Task.WaitAsync(TimeSpan.FromSeconds(1));
     }
 
     [Fact]
-    public async Task Schedule_CoalescesLargePayloadBurst()
+    public void Schedule_CoalescesLargePayloadBurst()
     {
-        var collections = 0;
-        var collected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var reclaimer = new DeferredMemoryReclaimer(
-            TimeSpan.FromMilliseconds(40),
-            () =>
-            {
-                Interlocked.Increment(ref collections);
-                collected.TrySetResult();
-            });
+        using var reclaimer = Create();
+        reclaimer.Schedule(Large);
+        _clock.Advance(Delay / 2);
+        reclaimer.Schedule(Large + 1);
+        _clock.Advance(Delay - TimeSpan.FromTicks(1));
+        Assert.Equal(0, _collections);
 
-        reclaimer.Schedule(DeferredMemoryReclaimer.MinimumPayloadCharacters);
-        await Task.Delay(20);
-        reclaimer.Schedule(DeferredMemoryReclaimer.MinimumPayloadCharacters + 1);
-        await collected.Task.WaitAsync(TimeSpan.FromSeconds(1));
-        await Task.Delay(50);
-
-        Assert.Equal(1, Volatile.Read(ref collections));
+        _clock.Advance(TimeSpan.FromTicks(1));
+        Assert.Equal(1, _collections);
+        _clock.Advance(Delay * 2);
+        Assert.Equal(1, _collections);
     }
 
     [Fact]
-    public async Task Dispose_CancelsPendingCollection()
+    public void Dispose_CancelsPendingCollection()
     {
-        var collections = 0;
-        var reclaimer = new DeferredMemoryReclaimer(
-            TimeSpan.FromMilliseconds(30),
-            () => Interlocked.Increment(ref collections));
-        reclaimer.Schedule(DeferredMemoryReclaimer.MinimumPayloadCharacters);
-
+        var reclaimer = Create();
+        reclaimer.Schedule(Large);
         reclaimer.Dispose();
-        await Task.Delay(60);
-
-        Assert.Equal(0, Volatile.Read(ref collections));
+        reclaimer.Schedule(Large);
+        _clock.Advance(Delay * 2);
+        Assert.Equal(0, _collections);
     }
 
     [Fact]
-    public async Task ActiveOperation_DefersPendingCollectionUntilCompletion()
+    public void ActiveOperation_DefersPendingCollectionUntilCompletion()
     {
-        var collections = 0;
-        var collected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var reclaimer = new DeferredMemoryReclaimer(
-            TimeSpan.FromMilliseconds(10),
-            () =>
-            {
-                Interlocked.Increment(ref collections);
-                collected.TrySetResult();
-            });
+        using var reclaimer = Create();
         reclaimer.BeginOperation();
-        reclaimer.Schedule(DeferredMemoryReclaimer.MinimumPayloadCharacters);
-
-        await Task.Delay(40);
-        Assert.Equal(0, Volatile.Read(ref collections));
+        reclaimer.BeginOperation();
+        reclaimer.Schedule(Large);
+        _clock.Advance(Delay * 2);
+        reclaimer.EndOperation();
+        _clock.Advance(Delay * 2);
+        Assert.Equal(0, _collections);
 
         reclaimer.EndOperation();
-        await collected.Task.WaitAsync(TimeSpan.FromSeconds(1));
-        Assert.Equal(1, Volatile.Read(ref collections));
+        _clock.Advance(Delay);
+        Assert.Equal(1, _collections);
     }
 
     [Fact]
-    public async Task NewOperation_PostponesScheduledCollection()
+    public void NewOperation_PostponesScheduledCollection()
     {
-        var collections = 0;
-        using var reclaimer = new DeferredMemoryReclaimer(
-            TimeSpan.FromMilliseconds(30),
-            () => Interlocked.Increment(ref collections));
-        reclaimer.Schedule(DeferredMemoryReclaimer.MinimumPayloadCharacters);
-
+        using var reclaimer = Create();
+        reclaimer.Schedule(Large);
+        _clock.Advance(Delay / 2);
         reclaimer.BeginOperation();
-        await Task.Delay(40);
-        Assert.Equal(0, Volatile.Read(ref collections));
+        _clock.Advance(Delay);
+        Assert.Equal(0, _collections);
 
         reclaimer.EndOperation();
-        await WaitForAsync(() => Volatile.Read(ref collections) == 1);
+        _clock.Advance(Delay);
+        Assert.Equal(1, _collections);
     }
 
     [Fact]
-    public async Task CollectionFailure_IsContainedAndCanRetry()
+    public void CollectionFailure_IsContainedAndCanRetry()
     {
-        var attempts = 0;
-        var retried = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var reclaimer = new DeferredMemoryReclaimer(
-            TimeSpan.FromMilliseconds(10),
-            () =>
-            {
-                if (Interlocked.Increment(ref attempts) == 1) throw new InvalidOperationException();
-                retried.TrySetResult();
-            });
+        using var reclaimer = new DeferredMemoryReclaimer(Delay, () =>
+        {
+            if (++_collections == 1) throw new InvalidOperationException();
+        }, _clock);
 
-        reclaimer.Schedule(DeferredMemoryReclaimer.MinimumPayloadCharacters);
-        await WaitForAsync(() => Volatile.Read(ref attempts) == 1);
-        reclaimer.Schedule(DeferredMemoryReclaimer.MinimumPayloadCharacters);
-        await retried.Task.WaitAsync(TimeSpan.FromSeconds(1));
-
-        Assert.Equal(2, Volatile.Read(ref attempts));
-    }
-
-    private static async Task WaitForAsync(Func<bool> predicate)
-    {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(1));
-        while (!predicate()) await Task.Delay(5, timeout.Token);
+        reclaimer.Schedule(Large);
+        _clock.Advance(Delay);
+        Assert.Equal(1, _collections);
+        reclaimer.Schedule(Large);
+        _clock.Advance(Delay);
+        Assert.Equal(2, _collections);
     }
 }

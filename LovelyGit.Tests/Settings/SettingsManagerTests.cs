@@ -52,6 +52,7 @@ public sealed class SettingsManagerTests
     }
 
     [Fact]
+    [Trait("Category", "Performance")]
     public async Task SetSettingValues_KeepsBulkPersistenceBounded()
     {
         using var database = new SettingsDatabase();

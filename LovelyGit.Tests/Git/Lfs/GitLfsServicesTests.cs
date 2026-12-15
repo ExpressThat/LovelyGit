@@ -24,6 +24,24 @@ public sealed class GitLfsServicesTests
     }
 
     [Fact]
+    public async Task NativeReader_RequiresAnExactFilterTokenOutsideThePattern()
+    {
+        using var directory = new TemporaryDirectory();
+        await File.WriteAllTextAsync(
+            Path.Combine(directory.Path, ".gitattributes"),
+            "\"filter=lfs inside name\" text\n" +
+            "*.photo filter=lfs-old\n" +
+            "*.doc otherfilter=lfs\n" +
+            "#" + new string('x', 16_384) + "\n" +
+            "*.actual\ttext\tfilter=lfs\tdiff=lfs");
+
+        var patterns = await NativeGitLfsStateReader.ReadPatternsAsync(
+            directory.Path, CancellationToken.None);
+
+        Assert.Equal(["*.actual"], patterns);
+    }
+
+    [Fact]
     public async Task NativeReader_ReturnsNoPatternsWhenAttributesFileIsMissing()
     {
         using var directory = new TemporaryDirectory();
