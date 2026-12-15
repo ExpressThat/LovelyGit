@@ -1,4 +1,5 @@
 using ExpressThat.LovelyGit.Services.Data.Repositorys;
+using ExpressThat.LovelyGit.Services.Git.Cli;
 using ExpressThat.LovelyGit.Services.NativeMessaging;
 using ExpressThat.LovelyGit.Services.NativeMessaging.CommandResolvers.KnownRepository;
 using ExpressThat.LovelyGit.Services.NativeMessaging.Commands;
@@ -141,11 +142,10 @@ public sealed class CheckoutIdentityTests
         var moved = Path.Combine(fixture.RootPath, "moved");
         Directory.Move(root, moved);
         var calls = 0;
-        Task Commit(string path)
+        async Task Commit(ResolveSavedCheckout resolve)
         {
-            Assert.Equal(root, path);
+            Assert.Equal(root, (await resolve(default)).WorkTreeDirectory);
             calls++;
-            return Task.CompletedTask;
         }
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => store.CommitAsync(saved.Id, Commit));

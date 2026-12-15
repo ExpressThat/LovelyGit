@@ -1,3 +1,5 @@
+using ExpressThat.LovelyGit.Services.Git.Cli;
+using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 using ExpressThat.LovelyGit.Services.Git.WorkingTree;
 using LovelyGit.Tests.Git.Branches;
 
@@ -15,7 +17,7 @@ public sealed class WorkingTreeCommitTests
         await repository.GitCliService.ExecuteBufferedAsync(["add", "feature.txt"], repository.Path);
 
         await service.CommitStagedChangesAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "Feature title",
             "Feature body",
             amend: false,
@@ -35,7 +37,7 @@ public sealed class WorkingTreeCommitTests
         var originalHead = await ReadHeadHashAsync(repository);
 
         await service.CommitStagedChangesAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "Rewritten title",
             "Rewritten body",
             amend: true,
@@ -57,7 +59,7 @@ public sealed class WorkingTreeCommitTests
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             service.CommitStagedChangesAsync(
-                repository.Path,
+                TestCheckout.At(repository.Path),
                 "  ",
                 string.Empty,
                 amend: false,
@@ -77,7 +79,7 @@ public sealed class WorkingTreeCommitTests
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             service.CommitStagedChangesAsync(
-                repository.Path,
+                TestCheckout.At(repository.Path),
                 "No changes",
                 string.Empty,
                 amend: false,
@@ -171,6 +173,7 @@ public sealed class WorkingTreeCommitTests
     {
         public List<string> RepositoryPaths { get; } = [];
 
-        public void Schedule(string repositoryPath) => RepositoryPaths.Add(repositoryPath);
+        public void Schedule(GitRepositoryPaths paths, ResolveSavedCheckout resolve) =>
+            RepositoryPaths.Add(paths.WorkTreeDirectory);
     }
 }

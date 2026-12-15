@@ -16,7 +16,7 @@ public sealed class WorkingTreeCommitSigningTests
         await StageFileAsync(repository, "signed.txt", "signed content");
 
         await CreateService(repository).CommitStagedChangesAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "Signed commit",
             "Signed body",
             amend: false,
@@ -36,7 +36,7 @@ public sealed class WorkingTreeCommitSigningTests
         var originalHead = repository.ReadDefaultBranchHead();
 
         await CreateService(repository).CommitStagedChangesAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "Signed amendment",
             string.Empty,
             amend: true,
@@ -63,7 +63,7 @@ public sealed class WorkingTreeCommitSigningTests
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             CreateService(repository).CommitStagedChangesAsync(
-                repository.Path,
+                TestCheckout.At(repository.Path),
                 "Retry commit",
                 string.Empty,
                 amend: false,
@@ -76,7 +76,7 @@ public sealed class WorkingTreeCommitSigningTests
         Assert.Equal(status, await GitOutputAsync(repository, "status", "--porcelain=v1"));
 
         await CreateService(repository).CommitStagedChangesAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "Retry commit",
             string.Empty,
             amend: false,
@@ -97,7 +97,7 @@ public sealed class WorkingTreeCommitSigningTests
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             CreateService(repository).CommitStagedChangesAsync(
-                repository.Path,
+                TestCheckout.At(repository.Path),
                 "Cancelled commit",
                 string.Empty,
                 amend: false,

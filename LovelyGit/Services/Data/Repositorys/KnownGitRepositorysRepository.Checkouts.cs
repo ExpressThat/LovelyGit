@@ -19,11 +19,11 @@ public partial class KnownGitRepositorysRepository
         }
     }
 
-    internal Task CommitAsync(Guid id, Func<string, Task> commit) =>
+    internal Task CommitAsync(Guid id, Func<ResolveSavedCheckout, Task> commit) =>
         WithCheckoutAsync(id, async saved =>
         {
             await VerifyCheckoutAsync(saved).ConfigureAwait(false);
-            await commit(saved.Path!).ConfigureAwait(false);
+            await commit(token => ResolveSavedAsync(saved, token)).ConfigureAwait(false);
         });
 
     internal Task WithVerifiedCheckoutAsync(Guid id, Func<ResolveSavedCheckout, Task> operation) =>

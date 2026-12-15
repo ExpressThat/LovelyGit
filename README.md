@@ -55,6 +55,8 @@ Enable **Amend last commit** to review HEAD. Switching it off restores your regu
 
 If a commit times out, Git may still be running a hook or waiting for a signature. Check the commit history before retrying.
 
+After Git commits, LovelyGit schedules automatic maintenance in the background. If the folder goes offline, a different checkout takes its place or you remove the saved tab, LovelyGit skips the outdated maintenance request. A maintenance failure does not undo a successful commit. Reconnect the original checkout to review its history.
+
 ### Close a repository safely
 
 Tab from a repository name to its close button. For a tab without a draft, confirm **Sure?** or press Escape to cancel. Closing a tab removes it from recent repositories. Files on disk stay in place.

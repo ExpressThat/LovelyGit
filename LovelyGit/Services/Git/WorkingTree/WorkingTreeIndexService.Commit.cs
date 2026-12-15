@@ -1,3 +1,4 @@
+using ExpressThat.LovelyGit.Services.Git.Cli;
 using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser.Refs;
 
@@ -6,7 +7,7 @@ namespace ExpressThat.LovelyGit.Services.Git.WorkingTree;
 internal sealed partial class WorkingTreeIndexService
 {
     public async Task CommitStagedChangesAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         string title,
         string body,
         bool amend,
@@ -27,14 +28,14 @@ internal sealed partial class WorkingTreeIndexService
             throw new InvalidOperationException("Load a valid commit preview before amending.");
         }
 
-        var repositoryPaths = await GitRepositoryDiscovery
-            .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
-            .ConfigureAwait(false);
+        var arguments = BuildCommitArguments(trimmedTitle, body.Trim(), amend, sign);
+        var repositoryPaths = await resolve(cancellationToken).ConfigureAwait(false);
         if (amend)
         {
             var format = await GitRepositoryDiscovery
                 .ReadObjectFormatAsync(repositoryPaths.GitDirectory, cancellationToken)
                 .ConfigureAwait(false);
+            await resolve.RecheckAsync(repositoryPaths, cancellationToken).ConfigureAwait(false);
             var current = await GitHeadReader.ResolveAsync(
                 repositoryPaths.WorktreeGitDirectory, repositoryPaths.GitDirectory, format, cancellationToken)
                 .ConfigureAwait(false);
@@ -45,7 +46,6 @@ internal sealed partial class WorkingTreeIndexService
             }
         }
 
-        var arguments = BuildCommitArguments(trimmedTitle, body.Trim(), amend, sign);
         var result = await _gitCliService
             .ExecuteBufferedAsync(
                 arguments,
@@ -55,7 +55,15 @@ internal sealed partial class WorkingTreeIndexService
             .ConfigureAwait(false);
         if (result.ExitCode == 0)
         {
-            _maintenanceScheduler?.Schedule(repositoryPaths.WorkTreeDirectory);
+            // Git has committed. A background task cannot change that outcome.
+            try
+            {
+                _maintenanceScheduler?.Schedule(repositoryPaths, resolve);
+            }
+            catch (Exception error)
+            {
+                System.Diagnostics.Trace.TraceWarning("Could not queue post-commit maintenance: {0}", error);
+            }
             return;
         }
 

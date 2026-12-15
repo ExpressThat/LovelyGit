@@ -35,15 +35,10 @@ internal sealed class GetHeadCommitMessageCommandResolver
             return Failure(command, "RepositoryId is required.");
         }
 
-        var repository = await _repositories.FindByIdAsync(command.Arguments.RepositoryId);
-        if (repository == null || string.IsNullOrWhiteSpace(repository.Path))
-        {
-            return Failure(command, "Known repository not found.");
-        }
-
         try
         {
-            var result = await _messages.GetAsync(repository.Path, CancellationToken.None).ConfigureAwait(false);
+            var result = await _repositories.ReadVerifiedCheckoutAsync(command.Arguments.RepositoryId,
+                paths => _messages.GetAsync(paths, CancellationToken.None)).ConfigureAwait(false);
             return new CommandResponse<HeadCommitMessageResponse>
             {
                 CommandUniqueId = command.CommandUniqueId,

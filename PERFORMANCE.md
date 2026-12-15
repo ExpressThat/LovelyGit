@@ -183,7 +183,7 @@ Measured through the same Git commands LovelyGit uses, primarily in a disposable
 | Stage / unstage a line or hunk in a 100,000-line file | Busy paint 25.0-28.5 ms; line settlement 97.4-179.3 ms; direct Git patch 59-72 ms; staged four-line view heap 75.53 to 33.94 MB |
 | Open a working-tree diff with rename/newline/binary metadata | Lazy chunk 5.50 kB / 2.36 kB gzip to 4.67 kB / 1.90 kB; root remains 718.97 kB and moves 229.90 to 229.88 kB gzip. Final-newline detection is one allocation-free final-byte check; rename identity substitutes the old HEAD path lookup and retains no additional cache. |
 | Commit / Amend 2,001 staged files plus one 100,000-line file | Commit 260.8 to 195.9 ms direct and 46.75 to 19.08 MB Git peak; optimized desktop 203.4 ms; Amend 214.2 ms |
-| Commit 1,000 staged files in a 20,000-file repository | 0.23-0.34 s service; 439.2 ms CMG control settlement after deferring auto-maintenance |
+| Commit 1,000 staged files in a 20,000-file repository | 0.23-0.34 s service, 439.2 ms CMG control settlement after deferring auto-maintenance. [Maintenance batching](docs/performance/commit-maintenance.md) covers duplicate and stale work. |
 | Fetch / Pull / Push completion contract | Disabled feedback in 1-5 ms; awaited 3.37-3.50 s delayed transport process |
 | Remote completion to authoritative refs | Pull 186 ms to 5 ms; Fetch 12 ms measured after the change |
 | Branch push completion to remote ref | 278 ms to 62 ms; busy feedback remains visible in 18-21 ms |

@@ -39,8 +39,8 @@ internal sealed class CommitStagedChangesCommandResolver : CommandResponder<Comm
         {
             await _knownGitRepositorysRepository.CommitAsync(
                 command.Arguments.RepositoryId,
-                path => _workingTreeIndexService.CommitStagedChangesAsync(
-                    path,
+                resolve => _workingTreeIndexService.CommitStagedChangesAsync(
+                    resolve,
                     command.Arguments.Title,
                     command.Arguments.Body,
                     command.Arguments.Amend,

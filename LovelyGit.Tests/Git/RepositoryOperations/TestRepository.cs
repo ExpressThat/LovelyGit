@@ -18,6 +18,16 @@ internal sealed class TestRepository : IDisposable
         });
     private readonly DirectoryInfo _directory;
 
+    private static readonly RepositoryTemplate<bool> Staged = new(
+        "lovelygit-staged-template-", directory =>
+        {
+            Template.CopyInto(directory);
+            File.WriteAllText(System.IO.Path.Combine(directory.FullName, "shared.txt"), "ready");
+            new GitCliService().ExecuteBufferedAsync(["add", "--", "shared.txt"], directory.FullName)
+                .GetAwaiter().GetResult();
+            return true;
+        });
+
     private TestRepository(DirectoryInfo directory, GitCliService git)
     {
         _directory = directory;
@@ -35,6 +45,12 @@ internal sealed class TestRepository : IDisposable
     public static TestRepository Create()
     {
         var (directory, _) = Template.CreateCopy("lovelygit-integration-");
+        return new TestRepository(directory, new GitCliService());
+    }
+
+    public static TestRepository CreateStaged()
+    {
+        var (directory, _) = Staged.CreateCopy("lovelygit-staged-");
         return new TestRepository(directory, new GitCliService());
     }
 

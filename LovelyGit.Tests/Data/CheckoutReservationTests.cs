@@ -1,3 +1,6 @@
+using ExpressThat.LovelyGit.Services.Git.Cli;
+using LovelyGit.Tests.Git;
+
 namespace LovelyGit.Tests.Data;
 
 [Collection(SavedCheckoutCollection.Name)]
@@ -9,13 +12,14 @@ public sealed class CheckoutReservationTests
         using var fixture = new KnownRepositoryFixture();
         var store = fixture.Repositories;
         var path = fixture.RepositoryPath;
+        InitializedRepositoryTemplate.CopyInto(new DirectoryInfo(path));
         var tab = await store.RegisterAsync(path);
         var other = Path.Combine(fixture.RootPath, "unrelated");
         var attempts = 0;
         var commit = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            store.CommitAsync(tab.Id, async folder =>
+            store.CommitAsync(tab.Id, async resolve =>
             {
-                Assert.Equal(path, folder);
+                Assert.Equal(path, (await resolve(default)).WorkTreeDirectory);
                 var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
                     store.RemoveWorktreeAsync(path, tab.Id, Delete));
                 Assert.Contains("already running", error.Message);
@@ -49,7 +53,7 @@ public sealed class CheckoutReservationTests
         var path = fixture.RepositoryPath;
         var tab = await store.RegisterAsync(path);
         var committed = false;
-        Task Commit(string _)
+        Task Commit(ResolveSavedCheckout _)
         {
             committed = true;
             return Task.CompletedTask;

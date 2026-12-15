@@ -14,7 +14,7 @@ public sealed class AmendPreviewTests
         var token = new CancellationToken(canceled: true);
         var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             new WorkingTreeIndexService(new GitCliService()).CommitStagedChangesAsync(
-                root.Path, "Reword", "", true, false, token, new string('a', 40)));
+                TestCheckout.At(root.Path), "Reword", "", true, false, token, new string('a', 40)));
         Assert.Equal(token, error.CancellationToken);
         Assert.Empty(Directory.GetFileSystemEntries(root.Path));
     }
@@ -38,7 +38,7 @@ public sealed class AmendPreviewTests
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             new WorkingTreeIndexService(new GitCliService()).CommitStagedChangesAsync(
-                worktree.FullName, "Reword", "", true, false, CancellationToken.None, preview));
+                TestCheckout.At(worktree.FullName), "Reword", "", true, false, CancellationToken.None, preview));
 
         Assert.Contains("HEAD changed", error.Message);
         Assert.Equal(preview, File.ReadAllText(commonHead));
@@ -55,7 +55,7 @@ public sealed class AmendPreviewTests
         var file = Path.Combine(repository.Path, "note.txt");
         File.WriteAllText(file, "new content");
         await service.StageAsync(repository.Path, ["note.txt"], false, CancellationToken.None);
-        await service.CommitStagedChangesAsync(repository.Path, "Meanwhile", "", false, false, CancellationToken.None);
+        await service.CommitStagedChangesAsync(TestCheckout.At(repository.Path), "Meanwhile", "", false, false, CancellationToken.None);
         File.WriteAllText(file, "next change");
         await service.StageAsync(repository.Path, ["note.txt"], false, CancellationToken.None);
         var git = Path.Combine(repository.Path, ".git");
@@ -66,7 +66,7 @@ public sealed class AmendPreviewTests
         Assert.NotEqual(preview, current);
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            service.CommitStagedChangesAsync(repository.Path, "Reword", "", true, false,
+            service.CommitStagedChangesAsync(TestCheckout.At(repository.Path), "Reword", "", true, false,
                 CancellationToken.None, preview));
 
         Assert.Contains("HEAD changed", error.Message);
@@ -76,7 +76,7 @@ public sealed class AmendPreviewTests
         Assert.False(File.Exists(index + ".lock"));
         var message = await new HeadCommitMessageService().GetAsync(repository.Path, CancellationToken.None);
         Assert.Equal("Meanwhile", message.Title);
-        await service.CommitStagedChangesAsync(repository.Path, "Reword", "", true, false,
+        await service.CommitStagedChangesAsync(TestCheckout.At(repository.Path), "Reword", "", true, false,
             CancellationToken.None, message.Hash);
         var updated = await new HeadCommitMessageService().GetAsync(repository.Path, CancellationToken.None);
         Assert.Equal("Reword", updated.Title);
@@ -93,7 +93,7 @@ public sealed class AmendPreviewTests
         using var root = TemporaryDirectory.Create("lovelygit-bad-amend-");
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             new WorkingTreeIndexService(new GitCliService()).CommitStagedChangesAsync(
-                root.Path, "Reword", "", true, false, CancellationToken.None, preview));
+                TestCheckout.At(root.Path), "Reword", "", true, false, CancellationToken.None, preview));
         Assert.Contains("preview", error.Message);
         Assert.Empty(Directory.GetFileSystemEntries(root.Path));
     }
@@ -107,7 +107,7 @@ public sealed class AmendPreviewTests
         File.WriteAllText(head, "ref: refs/heads/main\n");
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             new WorkingTreeIndexService(new GitCliService()).CommitStagedChangesAsync(
-                root.Path, "Reword", "", true, false, CancellationToken.None, new string('a', 40)));
+                TestCheckout.At(root.Path), "Reword", "", true, false, CancellationToken.None, new string('a', 40)));
         Assert.Contains("HEAD changed", error.Message);
         Assert.Equal("ref: refs/heads/main\n", File.ReadAllText(head));
         Assert.Single(git.EnumerateFileSystemInfos());
