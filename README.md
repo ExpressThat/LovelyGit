@@ -19,7 +19,9 @@ For example, `@harbor` puts **Harbor** ahead of **Harbor Docs**. If two projects
 
 ### Stage part of a file
 
-Open a file in **Working Changes** and choose a changed line or hunk. You can stage a later insertion while leaving earlier edits unstaged. In the combined view, select both halves of a replacement to exchange the old line for the new one. Selecting just the added half keeps the old line too.
+Open a file in **Working Changes** and choose a changed line or hunk. You can stage a later insertion while leaving earlier edits unstaged. In the combined view, the replacement button moves the old and new lines together.
+
+After each selection, the diff reloads from the index. A partly staged file contributes two changes, one in each group. You can keep staging the remaining lines without reopening the file. Focus returns to the diff, or to **Back to working changes** when the comparison is empty. If Git succeeded but the refresh failed, **Retry** reloads the comparison without repeating the write.
 
 LovelyGit checks the selected text, positions and line endings against a fresh comparison. If the selection no longer matches, use **Retry** to reload the diff, then select the lines again. An invalid line stops the entire hunk. Include the adjacent final newline change if the two lines would otherwise run together. Use whole-file staging for binary files, non-UTF-8 text and symbolic links.
 

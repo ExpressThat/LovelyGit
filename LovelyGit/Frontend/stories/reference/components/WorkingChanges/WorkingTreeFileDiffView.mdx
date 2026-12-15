@@ -8,7 +8,11 @@ import code from "@/components/WorkingChanges/WorkingTreeFileDiffView.tsx?raw";
 
 <SourceReference source="src/components/WorkingChanges/WorkingTreeFileDiffView.tsx" />
 
-**Composes**  `Button`, `DiffContent`, `FinalNewlineNotice`, `LoadingDiff`, `WorkingTreeDiffHeader`
+**Composes**  `Button`, `Check`, `DiffContent`, `FinalNewlineNotice`, `LoadingDiff`, `WorkingDiffSession`, `WorkingTreeDiffHeader`
+
+**Explicit roles**  `alert`, `status`
+
+**Accessibility attributes**  `aria-busy`, `aria-hidden`, `tabIndex`
 
 **Event bindings**  `onClick`, `onClose`, `onStageHunk`, `onStageLine`, `onUnstageHunk`, `onUnstageLine`
 

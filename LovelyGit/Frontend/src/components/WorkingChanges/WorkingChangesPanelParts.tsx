@@ -42,7 +42,7 @@ export function WorkingChangesHeader({
 					aria-atomic="true"
 					aria-live="polite"
 				>
-					{totalCount} changed {totalCount === 1 ? "file" : "files"}
+					{totalCount} {totalCount === 1 ? "change" : "changes"}
 				</div>
 				<div className="text-xs text-muted-foreground">
 					{isStatusComplete

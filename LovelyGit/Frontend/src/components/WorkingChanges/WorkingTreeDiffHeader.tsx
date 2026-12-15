@@ -9,10 +9,12 @@ import {
 } from "./WorkingTreeFileDiffHelpers";
 
 export function WorkingTreeDiffHeader({
+	complete = false,
 	file,
 	isBinary = file.isBinary,
 	onClose,
 }: {
+	complete?: boolean;
 	file: WorkingTreeChangedFile;
 	isBinary?: boolean;
 	onClose: () => void;
@@ -37,10 +39,12 @@ export function WorkingTreeDiffHeader({
 						{file.oldPath ? file.path : fileName(file.path)}
 					</span>
 				</div>
-				<div className="hidden items-center gap-2 text-[10px] uppercase text-muted-foreground md:flex">
-					<span>{file.group}</span>
-					<span>{file.status}</span>
-				</div>
+				{!complete && (
+					<div className="hidden items-center gap-2 text-[10px] uppercase text-muted-foreground md:flex">
+						<span>{file.group}</span>
+						<span>{file.status}</span>
+					</div>
+				)}
 				<Button
 					aria-label="Close diff"
 					onClick={onClose}
@@ -51,7 +55,7 @@ export function WorkingTreeDiffHeader({
 					<X aria-hidden="true" size={16} />
 				</Button>
 			</div>
-			{isBinary ? null : <DiffToolbarControls />}
+			{complete || isBinary ? null : <DiffToolbarControls />}
 		</header>
 	);
 }

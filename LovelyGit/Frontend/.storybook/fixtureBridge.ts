@@ -12,9 +12,9 @@ import { status as syncStatus } from "@/test/remoteSync";
 import { graphResponse } from "../stories/fixtures/graph";
 import { bisectRequest } from "./bisectFixture";
 import { searchHistory } from "./commitSearchFixture";
+import { diffRequest } from "./diffFixture";
 import { operationRequest } from "./operationFixture";
 import { inspectionDetails, manageStash, stashRefs } from "./stashFixture";
-
 import { workingTreeRequest } from "./workingTreeFixture";
 export const slowCommitRepositoryId = "39c07fab-a19f-4c16-964c-355a5fe828aa";
 
@@ -24,9 +24,7 @@ export const sampleRepository: KnownGitRepository = {
 	path: "Z:/Work/Harbor",
 };
 
-let savedRepositories: () => Promise<KnownGitRepository[]> = async () => [
-	sampleRepository,
-];
+let savedRepositories = async () => [sampleRepository];
 
 export function setSavedRepositoryFixture(load: typeof savedRepositories) {
 	const previous = savedRepositories;
@@ -42,6 +40,8 @@ export async function requestNativeMessage(
 	command: NativeMessageTypesWithRequest,
 	body: unknown,
 ) {
+	const comparison = diffRequest(command, body);
+	if (comparison) return comparison;
 	switch (command) {
 		case "GetWorkingTreeChangeSummary":
 		case "GetWorkingTreeChangesPage":

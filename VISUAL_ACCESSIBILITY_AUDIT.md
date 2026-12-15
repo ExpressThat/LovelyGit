@@ -58,6 +58,10 @@ matrix above.
 
 ## Completed Iterations
 
+The [partial staging follow-up](docs/audits/partial-staging.md) records
+focus, retry and scroll checks, including a limitation of the desktop
+keyboard test.
+
 ### Repository Tabs, Shell, and Top Navigation
 
 - Verified a filesystem-scale repository label, a deeply nested branch name,

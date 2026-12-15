@@ -1,188 +1,145 @@
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useRef } from "react";
+import { Check } from "@/components/icons/lovelyIcons";
 import { Button } from "@/components/ui/button";
 import type {
 	CommitFileDiffLine,
-	CommitFileDiffResponse,
 	WorkingTreeChangedFile,
 } from "@/generated/types";
-import { sendRequestWithResponse } from "@/lib/commands";
 import { useSetting } from "@/lib/settings/settingsStore";
 import { DiffContent } from "../CommitFileDiff/DiffContent";
 import { FinalNewlineNotice } from "../CommitFileDiff/FinalNewlineNotice";
+import { useWorkingDiff } from "./useWorkingDiff";
 import { WorkingTreeDiffHeader } from "./WorkingTreeDiffHeader";
-import {
-	canMovePartialLines,
-	isChangedLine,
-	isSameDiffLine,
-	LoadingDiff,
-} from "./WorkingTreeFileDiffHelpers";
-import {
-	moveWorkingTreeHunk,
-	moveWorkingTreeLine,
-} from "./WorkingTreePartialStageCommands";
+import { canMovePartialLines, LoadingDiff } from "./WorkingTreeFileDiffHelpers";
 
-type DiffState =
-	| { status: "loading"; attempt: number }
-	| { status: "error"; message: string }
-	| { status: "loaded"; diff: CommitFileDiffResponse };
-
-export function WorkingTreeFileDiffView({
-	file,
-	onChange,
-	onClose,
-	repositoryId,
-}: {
+type Props = {
 	file: WorkingTreeChangedFile;
 	onChange?: () => Promise<void> | void;
 	onClose: () => void;
 	repositoryId: string;
-}) {
-	const viewMode = useSetting("CommitDiffViewMode");
+};
+
+export function WorkingTreeFileDiffView(props: Props) {
+	const { file, repositoryId } = props;
+	return (
+		<WorkingDiffSession
+			key={JSON.stringify([repositoryId, file.group, file.path, file.oldPath])}
+			{...props}
+		/>
+	);
+}
+
+function WorkingDiffSession({ file, onChange, onClose, repositoryId }: Props) {
 	const contextLines = useSetting("CommitDiffContextLines");
 	const lineDisplayMode = useSetting("CommitDiffLineDisplayMode");
 	const wrapLines = useSetting("CommitDiffWrapLines");
-	const ignoreWhitespace = useSetting("CommitDiffIgnoreWhitespace");
-	const [state, setState] = useState<DiffState>({
-		status: "loading",
-		attempt: 0,
-	});
-	const [isLineActionBusy, setIsLineActionBusy] = useState(false);
-	const [retryNonce, setRetryNonce] = useState(0);
-
-	useEffect(() => {
-		let isActive = true;
-		setState({ status: "loading", attempt: retryNonce });
-
-		sendRequestWithResponse({
-			commandType: "GetWorkingTreeFileDiff",
-			arguments: {
-				path: file.path,
-				oldPath: file.oldPath,
-				group: file.group,
-				ignoreWhitespace,
-				repositoryId,
-				viewMode,
-			},
-		})
-			.then((diff) => {
-				if (!isActive) {
-					return;
-				}
-
-				if (!diff) {
-					setState({ status: "error", message: "File diff was empty." });
-					return;
-				}
-
-				setState({ status: "loaded", diff });
-			})
-			.catch((error: unknown) => {
-				if (!isActive) {
-					return;
-				}
-
-				setState({
-					status: "error",
-					message:
-						error instanceof Error
-							? error.message
-							: "Failed to load working file diff.",
-				});
-			});
-
-		return () => {
-			isActive = false;
-		};
-	}, [
-		file.group,
-		file.oldPath,
-		file.path,
-		ignoreWhitespace,
-		repositoryId,
-		retryNonce,
-		viewMode,
-	]);
-
-	const moveLines = async (
-		kind: "stage" | "unstage",
-		lines: CommitFileDiffLine[],
-	) => {
-		if (state.status !== "loaded") return;
-		const diff = state.diff;
-		setIsLineActionBusy(true);
-		try {
-			if (lines.length === 1) {
-				await moveWorkingTreeLine(kind, repositoryId, file, diff, lines[0]);
-			} else {
-				await moveWorkingTreeHunk(kind, repositoryId, file, diff, lines);
-			}
-			removeLinesFromCurrentDiff(lines);
-			refreshWorkingChangesList(onChange);
-		} catch (error) {
-			setState({
-				status: "error",
-				message:
-					error instanceof Error
-						? error.message
-						: `Failed to ${kind} ${lines.length === 1 ? "line" : "hunk"}.`,
-			});
-		} finally {
-			setIsLineActionBusy(false);
-		}
+	const {
+		state,
+		currentFile,
+		busy,
+		move,
+		retry,
+		success,
+		listError,
+		refreshList,
+	} = useWorkingDiff(repositoryId, file, onChange);
+	const stage =
+		canMovePartialLines(currentFile) && currentFile.group !== "Staged";
+	const unstage =
+		canMovePartialLines(currentFile) && currentFile.group === "Staged";
+	const panel = useRef<HTMLDivElement>(null);
+	const position = useRef<number | null>(null);
+	const run = (kind: "stage" | "unstage", lines: CommitFileDiffLine[]) => {
+		const body = panel.current;
+		position.current =
+			body?.querySelector<HTMLElement>("[data-diff-scroll-viewport]")
+				?.scrollTop ?? 0;
+		body?.focus({ preventScroll: true });
+		void move(kind, lines);
 	};
 
-	const stageLine = (line: CommitFileDiffLine) => moveLines("stage", [line]);
-	const unstageLine = (line: CommitFileDiffLine) =>
-		moveLines("unstage", [line]);
-	const stageHunk = (lines: CommitFileDiffLine[]) => moveLines("stage", lines);
-	const unstageHunk = (lines: CommitFileDiffLine[]) =>
-		moveLines("unstage", lines);
-
-	const removeLinesFromCurrentDiff = (lines: CommitFileDiffLine[]) => {
-		setState((current) => {
-			if (current.status !== "loaded") {
-				return current;
-			}
-
-			if (current.diff.compactLinesGzipBase64) {
-				return current;
-			}
-
-			const nextLines = current.diff.lines.filter((currentLine) =>
-				lines.every((line) => !isSameDiffLine(currentLine, line)),
+	useLayoutEffect(() => {
+		const body = panel.current;
+		if (
+			!body ||
+			position.current === null ||
+			busy ||
+			state.status === "loading"
+		)
+			return;
+		const restore = () => {
+			const target = body.querySelector<HTMLElement>(
+				"[data-diff-scroll-viewport], [data-diff-next]",
 			);
-
-			return {
-				status: "loaded",
-				diff: {
-					...current.diff,
-					hasDifferences: nextLines.some(isChangedLine),
-					lines: nextLines,
-				},
-			};
+			if (!target) return false;
+			if (target.hasAttribute("data-diff-scroll-viewport"))
+				target.scrollTop = position.current ?? 0;
+			if (body.ownerDocument.activeElement === body)
+				target.focus({ preventScroll: true });
+			position.current = null;
+			return true;
+		};
+		if (restore()) return;
+		// Compact rows mount after decompression.
+		const observer = new MutationObserver(() => {
+			if (restore()) observer.disconnect();
 		});
-	};
+		observer.observe(body, { childList: true, subtree: true });
+		return () => observer.disconnect();
+	}, [state.status, busy]);
 
 	return (
 		<section className="flex h-full min-w-0 flex-1 flex-col overflow-hidden border-l bg-background text-foreground">
 			<WorkingTreeDiffHeader
-				file={file}
+				complete={state.status === "complete"}
+				file={currentFile}
 				isBinary={
-					state.status === "loaded" ? state.diff.isBinary : file.isBinary
+					state.status === "loaded" ? state.diff.isBinary : currentFile.isBinary
 				}
 				onClose={onClose}
 			/>
 			{state.status === "loaded" ? (
 				<FinalNewlineNotice diff={state.diff} />
 			) : null}
-			<div className="min-h-0 flex-1 overflow-hidden bg-background">
+			<div role="status" className="sr-only">
+				{busy
+					? "Updating selection…"
+					: state.status === "loading"
+						? "Loading diff…"
+						: state.status === "complete"
+							? state.message
+							: state.status === "loaded"
+								? success
+								: null}
+			</div>
+			{listError && (
+				<div className="flex items-center justify-between gap-2 border-b bg-card px-3 py-2 text-sm">
+					<span role="alert">
+						Git updated the index. Couldn’t refresh the file list.
+					</span>
+					<Button size="sm" variant="outline" onClick={refreshList}>
+						Refresh list
+					</Button>
+				</div>
+			)}
+			<div
+				ref={panel}
+				tabIndex={-1}
+				aria-busy={busy || state.status === "loading"}
+				className="min-h-0 flex-1 overflow-hidden outline-none"
+			>
 				{state.status === "loading" ? <LoadingDiff /> : null}
-				{state.status === "error" ? (
-					<div className="m-4 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-						<p>{state.message}</p>
+				{state.status === "error" && (
+					<div className="m-4 rounded-md border border-destructive/40 bg-card p-3 text-sm">
+						<p role="alert">{state.message}</p>
 						<Button
+							data-diff-next=""
 							className="mt-3"
-							onClick={() => setRetryNonce((value) => value + 1)}
+							onClick={() => {
+								panel.current?.focus();
+								position.current ??= 0;
+								retry();
+							}}
 							size="sm"
 							type="button"
 							variant="outline"
@@ -190,46 +147,45 @@ export function WorkingTreeFileDiffView({
 							Retry
 						</Button>
 					</div>
-				) : null}
-				{state.status === "loaded" ? (
+				)}
+				{state.status === "complete" && (
+					<div className="flex h-full flex-col items-center justify-center gap-3 p-4 text-center">
+						<span className="rounded-full bg-muted p-3 text-primary motion-safe:animate-in motion-safe:zoom-in-90">
+							<Check aria-hidden="true" size={20} />
+						</span>
+						<h2 className="text-sm font-semibold">{state.message}</h2>
+						<p className="text-sm text-muted-foreground">
+							No more changes to show for this file.
+						</p>
+						<Button
+							data-diff-next=""
+							type="button"
+							variant="outline"
+							size="sm"
+							onClick={onClose}
+						>
+							Back to working changes
+						</Button>
+					</div>
+				)}
+				{state.status === "loaded" && (
 					<DiffContent
 						contextLines={contextLines}
 						diff={state.diff}
-						isLineActionBusy={isLineActionBusy}
+						isLineActionBusy={busy}
 						lineDisplayMode={lineDisplayMode}
-						onStageLine={
-							canMovePartialLines(file) && file.group !== "Staged"
-								? stageLine
-								: undefined
-						}
-						onStageHunk={
-							canMovePartialLines(file) && file.group !== "Staged"
-								? stageHunk
-								: undefined
-						}
+						onStageLine={stage ? (line) => run("stage", [line]) : undefined}
+						onStageHunk={stage ? (lines) => run("stage", lines) : undefined}
 						onUnstageLine={
-							canMovePartialLines(file) && file.group === "Staged"
-								? unstageLine
-								: undefined
+							unstage ? (line) => run("unstage", [line]) : undefined
 						}
 						onUnstageHunk={
-							canMovePartialLines(file) && file.group === "Staged"
-								? unstageHunk
-								: undefined
+							unstage ? (lines) => run("unstage", lines) : undefined
 						}
 						wrapLines={wrapLines}
 					/>
-				) : null}
+				)}
 			</div>
 		</section>
 	);
-}
-
-function refreshWorkingChangesList(onChange?: () => Promise<void> | void) {
-	Promise.resolve(onChange?.()).catch((error) => {
-		console.error(
-			"Failed to refresh working changes after line action.",
-			error,
-		);
-	});
 }

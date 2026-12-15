@@ -35,25 +35,28 @@ export function CompactDiffContent({
 	onUnstageHunk?: (lines: CommitFileDiffLine[]) => void;
 	wrapLines: boolean;
 }) {
-	const [lines, setLines] = useState<CommitFileDiffLine[] | null>(null);
-	const [error, setError] = useState<string | null>(null);
+	const [decoded, setDecoded] = useState<
+		| { source: CommitFileDiffResponse; lines: CommitFileDiffLine[] }
+		| { source: CommitFileDiffResponse; error: string }
+		| null
+	>(null);
 	useEffect(() => {
 		let active = true;
-		setLines(null);
-		setError(null);
 		loadCompactLines(diff)
 			.then((loadedLines) => {
 				if (active) {
-					setLines(loadedLines);
+					setDecoded({ source: diff, lines: loadedLines });
 				}
 			})
 			.catch((loadError: unknown) => {
 				if (active) {
-					setError(
-						loadError instanceof Error
-							? loadError.message
-							: "Failed to load compact diff.",
-					);
+					setDecoded({
+						source: diff,
+						error:
+							loadError instanceof Error
+								? loadError.message
+								: "Failed to load compact diff.",
+					});
 				}
 			});
 		return () => {
@@ -62,14 +65,19 @@ export function CompactDiffContent({
 		};
 	}, [diff]);
 
-	if (error) {
-		return <div className="m-4 rounded-md border p-3 text-sm">{error}</div>;
-	}
-
-	if (!lines) {
-		return <CompactDiffLoading />;
-	}
-
+	if (decoded?.source !== diff) return <CompactDiffLoading />;
+	if ("error" in decoded)
+		return (
+			<div
+				role="alert"
+				data-diff-next=""
+				tabIndex={-1}
+				className="m-4 rounded-md border p-3 text-sm"
+			>
+				{decoded.error}
+			</div>
+		);
+	const { lines } = decoded;
 	if (lines.length === 0 || !lines.some(isChangedLine)) {
 		return (
 			<div className="m-4 rounded-md border bg-card p-4 text-sm text-muted-foreground">
@@ -78,40 +86,6 @@ export function CompactDiffContent({
 		);
 	}
 
-	const removeLine = (line: CommitFileDiffLine) => {
-		setLines(
-			(current) =>
-				current?.filter(
-					(currentLine) => !isLineActionTarget(currentLine, line),
-				) ?? current,
-		);
-	};
-	const stageLine = onStageLine
-		? (line: CommitFileDiffLine) => {
-				removeLine(line);
-				onStageLine(line);
-			}
-		: undefined;
-	const unstageLine = onUnstageLine
-		? (line: CommitFileDiffLine) => {
-				removeLine(line);
-				onUnstageLine(line);
-			}
-		: undefined;
-	const runHunk = (
-		action: ((lines: CommitFileDiffLine[]) => void) | undefined,
-		hunkLines: CommitFileDiffLine[],
-	) => {
-		if (!action) return;
-		setLines((current) =>
-			current
-				? current.filter((line) =>
-						hunkLines.every((target) => !isLineActionTarget(line, target)),
-					)
-				: null,
-		);
-		action(hunkLines);
-	};
 	const rows =
 		lineDisplayMode === "FullFile"
 			? lines.map((line): DiffDisplayRow => ({ kind: "line", line }))
@@ -127,14 +101,10 @@ export function CompactDiffContent({
 			hunkLookup={hunkLookup}
 			{...{
 				isLineActionBusy,
-				onStageLine: stageLine,
-				onStageHunk: onStageHunk
-					? (hunkLines) => runHunk(onStageHunk, hunkLines)
-					: undefined,
-				onUnstageLine: unstageLine,
-				onUnstageHunk: onUnstageHunk
-					? (hunkLines) => runHunk(onUnstageHunk, hunkLines)
-					: undefined,
+				onStageLine,
+				onStageHunk,
+				onUnstageLine,
+				onUnstageHunk,
 				wrapLines,
 			}}
 			lines={rows}
@@ -144,59 +114,15 @@ export function CompactDiffContent({
 			hunkLookup={hunkLookup}
 			{...{
 				isLineActionBusy,
-				onStageLine: stageLine,
-				onStageHunk: onStageHunk
-					? (hunkLines) => runHunk(onStageHunk, hunkLines)
-					: undefined,
-				onUnstageLine: unstageLine,
-				onUnstageHunk: onUnstageHunk
-					? (hunkLines) => runHunk(onUnstageHunk, hunkLines)
-					: undefined,
+				onStageLine,
+				onStageHunk,
+				onUnstageLine,
+				onUnstageHunk,
 				wrapLines,
 			}}
 			lines={rows}
 		/>
 	);
-}
-
-function isLineActionTarget(
-	line: CommitFileDiffLine,
-	actionLine: CommitFileDiffLine,
-) {
-	if (
-		actionLine.changeType === "Modified" &&
-		(line.changeType === "Deleted" || line.changeType === "Inserted")
-	) {
-		return (
-			(line.changeType === "Deleted" &&
-				line.oldLineNumber === actionLine.oldLineNumber &&
-				lineText(line) === oldLineText(actionLine)) ||
-			(line.changeType === "Inserted" &&
-				line.newLineNumber === actionLine.newLineNumber &&
-				lineText(line) === newLineText(actionLine))
-		);
-	}
-
-	return (
-		line.changeType === actionLine.changeType &&
-		line.oldLineNumber === actionLine.oldLineNumber &&
-		line.newLineNumber === actionLine.newLineNumber &&
-		line.oldText === actionLine.oldText &&
-		line.newText === actionLine.newText &&
-		line.text === actionLine.text
-	);
-}
-
-function lineText(line: CommitFileDiffLine) {
-	return line.text || line.oldText || line.newText;
-}
-
-function oldLineText(line: CommitFileDiffLine) {
-	return line.oldText || line.text;
-}
-
-function newLineText(line: CommitFileDiffLine) {
-	return line.newText || line.text;
 }
 
 function isChangedLine(line: CommitFileDiffLine) {

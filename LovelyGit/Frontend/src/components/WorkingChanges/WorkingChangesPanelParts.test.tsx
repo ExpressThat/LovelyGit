@@ -24,11 +24,11 @@ describe("WorkingChangesHeader", () => {
 		const status = screen.getByRole("status");
 		expect(status).toHaveAttribute("aria-atomic", "true");
 		expect(status).toHaveAttribute("aria-live", "polite");
-		expect(status).toHaveTextContent(/^0 changed files$/);
+		expect(status).toHaveTextContent(/^0 changes$/);
 		view.rerender(counts(1));
-		expect(status).toHaveTextContent(/^1 changed file$/);
+		expect(status).toHaveTextContent(/^1 change$/);
 		view.rerender(counts(2));
-		expect(status).toHaveTextContent(/^2 changed files$/);
+		expect(status).toHaveTextContent(/^2 changes$/);
 	});
 	it("exposes a loading message without relying on motion", () => {
 		render(<WorkingChangesSkeleton />);

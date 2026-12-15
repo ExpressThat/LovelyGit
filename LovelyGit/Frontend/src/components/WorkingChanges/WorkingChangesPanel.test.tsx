@@ -28,7 +28,30 @@ describe("WorkingChangesPanel optimistic index state", () => {
 			}),
 		);
 	});
-	afterEach(() => vi.unstubAllGlobals());
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		vi.restoreAllMocks();
+	});
+
+	it("counts a partially staged path once in each group", () => {
+		vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(240);
+		const changes = response();
+		changes.staged = [file("Staged")];
+		changes.totalCount = 2;
+		render(
+			<WorkingChangesPanel
+				{...createProps(async () => {})}
+				changes={changes}
+				totalCount={2}
+			/>,
+		);
+		expect(screen.getByText("2 changes")).toBeVisible();
+		expect(screen.getAllByText("file.ts")).toHaveLength(2);
+		expect(screen.getByRole("button", { name: "Stage file.ts" })).toBeEnabled();
+		expect(
+			screen.getByRole("button", { name: "Unstage file.ts" }),
+		).toBeEnabled();
+	});
 
 	it("announces commit errors in the working changes panel", () => {
 		const props = createProps(() => Promise.resolve());
@@ -152,14 +175,12 @@ describe("WorkingChangesPanel optimistic index state", () => {
 		);
 
 		fireEvent.click(screen.getByRole("button", { name: "Stash changes" }));
-		await waitFor(() =>
-			expect(screen.getByText("0 changed files")).toBeVisible(),
-		);
+		await waitFor(() => expect(screen.getByText("0 changes")).toBeVisible());
 
 		view.rerender(<WorkingChangesPanel {...props} changes={emptyResponse()} />);
 		await act(async () => refresh.resolve());
 		view.rerender(<WorkingChangesPanel {...props} changes={response()} />);
-		expect(screen.getByText("1 changed file")).toBeVisible();
+		expect(screen.getByText("1 change")).toBeVisible();
 	});
 
 	it("releases a stash preview when authoritative refresh fails", async () => {
@@ -178,16 +199,12 @@ describe("WorkingChangesPanel optimistic index state", () => {
 		);
 
 		fireEvent.click(screen.getByRole("button", { name: "Stash changes" }));
-		await waitFor(() =>
-			expect(screen.getByText("0 changed files")).toBeVisible(),
-		);
+		await waitFor(() => expect(screen.getByText("0 changes")).toBeVisible());
 
 		refresh.reject(new Error("refresh unavailable"));
-		await waitFor(() =>
-			expect(screen.getByText("1 changed file")).toBeVisible(),
-		);
+		await waitFor(() => expect(screen.getByText("1 change")).toBeVisible());
 		view.rerender(<WorkingChangesPanel {...props} changes={response()} />);
-		expect(screen.getByText("1 changed file")).toBeVisible();
+		expect(screen.getByText("1 change")).toBeVisible();
 	});
 });
 

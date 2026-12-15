@@ -13,6 +13,15 @@ it("keeps text display controls for ordinary text files", () => {
 	).toBeVisible();
 });
 
+it("keeps the filename and close action without stale status after staging", () => {
+	render(<WorkingTreeDiffHeader file={file()} complete onClose={vi.fn()} />);
+	expect(screen.getByTitle("src/file.txt")).toBeVisible();
+	expect(screen.getByRole("button", { name: "Close diff" })).toBeEnabled();
+	expect(screen.queryByRole("toolbar")).toBeNull();
+	expect(screen.queryByText("Unstaged")).toBeNull();
+	expect(screen.queryByText("Modified")).toBeNull();
+});
+
 it("omits irrelevant text controls for binary files", () => {
 	render(<WorkingTreeDiffHeader file={file()} isBinary onClose={vi.fn()} />);
 
