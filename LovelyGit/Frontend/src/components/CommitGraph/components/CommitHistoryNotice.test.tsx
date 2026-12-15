@@ -21,6 +21,7 @@ function scenario() {
 			<CommitHistoryNotice
 				history={{
 					error: message,
+					unavailableCommitHash: null,
 					isRetrying,
 					totalRows,
 					retry,
@@ -90,6 +91,7 @@ it("retries missing refs together with history and can retry refs on their own",
 			<CommitHistoryNotice
 				history={{
 					error: message,
+					unavailableCommitHash: null,
 					isRetrying: false,
 					isInitialLoading: false,
 					totalRows: 1,
@@ -112,5 +114,37 @@ it("retries missing refs together with history and can retry refs on their own",
 		screen.getByRole("button", { name: "Retry loading repository references" }),
 	);
 	expect(refresh).toHaveBeenCalledTimes(2);
+	expect(retry).toHaveBeenCalledOnce();
+});
+
+it.each([
+	0, 2,
+])("shows an unreadable object with %i visible commits instead of a false empty state", async (totalRows) => {
+	const hash = "feca".repeat(16);
+	const retry = vi.fn();
+	const user = userEvent.setup();
+	render(
+		<CommitHistoryNotice
+			history={{
+				error: null,
+				unavailableCommitHash: hash,
+				isInitialLoading: false,
+				isRetrying: false,
+				totalRows,
+				retry,
+			}}
+			historyRef={createRef<HTMLElement>()}
+		/>,
+	);
+	const alert = screen.getByRole("alert");
+	expect(alert).toHaveTextContent(
+		totalRows ? "History is incomplete" : "Couldn’t read commit history",
+	);
+	expect(alert).toHaveTextContent(hash.slice(0, 12));
+	expect(screen.getByTitle(hash)).toBeVisible();
+	expect(screen.queryByText(/No commits yet/)).toBeNull();
+	await user.click(
+		screen.getByRole("button", { name: "Retry loading commit history" }),
+	);
 	expect(retry).toHaveBeenCalledOnce();
 });

@@ -34,7 +34,9 @@ public sealed partial class CommitGraphManager
     private async Task<CommitGraphTraversalSession> CreateTraversalSessionAsync(CancellationToken cancellationToken)
     {
         var created = new CommitGraphTraversalSession(_repositoryId);
-        var heads = await GetStartingCommitsAsync(cancellationToken).ConfigureAwait(false);
+        _shallowRoots = await ReadShallowRootsAsync(cancellationToken).ConfigureAwait(false);
+        var heads = await _repository.GetStartingCommitsAsync(cancellationToken, onUnreadable: created.MarkUnavailable)
+            .ConfigureAwait(false);
         foreach (var head in heads)
         {
             if (created.MarkSeen(head.Hash))

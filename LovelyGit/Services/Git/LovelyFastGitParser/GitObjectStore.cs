@@ -5,14 +5,9 @@ namespace ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 
 internal sealed partial class GitObjectStore : IDisposable
 {
-    private const int ObjectCacheBytes = 8 * 1024 * 1024;
-    private const int SharedObjectCacheSize = 4_096;
-
     private readonly IReadOnlyList<string> _objectDirectories;
     private readonly GitObjectFormat _objectFormat;
     private readonly GitPackReader _packReader;
-    private static readonly LruCache<GitObjectId, GitObjectData> SharedObjectCache =
-        new(SharedObjectCacheSize, ObjectCacheBytes, ObjectWeight);
     private readonly SemaphoreSlim _packIndexesLock = new(1, 1);
     private readonly object _packIndexSnapshotsGate = new();
     private readonly object _looseObjectIndexGate = new();
@@ -24,6 +19,7 @@ internal sealed partial class GitObjectStore : IDisposable
     public GitObjectStore(string gitDirectory, GitObjectFormat objectFormat)
     {
         _objectDirectories = GitAlternateObjectDirectoryReader.Read(gitDirectory);
+        _cacheDirectory = _objectDirectories.Count > 0 ? _objectDirectories[0] : null;
         _objectFormat = objectFormat;
         _packReader = new GitPackReader(objectFormat);
     }
@@ -36,9 +32,11 @@ internal sealed partial class GitObjectStore : IDisposable
     public async Task<GitObjectData> ReadObjectAsync(
         GitObjectId id,
         bool cacheObject,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool reuseCommitForDetails = false)
     {
-        if (SharedObjectCache.TryGet(id, out var cached))
+        var scope = Volatile.Read(ref _cacheScope);
+        if (TryReadCached(id, scope, out var cached, reuseCommitForDetails))
         {
             return cached;
         }
@@ -48,7 +46,7 @@ internal sealed partial class GitObjectStore : IDisposable
         {
             if (ShouldCache(cacheObject, looseObject))
             {
-                SharedObjectCache.Set(id, looseObject);
+                CacheObject(id, scope, looseObject);
             }
 
             return looseObject;
@@ -59,20 +57,21 @@ internal sealed partial class GitObjectStore : IDisposable
         {
             if (ShouldCache(cacheObject, packedObject))
             {
-                SharedObjectCache.Set(id, packedObject);
+                CacheObject(id, scope, packedObject);
             }
 
             return packedObject;
         }
 
-        throw new FileNotFoundException($"Git object was not found: {id}");
+        throw MissingObject(id);
     }
 
     public async ValueTask<GitObjectData> ReadObjectWithoutCachingAsync(
         GitObjectId id,
         CancellationToken cancellationToken)
     {
-        if (SharedObjectCache.TryGet(id, out var cached))
+        var scope = Volatile.Read(ref _cacheScope);
+        if (TryReadCached(id, scope, out var cached))
         {
             return cached;
         }
@@ -85,14 +84,15 @@ internal sealed partial class GitObjectStore : IDisposable
 
         var packed = await TryReadPackedObjectAsync(id, cacheObject: false, cancellationToken).ConfigureAwait(false);
         return packed
-            ?? throw new FileNotFoundException($"Git object was not found: {id}");
+            ?? throw MissingObject(id);
     }
 
     public async ValueTask<GitObjectData> ReadObjectWithTransientPackCacheAsync(
         GitObjectId id,
         CancellationToken cancellationToken)
     {
-        if (SharedObjectCache.TryGet(id, out var cached))
+        var scope = Volatile.Read(ref _cacheScope);
+        if (TryReadCached(id, scope, out var cached))
         {
             return cached;
         }
@@ -106,17 +106,14 @@ internal sealed partial class GitObjectStore : IDisposable
         var packed = await TryReadPackedObjectAsync(id, cacheObject: true, cancellationToken)
             .ConfigureAwait(false);
         return packed
-            ?? throw new FileNotFoundException($"Git object was not found: {id}");
+            ?? throw MissingObject(id);
     }
 
     public void ClearObjectCaches()
     {
+        Volatile.Write(ref _cacheScope, new object());
         _packReader.ClearObjectCache();
-    }
-
-    internal static bool IsSharedObjectCached(GitObjectId id)
-    {
-        return SharedObjectCache.TryGet(id, out _);
+        RefreshLooseIndexAfterMiss();
     }
 
     internal long PackObjectCacheBytes => _packReader.CachedObjectBytes;
@@ -200,14 +197,6 @@ internal sealed partial class GitObjectStore : IDisposable
 
         throw new InvalidDataException($"Unsupported Git object type: {System.Text.Encoding.ASCII.GetString(value)}");
     }
-
-    private static long ObjectWeight(GitObjectData data)
-    {
-        return data.Data.LongLength;
-    }
-
-    private static bool ShouldCache(bool cacheObject, GitObjectData data) =>
-        cacheObject || data.Kind == GitObjectKind.Commit;
 
     public void Dispose()
     {

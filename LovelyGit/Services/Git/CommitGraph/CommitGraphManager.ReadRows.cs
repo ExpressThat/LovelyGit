@@ -22,9 +22,8 @@ public sealed partial class CommitGraphManager
         while (rowCount < limit && TryGetNextCommit(session, out var nextCommit))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var commit = collectRows
-                ? await TryGetCommitAsync(nextCommit, cancellationToken).ConfigureAwait(false)
-                : await TryGetCommitHeaderAsync(nextCommit, cancellationToken).ConfigureAwait(false);
+            var commit = await TryReadCommitAsync(session, nextCommit, collectRows, cancellationToken)
+                .ConfigureAwait(false);
             if (commit == null)
             {
                 continue;
@@ -74,6 +73,7 @@ public sealed partial class CommitGraphManager
             RemoteRepositoryUrl = _remoteRepositoryUrl,
             CurrentBranchName = _repository.CurrentBranchName,
             HasMore = hasMore,
+            UnavailableCommitHash = session.UnavailableCommitHash,
         };
     }
 
@@ -91,9 +91,8 @@ public sealed partial class CommitGraphManager
                 continue;
             }
 
-            var parent = collectRows
-                ? await TryGetCommitAsync(parentId, cancellationToken).ConfigureAwait(false)
-                : await TryGetCommitHeaderAsync(parentId, cancellationToken).ConfigureAwait(false);
+            var parent = await TryReadCommitAsync(session, parentId, collectRows, cancellationToken)
+                .ConfigureAwait(false);
             if (parent != null)
             {
                 if (parents.Count > 1 || session.PendingCount > 0)

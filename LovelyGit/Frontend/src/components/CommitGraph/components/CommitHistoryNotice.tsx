@@ -9,7 +9,12 @@ import type { useRepositoryRefs } from "../hooks/useRepositoryRefs";
 
 type HistoryStatus = Pick<
 	ReturnType<typeof useCommitGraphData>,
-	"error" | "isInitialLoading" | "isRetrying" | "retry" | "totalRows"
+	| "error"
+	| "unavailableCommitHash"
+	| "isInitialLoading"
+	| "isRetrying"
+	| "retry"
+	| "totalRows"
 >;
 
 export function CommitHistoryNotice({
@@ -26,13 +31,19 @@ export function CommitHistoryNotice({
 }) {
 	const { isInitialLoading, totalRows } = history;
 	const refsError = references?.message;
-	const error = history.error || refsError;
+	const missing = history.unavailableCommitHash;
+	const showMissing = !history.error && !!missing;
+	const error = history.error || missing || refsError;
 	const isRetrying =
 		history.isRetrying ||
 		Boolean(refsError && references?.status === "loading");
-	const subject = history.error ? "commit history" : "repository references";
-	const title =
-		history.error && totalRows
+	const subject =
+		history.error || missing ? "commit history" : "repository references";
+	const title = showMissing
+		? totalRows
+			? "History is incomplete"
+			: "Couldn’t read commit history"
+		: history.error && totalRows
 			? "Couldn’t load more commits"
 			: `Couldn’t load ${subject}`;
 	const restoreFocus = useRef(false);
@@ -76,7 +87,17 @@ export function CommitHistoryNotice({
 				) : (
 					<div role="alert">
 						<p className="font-semibold">{title}</p>
-						<p className="text-muted-foreground">{error}</p>
+						<p className="text-muted-foreground">
+							{showMissing ? (
+								<>
+									Commit <code title={missing}>{missing.slice(0, 12)}</code> is
+									missing or unreadable. Retry after restoring access to the
+									object.
+								</>
+							) : (
+								error
+							)}
+						</p>
 					</div>
 				)}
 			</div>
@@ -88,7 +109,7 @@ export function CommitHistoryNotice({
 				onClick={() => {
 					if (isRetrying) return;
 					restoreFocus.current = true;
-					if (history.error) history.retry();
+					if (history.error || missing) history.retry();
 					if (references?.status === "error") references.refresh();
 				}}
 				onBlur={(event) => {

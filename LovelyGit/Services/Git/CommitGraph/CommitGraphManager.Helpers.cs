@@ -4,19 +4,37 @@ namespace ExpressThat.LovelyGit.Services.Git.CommitGraph;
 
 public sealed partial class CommitGraphManager
 {
-    private async Task<IReadOnlyList<GitCommit>> GetStartingCommitsAsync(CancellationToken cancellationToken)
+    private HashSet<GitObjectId>? _shallowRoots;
+
+    private async Task<HashSet<GitObjectId>?> ReadShallowRootsAsync(CancellationToken cancellationToken)
     {
-        return await _repository.GetStartingCommitsAsync(cancellationToken).ConfigureAwait(false);
+        var path = Path.Combine(_repository.GitDirectory, "shallow");
+        if (!File.Exists(path)) return null;
+        var roots = new HashSet<GitObjectId>();
+        await PooledTextLineReader.ReadAsync(
+            path,
+            (roots, format: _repository.ObjectFormat),
+            static (line, state) =>
+            {
+                if (!GitObjectId.TryParse(line, state.format, out var id))
+                {
+                    throw new InvalidDataException("Invalid commit ID in Git's shallow boundary file.");
+                }
+                state.roots.Add(id);
+            },
+            cancellationToken).ConfigureAwait(false);
+        return roots;
     }
 
-    private static CommitGraphParentSet GetGraphParents(
+    private CommitGraphParentSet GetGraphParents(
         GitCommit commit,
         IReadOnlySet<GitObjectId>? processedParents = null)
     {
         return new CommitGraphParentSet(
             commit,
             IsStashRef(commit) && commit.ParentHashCount > 1,
-            processedParents);
+            processedParents,
+            ShallowBoundary: _shallowRoots?.Contains(commit.Hash) == true);
     }
 
     private static bool IsStashRef(GitCommit commit)
@@ -32,26 +50,21 @@ public sealed partial class CommitGraphManager
         return false;
     }
 
-    private async Task<GitCommit?> TryGetCommitAsync(GitObjectId hash, CancellationToken cancellationToken)
+    private async Task<GitCommit?> TryReadCommitAsync(
+        CommitGraphTraversalSession session,
+        GitObjectId hash,
+        bool collectRows,
+        CancellationToken cancellationToken)
     {
         try
         {
-            return await _repository.GetGraphCommitAsync(hash, cancellationToken).ConfigureAwait(false);
+            return collectRows
+                ? await _repository.GetGraphCommitAsync(hash, cancellationToken).ConfigureAwait(false)
+                : await _repository.GetGraphCommitHeaderAsync(hash, cancellationToken).ConfigureAwait(false);
         }
-        catch when (!cancellationToken.IsCancellationRequested)
+        catch (Exception error) when (LovelyGitRepository.IsCommitReadFailure(error, cancellationToken))
         {
-            return null;
-        }
-    }
-
-    private async Task<GitCommit?> TryGetCommitHeaderAsync(GitObjectId hash, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await _repository.GetGraphCommitHeaderAsync(hash, cancellationToken).ConfigureAwait(false);
-        }
-        catch when (!cancellationToken.IsCancellationRequested)
-        {
+            session.MarkUnavailable(hash);
             return null;
         }
     }

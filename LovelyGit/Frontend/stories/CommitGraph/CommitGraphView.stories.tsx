@@ -30,7 +30,7 @@ const meta = {
 		docs: {
 			description: {
 				component:
-					"Browse a repository's virtual history. The selected hash highlights a commit. Tab to a divider to resize columns with arrow keys or press Enter to restore lane-based sizing. On very narrow screens scroll sideways to reach the author. Activate a row to open its details. When a request fails the loaded commits stay available. Tab to Retry and press Enter to continue from the same page. An empty history has no loading placeholders.",
+					"Browse a repository's virtual history. The selected hash highlights a commit. Tab to a divider to resize columns with arrow keys or press Enter to restore lane-based sizing. On very narrow screens scroll sideways to reach the author. Activate a row to open its details. When a request fails the loaded commits stay available. Tab to Retry and press Enter to continue from the same page. When a commit is missing, the graph keeps readable rows available. Retry starts at the latest commit to rebuild the graph after recovery. An empty history has no loading placeholders.",
 			},
 		},
 	},
@@ -184,5 +184,39 @@ export const EmptyRepository: Story = {
 		await expect(region.scrollHeight).toBe(region.clientHeight);
 		await expect(canvas.queryByText("Loading")).toBeNull();
 		await expect(canvas.queryByRole("alert")).toBeNull();
+	},
+};
+
+export const IncompleteHistory: Story = {
+	globals: { theme: "Midnight" },
+	beforeEach() {
+		let available = false;
+		setHistorySource(() => {
+			if (available) return graphPage(0, 2, false);
+			available = true;
+			return {
+				...graphPage(0, 1, false),
+				unavailableCommitHash: "abcd".repeat(10),
+			};
+		});
+	},
+	play: async ({ canvas, userEvent, args }) => {
+		const alert = await canvas.findByRole("alert");
+		await expect(alert).toHaveTextContent("History is incomplete");
+		await expect(alert).toHaveTextContent("abcdabcdabcd");
+		await userEvent.click(
+			await canvas.findByRole("button", { name: /Commit 0/ }),
+		);
+		await expect(args.onSelectCommit).toHaveBeenCalledOnce();
+		const retry = canvas.getByRole("button", {
+			name: "Retry loading commit history",
+		});
+		retry.focus();
+		await userEvent.keyboard("{Enter}");
+		await expect(
+			await canvas.findByRole("button", { name: /Commit 1/ }),
+		).toBeVisible();
+		await expect(canvas.queryByRole("alert")).toBeNull();
+		await expectFocused(canvas.getByRole("region", { name: "Commit history" }));
 	},
 };

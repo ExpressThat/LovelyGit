@@ -6,10 +6,11 @@ internal sealed partial class LovelyGitRepository
 {
     public async Task<IReadOnlyList<GitCommit>> GetStartingCommitsAsync(
         CancellationToken cancellationToken,
-        bool includeTags = false)
+        bool includeTags = false,
+        Action<GitObjectId>? onUnreadable = null)
     {
         var orderedIds = GetOrderedStartingCommitIds(includeTags);
-        return await ResolveStartingCommitsAsync(orderedIds, cancellationToken).ConfigureAwait(false);
+        return await ResolveStartingCommitsAsync(orderedIds, cancellationToken, onUnreadable).ConfigureAwait(false);
     }
 
     private List<GitObjectId> GetOrderedStartingCommitIds(bool includeTags)
@@ -36,7 +37,8 @@ internal sealed partial class LovelyGitRepository
 
     private async Task<IReadOnlyList<GitCommit>> ResolveStartingCommitsAsync(
         IReadOnlyList<GitObjectId> orderedIds,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Action<GitObjectId>? onUnreadable)
     {
         var commits = new GitCommit?[orderedIds.Count];
         await Parallel.ForEachAsync(
@@ -50,13 +52,20 @@ internal sealed partial class LovelyGitRepository
                         commits[index] = await GetGraphCommitAsync(orderedIds[index], itemCancellationToken)
                             .ConfigureAwait(false);
                     }
-                    catch when (!itemCancellationToken.IsCancellationRequested)
+                    catch (Exception error) when (IsCommitReadFailure(error, itemCancellationToken))
                     {
                     }
                 })
             .ConfigureAwait(false);
 
-        return commits.Where(commit => commit != null).Select(commit => commit!).ToList();
+        // Report failures serially, in ref order, after the parallel reads finish.
+        var resolved = new List<GitCommit>(commits.Length);
+        for (var index = 0; index < commits.Length; index++)
+        {
+            if (commits[index] is { } commit) resolved.Add(commit);
+            else onUnreadable?.Invoke(orderedIds[index]);
+        }
+        return resolved;
     }
 
 }

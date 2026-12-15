@@ -47,6 +47,9 @@ export function applyCommitGraphResponse(
 			}
 		}
 	}
+	session.unavailableCommitHash =
+		response.unavailableCommitHash ??
+		(start === 0 ? null : session.unavailableCommitHash);
 	session.nextCursor = hasMore ? response.nextCursor : null;
 	session.hasMore = hasMore;
 	session.currentBranchName = response.currentBranchName ?? null;

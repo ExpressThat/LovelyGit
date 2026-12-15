@@ -5,9 +5,10 @@ namespace ExpressThat.LovelyGit.Services.Git.CommitGraph;
 internal readonly record struct CommitGraphParentSet(
     GitCommit Commit,
     bool StashMainOnly,
-    IReadOnlySet<GitObjectId>? ProcessedParents = null)
+    IReadOnlySet<GitObjectId>? ProcessedParents = null,
+    bool ShallowBoundary = false)
 {
-    public int Count => StashMainOnly ? 1 : Commit.ParentHashCount;
+    public int Count => ShallowBoundary ? 0 : StashMainOnly ? 1 : Commit.ParentHashCount;
 
     public GitObjectId this[int index] => Commit.GetParentHash(index);
 

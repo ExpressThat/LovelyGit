@@ -7,6 +7,7 @@ export function graphPage(
 ): CommitGraphResponse {
 	return {
 		currentBranchName: "main",
+		unavailableCommitHash: null,
 		hasMore,
 		laneCount: 1,
 		nextCursor: hasMore ? String(start + count) : null,

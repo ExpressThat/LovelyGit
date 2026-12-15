@@ -107,6 +107,22 @@ internal sealed class CommitGraphTraversalSession
         _deferred.Clear();
     }
 
+    internal string? UnavailableCommitHash { get; private set; }
+
+    public void MarkUnavailable(GitObjectId hash)
+    {
+        UnavailableCommitHash ??= hash.Value;
+        _seenHashes.Add(hash);
+        // Omit edges to objects with no drawable row, even if another branch
+        // refers to the same missing parent later in the traversal.
+        _processedHashes.Add(hash);
+        foreach (var lane in CommitGraphLaneLayout.FindAllLanesByTarget(ActiveLaneTargets, hash))
+        {
+            ActiveLaneTargets[lane] = null;
+            ActiveLaneColors[lane] = -1;
+        }
+    }
+
     public bool MarkSeen(GitObjectId hash)
     {
         return _seenHashes.Add(hash);

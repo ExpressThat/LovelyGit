@@ -4,6 +4,7 @@ import { MAX_CACHED_REPOSITORIES } from "@/lib/repositoryCacheLimits";
 export type CommitGraphState = {
 	currentBranchName: string | null;
 	error: string | null;
+	unavailableCommitHash: string | null;
 	isInitialLoading: boolean;
 	isRetrying: boolean;
 	laneCount: number;
@@ -16,6 +17,7 @@ export type CommitGraphState = {
 
 type GraphSession = {
 	error: string | null;
+	unavailableCommitHash: string | null;
 	currentBranchName: string | null;
 	generation: number;
 	hasMore: boolean;
@@ -128,6 +130,7 @@ function cacheCurrentView() {
 	cachedViews.delete(session.repositoryId);
 	cachedViews.set(session.repositoryId, {
 		currentBranchName: session.currentBranchName,
+		unavailableCommitHash: session.unavailableCommitHash,
 		laneCount: session.laneCount,
 		remotePrefixes: session.remotePrefixes,
 		remoteRepositoryUrl: session.remoteRepositoryUrl,
@@ -154,6 +157,7 @@ function createSession(
 ): GraphSession {
 	return {
 		currentBranchName: cached?.currentBranchName ?? null,
+		unavailableCommitHash: cached?.unavailableCommitHash ?? null,
 		generation: ++generation,
 		error: null,
 		hasMore: true,
@@ -187,4 +191,5 @@ type CachedGraphView = Pick<
 	| "remoteRepositoryUrl"
 	| "rows"
 	| "totalRows"
+	| "unavailableCommitHash"
 >;

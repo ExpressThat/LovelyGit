@@ -78,7 +78,13 @@ export function useCommitGraphData(externalRefreshToken = 0) {
 	);
 
 	const retry = () => {
-		if (session.error) void loadRange(repositoryId, setState, true);
+		if (session.repositoryId !== repositoryId) return;
+		if (session.error) {
+			void loadRange(repositoryId, setState, true);
+		} else if (session.unavailableCommitHash && !state.isRetrying) {
+			// A newly restored parent can change all later row offsets and lanes.
+			setGraphInvalidation((value) => value + 1);
+		}
 	};
 	const updateLocalBranchRef = (oldName: string, newName: string | null) => {
 		if (
@@ -156,6 +162,7 @@ function readSessionState(): CommitGraphState {
 	const isInitialLoading = Boolean(
 		session.repositoryId &&
 			!session.error &&
+			!session.unavailableCommitHash &&
 			session.hasMore &&
 			!session.rows.length,
 	);
@@ -163,7 +170,14 @@ function readSessionState(): CommitGraphState {
 		currentBranchName: session.currentBranchName,
 		error: session.error,
 		isInitialLoading,
-		isRetrying: Boolean(session.error && session.loading),
+		unavailableCommitHash: session.unavailableCommitHash,
+		isRetrying: session.error
+			? session.loading
+			: Boolean(
+					session.unavailableCommitHash &&
+						session.hasMore &&
+						session.loadedRowCount === 0,
+				),
 		laneCount: session.laneCount,
 		remotePrefixes: session.remotePrefixes,
 		remoteRepositoryUrl: session.remoteRepositoryUrl,

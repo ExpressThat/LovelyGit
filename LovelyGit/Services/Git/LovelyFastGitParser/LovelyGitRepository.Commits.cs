@@ -29,7 +29,9 @@ internal sealed partial class LovelyGitRepository
             return cached;
         }
 
-        var data = await _objectStore.ReadObjectAsync(id, includeBody, cancellationToken).ConfigureAwait(false);
+        var data = await _objectStore
+            .ReadObjectAsync(id, includeBody, cancellationToken, reuseCommitForDetails: includeBody)
+            .ConfigureAwait(false);
         if (data.Kind != GitObjectKind.Commit)
         {
             throw new InvalidDataException($"Object is not a commit: {id}");
@@ -44,6 +46,10 @@ internal sealed partial class LovelyGitRepository
         cache.Set(id, commit);
         return commit;
     }
+
+    internal static bool IsCommitReadFailure(Exception error, CancellationToken cancellationToken) =>
+        !cancellationToken.IsCancellationRequested &&
+        error is IOException or InvalidDataException or UnauthorizedAccessException or FormatException or OverflowException;
 
     private void AddCommitRefs(GitObjectId id, GitCommit commit)
     {

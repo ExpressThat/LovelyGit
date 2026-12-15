@@ -2,6 +2,25 @@ namespace ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 
 internal sealed partial class GitObjectStore
 {
+    private int _missingObject;
+
+    private FileNotFoundException MissingObject(GitObjectId id)
+    {
+        Interlocked.Exchange(ref _missingObject, 1);
+        return new FileNotFoundException($"Git object was not found: {id}");
+    }
+
+    // A restored loose object may have been absent when we built the index.
+    // Recheck after a failed page, without rescanning on every lookup.
+    private void RefreshLooseIndexAfterMiss()
+    {
+        if (Interlocked.Exchange(ref _missingObject, 0) == 0) return;
+        lock (_looseObjectIndexGate)
+        {
+            Volatile.Write(ref _looseObjectIndexLoaded, false);
+        }
+    }
+
     private bool MightHaveLooseObject(string objectId)
     {
         EnsureLooseObjectIndex();

@@ -40,6 +40,11 @@ internal sealed class LruCache<TKey, TValue>
         return false;
     }
 
+    internal bool ContainsKeyMatching(Func<TKey, bool> predicate)
+    {
+        lock (_gate) return _map.Keys.Any(predicate);
+    }
+
     public long CurrentWeight
     {
         get

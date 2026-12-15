@@ -33,6 +33,7 @@ export const mergeRow: CommitGraphRow = {
 export function graphResponse(): CommitGraphResponse {
 	return {
 		currentBranchName: branch,
+		unavailableCommitHash: null,
 		laneCount: 2,
 		hasMore: false,
 		nextCursor: null,

@@ -12,6 +12,7 @@ namespace ExpressThat.LovelyGit.Services.Git.CommitGraph.Models
         public string? RemoteRepositoryUrl { get; set; }
         public string? CurrentBranchName { get; set; }
         public string? NextCursor { get; set; }
+        public string? UnavailableCommitHash { get; set; }
         public bool HasMore { get; set; }
     }
 }
