@@ -22,7 +22,7 @@ internal sealed partial class WorkingTreeWatcherService
                     Timeout.InfiniteTimeSpan,
                     Timeout.InfiniteTimeSpan);
                 _pendingObservedChanges.Clear();
-                _pendingObservedChangesOverflowed = false;
+                _omitObservedChanges = false;
             }
             SetWatchersEnabled(!suppressed);
             refresh = !suppressed;

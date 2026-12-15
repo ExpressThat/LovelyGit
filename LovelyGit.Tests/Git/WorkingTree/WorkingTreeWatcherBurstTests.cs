@@ -6,6 +6,25 @@ namespace LovelyGit.Tests.Git.WorkingTree;
 public sealed class WorkingTreeWatcherBurstTests
 {
     [Fact]
+    public void IndexOrHeadReplacementMakesIndividualFileEventsUnreliableUntilTheNextBatch()
+    {
+        var pending = new List<WorkingTreeChangedFile>();
+        var written = new WorkingTreeChangedFile { Path = "readme.txt", Status = "Modified" };
+        var omit = WorkingTreeWatcherService.AccumulatePendingObservedChange(pending, false, written);
+        Assert.False(omit);
+        Assert.Same(written, Assert.Single(pending));
+
+        omit = WorkingTreeWatcherService.AccumulatePendingObservedChange(pending, omit, null);
+        Assert.True(omit);
+        Assert.Empty(pending);
+        Assert.True(WorkingTreeWatcherService.AccumulatePendingObservedChange(pending, omit, written));
+        Assert.Empty(pending);
+
+        Assert.False(WorkingTreeWatcherService.AccumulatePendingObservedChange(pending, false, written));
+        Assert.Same(written, Assert.Single(pending));
+    }
+
+    [Fact]
     public void AccumulatorDropsOptimisticPayloadAfterBound()
     {
         var pending = new List<WorkingTreeChangedFile>();

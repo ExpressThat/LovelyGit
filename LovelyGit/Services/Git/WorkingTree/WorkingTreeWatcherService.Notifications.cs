@@ -1,16 +1,13 @@
-using ExpressThat.LovelyGit.Services.Data.Models;
-using ExpressThat.LovelyGit.Services.Data.Repositorys;
-using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 using ExpressThat.LovelyGit.Services.Git.WorkingTree.Models;
 using ExpressThat.LovelyGit.Services.NativeMessaging;
-using System.Buffers;
 using System.Diagnostics;
 
 namespace ExpressThat.LovelyGit.Services.Git.WorkingTree;
 
 internal sealed partial class WorkingTreeWatcherService : IDisposable
 {
-    private void QueueInvalidation(WorkingTreeChangedFile? observedChange = null, object? source = null)
+    private void QueueInvalidation(
+        WorkingTreeChangedFile? observedChange = null, object? source = null, bool baselineChanged = false)
     {
         lock (_lock)
         {
@@ -20,12 +17,16 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
                 return;
             }
 
-            if (observedChange != null)
+            if (baselineChanged)
             {
-                if (ShouldSuppressObservedChange(observedChange))
-                {
-                    return;
-                }
+                // Files rewritten by checkout or staging are not evidence of local edits.
+                // Leave the count to the authoritative refresh for this batch only.
+                _recentObservedChanges.Clear();
+                AddPendingObservedChange(null);
+            }
+            else if (observedChange != null)
+            {
+                if (ShouldSuppressObservedChange(observedChange)) return;
                 AddPendingObservedChange(observedChange);
             }
             _workTreeDebounceTimer.Change(WorkTreeDebounceDelay, Timeout.InfiniteTimeSpan);
@@ -46,11 +47,11 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
             {
                 RepositoryId = _activeRepositoryId.Value,
                 Generation = unchecked(++_generation),
-                ObservedChanges = _pendingObservedChangesOverflowed
+                ObservedChanges = _omitObservedChanges
                     ? []
                     : [.. _pendingObservedChanges],
             };
-            if (!_pendingObservedChangesOverflowed)
+            if (!_omitObservedChanges)
             {
                 var timestamp = Stopwatch.GetTimestamp();
                 foreach (var change in _pendingObservedChanges)
@@ -59,7 +60,7 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
                 }
             }
             _pendingObservedChanges.Clear();
-            _pendingObservedChangesOverflowed = false;
+            _omitObservedChanges = false;
         }
 
         _nativeMessaging.Send(
@@ -68,20 +69,25 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
             NativeMessagingJsonContext.Default.NativeMessageResponseWorkingTreeChangedNotification);
     }
 
-    private void AddPendingObservedChange(WorkingTreeChangedFile change)
+    private void AddPendingObservedChange(WorkingTreeChangedFile? change)
     {
-        _pendingObservedChangesOverflowed = AccumulatePendingObservedChange(
+        _omitObservedChanges = AccumulatePendingObservedChange(
             _pendingObservedChanges,
-            _pendingObservedChangesOverflowed,
+            _omitObservedChanges,
             change);
     }
 
     internal static bool AccumulatePendingObservedChange(
         List<WorkingTreeChangedFile> pendingChanges,
-        bool overflowed,
-        WorkingTreeChangedFile change)
+        bool omit,
+        WorkingTreeChangedFile? change)
     {
-        if (overflowed) return true;
+        if (omit) return true;
+        if (change == null)
+        {
+            pendingChanges.Clear();
+            return true;
+        }
         MergePendingObservedChange(pendingChanges, change);
         if (pendingChanges.Count <= MaximumOptimisticObservedChanges) return false;
         pendingChanges.Clear();
@@ -111,86 +117,6 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
         pendingChanges.Add(change);
     }
 
-    private void QueueGraphInvalidation(object source)
-    {
-        CancellationTokenSource cancellation;
-        CancellationToken token;
-        lock (_lock)
-        {
-            if (_disposed || _activeRepositoryId == null || _notificationsSuppressed ||
-                source is not FileSystemWatcher watcher || !_watchers.Contains(watcher))
-            {
-                return;
-            }
-
-            _graphDebounceCancellation?.Cancel();
-            _graphDebounceCancellation?.Dispose();
-            _graphDebounceCancellation = new CancellationTokenSource();
-            cancellation = _graphDebounceCancellation;
-            token = cancellation.Token;
-        }
-
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                await Task.Delay(GraphDebounceDelay, token).ConfigureAwait(false);
-                await SendGraphInvalidationAsync(cancellation).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-            }
-        }, CancellationToken.None);
-    }
-
-    private async Task SendGraphInvalidationAsync(CancellationTokenSource cancellation)
-    {
-        string? gitDirectory;
-        lock (_lock)
-        {
-            if (_disposed || _activeRepositoryId == null || !ReferenceEquals(_graphDebounceCancellation, cancellation))
-            {
-                return;
-            }
-
-            gitDirectory = _activeGitDirectory;
-        }
-
-        if (string.IsNullOrEmpty(gitDirectory))
-        {
-            return;
-        }
-
-        var nextSnapshot = ComputeCommitGraphSnapshot(gitDirectory);
-        CommitGraphChangedNotification notification;
-        lock (_lock)
-        {
-            if (_disposed || _activeRepositoryId == null || !ReferenceEquals(_graphDebounceCancellation, cancellation))
-            {
-                return;
-            }
-
-            if (_commitGraphSnapshot == nextSnapshot)
-            {
-                return;
-            }
-
-            _commitGraphSnapshot = nextSnapshot;
-            notification = new CommitGraphChangedNotification
-            {
-                RepositoryId = _activeRepositoryId.Value,
-                Generation = unchecked(++_graphGeneration),
-            };
-        }
-
-        _nativeMessaging.Send(
-            NativeMessageType.CommitGraphChanged,
-            notification,
-            NativeMessagingJsonContext.Default.NativeMessageResponseCommitGraphChangedNotification);
-
-        await Task.CompletedTask.ConfigureAwait(false);
-    }
-
     private void StopActiveWatchers()
     {
         lock (_lock)
@@ -201,16 +127,13 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
 
     private void StopActiveWatchersCore()
     {
-        if (_location != null)
-        {
-            _location.Metadata?.Dispose();
-            _location.Metadata = null;
-        }
+        _location?.StopRecovery();
         _notificationsSuppressed = false;
         _workTreeDebounceTimer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-        _graphDebounceCancellation?.Cancel();
-        _graphDebounceCancellation?.Dispose();
-        _graphDebounceCancellation = null;
+        _graphDebounceTimer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        _lastGraphChange = null;
+        _refsChanged = false;
+        _metadata = null;
         _workTreePollCancellation?.Cancel();
         _workTreePollCancellation?.Dispose();
         _workTreePollCancellation = null;
@@ -232,10 +155,10 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
         _activeGitDirectory = null;
         _activeWorkTreeDirectory = null;
         _ignoreMatcher = null;
-        _commitGraphSnapshot = null;
+        _headSnapshot = null;
         _workTreeSnapshot = null;
         _pendingObservedChanges.Clear();
-        _pendingObservedChangesOverflowed = false;
+        _omitObservedChanges = false;
         _recentObservedChanges.Clear();
         _recentObservedChangesCleanupTimer.Change(
             Timeout.InfiniteTimeSpan,

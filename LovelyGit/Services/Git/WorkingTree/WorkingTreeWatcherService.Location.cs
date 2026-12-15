@@ -16,7 +16,14 @@ internal sealed partial class WorkingTreeWatcherService
         public Guid Id { get; } = id;
         public string Path { get; } = path;
         public FileSystemWatcher? Parent { get; set; }
-        public FileSystemWatcher? Metadata { get; set; }
+        public List<FileSystemWatcher> Recovery { get; } = [];
+
+        public void StopRecovery()
+        {
+            foreach (var watcher in Recovery) watcher.Dispose();
+            Recovery.Clear();
+        }
+
         public bool Pending { get; set; }
     }
 
@@ -86,7 +93,7 @@ internal sealed partial class WorkingTreeWatcherService
         var previous = _location;
         _location = null;
         previous?.Parent?.Dispose();
-        previous?.Metadata?.Dispose();
+        previous?.StopRecovery();
     }
 
     private Task SelectAsync(Guid id, string path)
@@ -117,8 +124,9 @@ internal sealed partial class WorkingTreeWatcherService
                 if (_disposed || _location?.Id != id || _location.Path != path) return;
                 if (!available)
                 {
+                    var paths = _metadata?.Paths;
                     if (_activeRepositoryId == id) StopActiveWatchersCore();
-                    WatchForMetadata(_location);
+                    WatchForMetadata(_location, paths);
                     return;
                 }
                 EnsureParentWatch(_location);

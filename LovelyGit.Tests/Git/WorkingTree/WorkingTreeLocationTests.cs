@@ -7,7 +7,7 @@ using LovelyGit.Tests.Git.Cli;
 
 namespace LovelyGit.Tests.Git.WorkingTree;
 
-public sealed class WorkingTreeLocationTests
+public sealed partial class WorkingTreeLocationTests
 {
     [Fact]
     public async Task NotificationsCarryTheOwningRepositoryAcrossTabSwitches()
@@ -154,7 +154,7 @@ public sealed class WorkingTreeLocationTests
         Assert.Equal(0, watcher.WatcherCount);
     }
 
-    private static string CreateRepository(string parent, string name)
+    internal static string CreateRepository(string parent, string name)
     {
         var path = Path.Combine(parent, name);
         var git = Directory.CreateDirectory(Path.Combine(path, ".git"));
@@ -165,7 +165,7 @@ public sealed class WorkingTreeLocationTests
         return path;
     }
 
-    private sealed class Changes : INativeMessaging
+    internal sealed class Changes : INativeMessaging
     {
         private readonly Channel<RepositoryLocationNotification> _locations =
             Channel.CreateUnbounded<RepositoryLocationNotification>();
@@ -175,6 +175,7 @@ public sealed class WorkingTreeLocationTests
             Channel.CreateUnbounded<CommitGraphChangedNotification>();
         public bool HasWindow => true;
         public bool HasPendingLocation => _locations.Reader.TryPeek(out _);
+        public bool HasPendingGraph => _graphs.Reader.TryPeek(out _);
         public bool HasPendingChange => _changes.Reader.TryPeek(out _);
 
         public Task<RepositoryLocationNotification> LocationAsync() => NextAsync(_locations);

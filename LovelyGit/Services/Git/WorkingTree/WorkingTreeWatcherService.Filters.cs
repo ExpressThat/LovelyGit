@@ -1,10 +1,5 @@
-using ExpressThat.LovelyGit.Services.Data.Models;
-using ExpressThat.LovelyGit.Services.Data.Repositorys;
 using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 using ExpressThat.LovelyGit.Services.Git.WorkingTree.Models;
-using ExpressThat.LovelyGit.Services.NativeMessaging;
-using System.Buffers;
-using System.Diagnostics;
 
 namespace ExpressThat.LovelyGit.Services.Git.WorkingTree;
 
@@ -25,14 +20,22 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
                 | NotifyFilters.LastWrite
                 | NotifyFilters.Size
                 | NotifyFilters.CreationTime,
-            EnableRaisingEvents = true,
         };
         watcher.Changed += OnFileChanged;
         watcher.Created += OnFileChanged;
         watcher.Deleted += OnFileChanged;
         watcher.Renamed += OnFileChanged;
         watcher.Error += OnWatcherError;
-        _watchers.Add(watcher);
+        try
+        {
+            watcher.EnableRaisingEvents = true;
+            _watchers.Add(watcher);
+        }
+        catch
+        {
+            watcher.Dispose();
+            throw;
+        }
     }
 
     private void AddWorkTreeWatchers(IReadOnlyList<WorkTreeWatchRoot> watchRoots)
@@ -48,30 +51,7 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
 
     private void OnFileChanged(object sender, FileSystemEventArgs eventArgs)
     {
-        if (IsMetadataMove(sender, eventArgs)) return;
-        if (IsRelevantGitMetadataPath(eventArgs.FullPath))
-        {
-            QueueInvalidation(source: sender);
-            if (IsCommitGraphMetadataPath(eventArgs.FullPath))
-            {
-                QueueGraphInvalidation(sender);
-            }
-
-            return;
-        }
-
-        if (IsIgnoredInternalPath(eventArgs.FullPath))
-        {
-            return;
-        }
-
-        if (IsIgnoreRulePath(eventArgs.FullPath))
-        {
-            _ = RefreshIgnoreMatcherAsync();
-            QueueInvalidation(source: sender);
-            return;
-        }
-
+        if (HandleMetadata(sender, eventArgs)) return;
         if (IsIgnoredWorkTreePath(eventArgs.FullPath))
         {
             return;

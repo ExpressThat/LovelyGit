@@ -1,9 +1,7 @@
-using ExpressThat.LovelyGit.Services.Data.Models;
 using ExpressThat.LovelyGit.Services.Data.Repositorys;
 using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 using ExpressThat.LovelyGit.Services.Git.WorkingTree.Models;
 using ExpressThat.LovelyGit.Services.NativeMessaging;
-using System.Buffers;
 using System.Diagnostics;
 
 namespace ExpressThat.LovelyGit.Services.Git.WorkingTree;
@@ -27,10 +25,13 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
     private readonly HashSet<string> _watchedWorkTreePaths = new(StringComparer.OrdinalIgnoreCase);
     private readonly GitIgnoreMatcherCache _ignoreMatcherCache = new();
     private readonly Timer _workTreeDebounceTimer;
-    private CancellationTokenSource? _graphDebounceCancellation;
+    private readonly Timer _graphDebounceTimer;
+    private long? _lastGraphChange;
+    private bool _refsChanged;
+    private MetadataPaths? _metadata;
     private CancellationTokenSource? _workTreePollCancellation;
     private readonly List<WorkingTreeChangedFile> _pendingObservedChanges = new();
-    private bool _pendingObservedChangesOverflowed;
+    private bool _omitObservedChanges;
     private readonly Dictionary<string, RecentObservedChange> _recentObservedChanges =
         new(StringComparer.Ordinal);
     private readonly Timer _recentObservedChangesCleanupTimer;
@@ -39,7 +40,7 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
     private string? _activeGitDirectory;
     private string? _activeWorkTreeDirectory;
     private GitIgnoreMatcher? _ignoreMatcher;
-    private ulong? _commitGraphSnapshot;
+    private ulong? _headSnapshot;
     private ulong? _workTreeSnapshot;
     private int _generation;
     private int _graphGeneration;
@@ -58,6 +59,11 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
         _suppressionSubscription = _suppressionCoordinator.Subscribe(ChangeNotificationSuppression);
         _workTreeDebounceTimer = new Timer(
             static state => ((WorkingTreeWatcherService)state!).SendInvalidation(),
+            this,
+            Timeout.InfiniteTimeSpan,
+            Timeout.InfiniteTimeSpan);
+        _graphDebounceTimer = new Timer(
+            static state => ((WorkingTreeWatcherService)state!).SendGraphInvalidation(),
             this,
             Timeout.InfiniteTimeSpan,
             Timeout.InfiniteTimeSpan);
@@ -97,7 +103,8 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
             return;
         }
 
-        var commitGraphSnapshot = ComputeCommitGraphSnapshot(paths.GitDirectory);
+        var metadata = new MetadataPaths(paths);
+        var headSnapshot = ReadHeadSnapshot(metadata.Head);
 
         var workTreeWatchRoots = GetWorkTreeWatchRoots(paths.WorkTreeDirectory);
         lock (_lock)
@@ -109,7 +116,8 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
             _activeGitDirectory = paths.GitDirectory;
             _activeWorkTreeDirectory = paths.WorkTreeDirectory;
             _ignoreMatcher = null;
-            _commitGraphSnapshot = commitGraphSnapshot;
+            _metadata = metadata;
+            _headSnapshot = headSnapshot;
             _workTreeSnapshot = null;
 
             AddWorkTreeWatchers(workTreeWatchRoots);
@@ -158,6 +166,7 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
 
         _suppressionSubscription.Dispose();
         _workTreeDebounceTimer.Dispose();
+        _graphDebounceTimer.Dispose();
         _recentObservedChangesCleanupTimer.Dispose();
     }
 

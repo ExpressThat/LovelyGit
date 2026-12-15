@@ -1,3 +1,4 @@
+using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 using ExpressThat.LovelyGit.Services.Git.WorkingTree;
 using ExpressThat.LovelyGit.Services.Git.WorkingTree.Models;
 using ExpressThat.LovelyGit.Services.NativeMessaging;
@@ -13,13 +14,24 @@ public sealed class WorkingTreeWatcherServicePolicyTests
     [InlineData("HEAD", true)]
     [InlineData("packed-refs", true)]
     [InlineData("refs/heads/main", true)]
+    [InlineData("refs/heads/release.lock", false)]
+    [InlineData("HEAD.lock", false)]
+    [InlineData("packed-refs.lock", false)]
+    [InlineData("objects/pack/random.pack", false)]
+    [InlineData("BISECT_HEAD", true)]
+    [InlineData("BISECT_LOG", true)]
+    [InlineData("BISECT_START", true)]
+    [InlineData("BISECT_HEAD.lock", false)]
     public void GitMetadataPolicyWaitsForCompletedIndexWrites(
         string relativePath,
         bool expected)
     {
-        Assert.Equal(
-            expected,
-            WorkingTreeWatcherService.IsRelevantGitMetadataRelativePath(relativePath));
+        var git = Path.Combine("checkout", ".git");
+        var metadata = new WorkingTreeWatcherService.MetadataPaths(new GitRepositoryPaths(git, git, "checkout"));
+        var change = metadata.Classify(Path.Combine(git, relativePath), WatcherChangeTypes.Changed);
+
+        Assert.Equal(expected, change is WorkingTreeWatcherService.MetadataChange.Index
+            or WorkingTreeWatcherService.MetadataChange.Head or WorkingTreeWatcherService.MetadataChange.Refs);
     }
 
     [Fact]
