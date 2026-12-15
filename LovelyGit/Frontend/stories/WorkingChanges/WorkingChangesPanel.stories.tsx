@@ -163,6 +163,7 @@ export const LockWhileClosing: Story = {
 		await waitFor(() => expect(title).toBeEnabled());
 		await expect(title).toHaveValue("Preserve this draft");
 		await expect(args.onCommitSuccess).not.toHaveBeenCalled();
+		await expectFullyVisible(await canvas.findByText("This repository"));
 	},
 };
 

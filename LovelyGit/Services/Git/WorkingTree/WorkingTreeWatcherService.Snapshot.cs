@@ -35,7 +35,7 @@ internal sealed partial class WorkingTreeWatcherService
             if (change == MetadataChange.Config && _headSnapshot?.StartsWith("ref: ", StringComparison.Ordinal) == true)
                 return;
             _pendingGraphChanges |= change;
-            _lastGraphChange = Stopwatch.GetTimestamp();
+            _lastGraphChange = _graphClock.GetTimestamp();
             _graphDebounceTimer.Change(GraphDebounceDelay, Timeout.InfiniteTimeSpan);
         }
     }
@@ -48,7 +48,7 @@ internal sealed partial class WorkingTreeWatcherService
         lock (_lock)
         {
             if (_disposed || _metadata == null || _lastGraphChange is not { } timestamp) return;
-            var remaining = GraphDebounceDelay - Stopwatch.GetElapsedTime(timestamp);
+            var remaining = GraphDebounceDelay - _graphClock.GetElapsedTime(timestamp);
             if (remaining > TimeSpan.Zero)
             {
                 _graphDebounceTimer.Change(TimeSpan.FromMilliseconds(Math.Ceiling(remaining.TotalMilliseconds)),
