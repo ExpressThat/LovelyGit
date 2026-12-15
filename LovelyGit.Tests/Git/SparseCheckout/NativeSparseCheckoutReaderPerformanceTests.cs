@@ -36,7 +36,7 @@ public sealed class NativeSparseCheckoutReaderPerformanceTests(ITestOutputHelper
             Assert.StartsWith("/src/module-000000/**\n", state.PatternText);
             Assert.EndsWith("/src/module-099999/**", state.PatternText);
             Assert.True(elapsed < TimeSpan.FromMilliseconds(50), $"Read took {elapsed}.");
-            Assert.True(allocated < 11_000_000, $"Read allocated {allocated:N0} bytes.");
+            Assert.True(allocated < 8_000_000, $"Read allocated {allocated:N0} bytes.");
 
             var serializeAllocatedBefore = GC.GetTotalAllocatedBytes(precise: true);
             var serializeStartedAt = Stopwatch.GetTimestamp();

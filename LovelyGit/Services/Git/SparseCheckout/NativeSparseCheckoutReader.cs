@@ -59,6 +59,15 @@ internal sealed class NativeSparseCheckoutReader
         CancellationToken cancellationToken)
     {
         var byteLength = new FileInfo(path).Length;
+        if (!coneMode && byteLength is >= 64 * 1024 and <= 4 * 1024 * 1024)
+        {
+            var compact = await Task.Run(
+                    () => TryReadAsciiPatterns(path, (int)byteLength, cancellationToken),
+                    cancellationToken)
+                .ConfigureAwait(false);
+            if (compact != null) return compact;
+        }
+
         var estimatedCount = (int)Math.Min(byteLength / 32 + 1, 250_000);
         var collector = new PatternTextCollector(coneMode, estimatedCount, byteLength);
         var readTask = coneMode
@@ -69,6 +78,49 @@ internal sealed class NativeSparseCheckoutReader
                 bufferSize: 64 * 1024);
         await readTask.ConfigureAwait(false);
         return collector.Complete();
+    }
+
+    private static PatternText? TryReadAsciiPatterns(
+        string path, int length, CancellationToken cancellationToken)
+    {
+        // Normalize in the input buffer and allocate the final UTF-16 text once.
+        var bytes = GC.AllocateUninitializedArray<byte>(length);
+        using var stream = new FileStream(
+            path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete,
+            bufferSize: 1, FileOptions.SequentialScan);
+        var read = 0;
+        while (read < length)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var chunk = stream.Read(bytes.AsSpan(read, Math.Min(length - read, 64 * 1024)));
+            if (chunk == 0) return null;
+            read += chunk;
+        }
+        if (stream.Length != length) return null;
+        cancellationToken.ThrowIfCancellationRequested();
+
+        ReadOnlySpan<byte> input = bytes.AsSpan(0, read);
+        if (input.StartsWith(Encoding.UTF8.Preamble)) input = input[Encoding.UTF8.Preamble.Length..];
+        // Retain StreamReader's BOM handling and Unicode whitespace rules for other encodings.
+        if (!Ascii.IsValid(input)) return null;
+
+        var written = 0;
+        var count = 0;
+        while (!input.IsEmpty)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var end = input.IndexOf((byte)'\n');
+            var line = end < 0 ? input : input[..end];
+            input = end < 0 ? default : input[(end + 1)..];
+            line = line[Ascii.Trim(line)];
+            if (line.IsEmpty || line[0] == (byte)'#') continue;
+
+            if (count != 0) bytes[written++] = (byte)'\n';
+            line.CopyTo(bytes.AsSpan(written));
+            written += line.Length;
+            count++;
+        }
+        return new PatternText(Encoding.ASCII.GetString(bytes, 0, written), count);
     }
 
     private static async Task ReadConfigAsync(
