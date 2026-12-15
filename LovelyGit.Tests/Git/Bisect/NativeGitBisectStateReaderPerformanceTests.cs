@@ -82,11 +82,7 @@ public sealed class NativeGitBisectStateReaderPerformanceTests(ITestOutputHelper
     private static void SeedSession(string repositoryPath, string commit, int extraRefCount)
     {
         var gitDirectory = Path.Combine(repositoryPath, ".git");
-        var heads = Directory.CreateDirectory(Path.Combine(gitDirectory, "refs", "heads", "perf"));
-        for (var index = 0; index < extraRefCount; index++)
-        {
-            File.WriteAllText(Path.Combine(heads.FullName, $"branch-{index:D4}"), commit + "\n");
-        }
+        PackedRefFixture.AddBranches(repositoryPath, commit, extraRefCount);
         var bisect = Directory.CreateDirectory(Path.Combine(gitDirectory, "refs", "bisect"));
         File.WriteAllText(Path.Combine(bisect.FullName, "bad"), commit + "\n");
         File.WriteAllText(Path.Combine(bisect.FullName, $"good-{commit}"), commit + "\n");
@@ -96,35 +92,22 @@ public sealed class NativeGitBisectStateReaderPerformanceTests(ITestOutputHelper
             $"# first bad commit: [{commit}] subject\n");
     }
 
-    private static void SeedUnrelatedRefs(string repositoryPath, string commit, int count)
-    {
-        var heads = Directory.CreateDirectory(
-            Path.Combine(repositoryPath, ".git", "refs", "heads", "perf"));
-        for (var index = 0; index < count; index++)
-            File.WriteAllText(Path.Combine(heads.FullName, $"branch-{index:D4}"), commit + "\n");
-    }
-
-    private static async Task<string> ReadHeadAsync(GitCliService git, string path) =>
-        (await git.ExecuteBufferedAsync(["rev-parse", "HEAD"], path)).StandardOutput.Trim();
-
     private static string InitializeReadTemplate(DirectoryInfo directory)
     {
-        InitializedRepositoryTemplate.CopyInto(directory, "master");
-        var git = new GitCliService();
-        var commit = ReadHeadAsync(git, directory.FullName).GetAwaiter().GetResult();
+        var commit = InitializedRepositoryTemplate.CopyInto(directory, "master");
         SeedSession(directory.FullName, commit, 1_500);
         return commit;
     }
 
     private static StartState InitializeStartTemplate(DirectoryInfo directory)
     {
-        InitializedRepositoryTemplate.CopyInto(directory, "master");
+        var good = InitializedRepositoryTemplate.CopyInto(directory, "master");
         var git = new GitCliService();
-        var good = ReadHeadAsync(git, directory.FullName).GetAwaiter().GetResult();
         git.ExecuteBufferedAsync(["commit", "--allow-empty", "-m", "Known bad"], directory.FullName)
             .GetAwaiter().GetResult();
-        var bad = ReadHeadAsync(git, directory.FullName).GetAwaiter().GetResult();
-        SeedUnrelatedRefs(directory.FullName, bad, 1_500);
+        var bad = File.ReadAllText(Path.Combine(
+            directory.FullName, ".git", "refs", "heads", "master")).Trim();
+        PackedRefFixture.AddBranches(directory.FullName, bad, 1_500);
         return new StartState(good, bad);
     }
 

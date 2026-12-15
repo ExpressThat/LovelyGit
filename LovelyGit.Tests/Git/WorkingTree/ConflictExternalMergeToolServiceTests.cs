@@ -118,9 +118,7 @@ public sealed class ConflictExternalMergeToolServiceTests
     public async Task OpenAsync_PreflightDoesNotScaleWithUnrelatedRefs()
     {
         using var repository = await CreateConflictAsync();
-        var head = (await repository.Git.ExecuteBufferedAsync(
-            ["rev-parse", "HEAD"], repository.Path)).StandardOutput.Trim();
-        SeedUnrelatedRefs(repository.Path, head, 1_500);
+        PackedRefFixture.AddBranches(repository.Path, await repository.GetHeadHashAsync(), 1_500);
         var service = new ConflictExternalMergeToolService(StubRunner((_, _, _) =>
             Task.FromResult(new ConflictMergeToolResult(1, string.Empty, "expected failure"))));
         GC.Collect();
@@ -178,14 +176,6 @@ public sealed class ConflictExternalMergeToolServiceTests
             GitObjectFormat.Sha1,
             "shared.txt",
             CancellationToken.None)).Where(entry => entry.Stage != 0).ToArray();
-
-    private static void SeedUnrelatedRefs(string repositoryPath, string commit, int count)
-    {
-        var heads = Directory.CreateDirectory(
-            Path.Combine(repositoryPath, ".git", "refs", "heads", "perf"));
-        Parallel.For(0, count, new ParallelOptions { MaxDegreeOfParallelism = 32 }, index =>
-            File.WriteAllText(Path.Combine(heads.FullName, $"branch-{index:D4}"), commit + "\n"));
-    }
 
     private sealed class StubConflictMergeToolRunner(
         Func<string, string, CancellationToken, Task<ConflictMergeToolResult>> run)

@@ -37,10 +37,11 @@ public sealed class CommitDetailsRefPerformanceTests(ITestOutputHelper output)
                 $"{allocated:N0} bytes");
             Assert.Equal(commitId.ToString(), details.Hash);
             Assert.True(elapsed < TimeSpan.FromMilliseconds(100));
+            Assert.True(allocated < 500_000, $"Details allocated {allocated:N0} bytes.");
         }
         finally
         {
-            DeleteDirectory(directory);
+            RepositoryTemplateLifetime.DeleteDirectory(directory);
         }
     }
 
@@ -51,18 +52,13 @@ public sealed class CommitDetailsRefPerformanceTests(ITestOutputHelper output)
 
     private static GitObjectId InitializeTemplate(DirectoryInfo directory)
     {
-        InitializedRepositoryTemplate.CopyInto(directory);
+        var unrelated = InitializedRepositoryTemplate.CopyInto(directory);
         File.WriteAllText(Path.Combine(directory.FullName, "selected.txt"), "selected\n");
         Run(directory, ["add", "selected.txt"]);
         Run(directory, ["commit", "-m", "Selected"]);
-        var selected = Run(directory, ["rev-parse", "HEAD"]).StandardOutput.Trim();
-        var unrelated = Run(directory, ["rev-parse", "HEAD^"]).StandardOutput.Trim();
-        var refsRoot = Path.Combine(directory.FullName, ".git", "refs", "heads", "noise");
-        Directory.CreateDirectory(refsRoot);
-        for (var index = 0; index < UnrelatedRefCount; index++)
-        {
-            File.WriteAllText(Path.Combine(refsRoot, $"ref-{index:D4}"), unrelated + "\n");
-        }
+        var selected = File.ReadAllText(Path.Combine(
+            directory.FullName, ".git", "refs", "heads", "main")).Trim();
+        PackedRefFixture.AddBranches(directory.FullName, unrelated, UnrelatedRefCount, "noise/ref-");
 
         return GitObjectId.Parse(selected, GitObjectFormat.Sha1);
     }
@@ -72,14 +68,4 @@ public sealed class CommitDetailsRefPerformanceTests(ITestOutputHelper output)
         IReadOnlyList<string> arguments) =>
         new GitCliService().ExecuteBufferedAsync(arguments, directory.FullName)
             .GetAwaiter().GetResult();
-
-    private static void DeleteDirectory(DirectoryInfo directory)
-    {
-        foreach (var file in directory.EnumerateFiles("*", SearchOption.AllDirectories))
-        {
-            file.Attributes = FileAttributes.Normal;
-        }
-
-        directory.Delete(true);
-    }
 }

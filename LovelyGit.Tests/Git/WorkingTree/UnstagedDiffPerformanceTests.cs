@@ -91,14 +91,9 @@ public sealed class UnstagedDiffPerformanceTests(ITestOutputHelper output)
         var git = new GitCliService();
         Run(git, directory, ["add", "large.txt"]);
         Run(git, directory, ["commit", "-m", "large base"]);
-        var head = Run(git, directory, ["rev-parse", "HEAD"]).Trim();
-        var gitDirectory = Path.Combine(directory.FullName, ".git");
-        for (var index = 0; index < RefCountPerKind; index++)
-        {
-            WriteRef(gitDirectory, $"refs/heads/branch-{index}", head);
-            WriteRef(gitDirectory, $"refs/remotes/origin/branch-{index}", head);
-            WriteRef(gitDirectory, $"refs/tags/tag-{index}", head);
-        }
+        var head = File.ReadAllText(Path.Combine(
+            directory.FullName, ".git", "refs", "heads", "main")).Trim();
+        PackedRefFixture.AddBranchRemoteTagSets(directory.FullName, head, RefCountPerKind);
 
         File.WriteAllText(Path.Combine(directory.FullName, "large.txt"), BuildText(modified: true));
         return true;
@@ -121,13 +116,6 @@ public sealed class UnstagedDiffPerformanceTests(ITestOutputHelper output)
         IReadOnlyList<string> arguments) =>
         git.ExecuteBufferedAsync(arguments, directory.FullName)
             .GetAwaiter().GetResult().StandardOutput;
-
-    private static void WriteRef(string gitDirectory, string name, string hash)
-    {
-        var path = Path.Combine(gitDirectory, name.Replace('/', Path.DirectorySeparatorChar));
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, hash + "\n");
-    }
 
     private static void DeleteDirectory(DirectoryInfo directory)
         => RepositoryTemplateLifetime.DeleteDirectory(directory);

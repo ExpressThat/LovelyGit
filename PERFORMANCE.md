@@ -198,7 +198,7 @@ Measured through the same Git commands LovelyGit uses, primarily in a disposable
 | Update one of 10,001 configured remotes | Prerequisite config read 15.30 ms / 8.90 MB allocated to 3.74 ms / 97 KB; desktop feedback paints in 4.9 ms while total remains about 0.99 s inside Git-heavy mutation work |
 | Open exact comparison across 2,001 files | 366.6 ms cold reveal to 94.1 ms; complete list 107.2 ms, 100,000-line diff 502.7 ms, controls 118-204 ms |
 | Open/delete a remote tag among 500 tags | 311.3 ms cold DOM / 316.7 ms paint to 17.6 / 23.2 ms; deletion busy paint 17.6 ms and exact completion 241.8 ms |
-| Complete backend regression gate | 1,054 tests in 64.87 s to 58.38-55.97 s; ref-heavy external-mergetool preflight fixture 2.75 s to 0.92 s |
+| Complete backend regression gate | The 1,054-test gate fell from 64.87 s to 55.97–58.38 s. At 1,273 tests, [seven ref-heavy tests](docs/performance/verified-results.md#backend-fixture-costs) took 1.36–1.38 s combined, down from 7.80 s. The full gate still varies by host and load. |
 | Hydrate/mutate among 10,001 known repositories | Hydration: >10 s timeout / missing tabs to 55.6 ms exact native round trip; removal settles at a 26.2 ms repeated median; command repository-ID setup falls from 1.2182 ms / 1.01 MB to 0.00275 ms / 513 bytes |
 | Parse 200,000 graph commits with declared message encodings | Same-machine `HEAD` control 273.59 ms to 357.38 ms with ISO-8859-1 recognition; allocation remains exactly 368 bytes/commit. The 0.42 μs/commit CPU cost is retained for correct Commit Details text and recorded for a future parser pass. |
 

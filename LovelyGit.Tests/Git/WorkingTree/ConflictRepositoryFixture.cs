@@ -12,9 +12,10 @@ public sealed class ConflictRepositoryFixture : IAsyncLifetime
     public async Task InitializeAsync()
     {
         _template = TestRepository.Create();
-        await _template.CreateBranchCommitAsync("conflict", "shared.txt", "feature");
-        await _template.SwitchAsync("main");
-        await _template.CommitFileAsync("shared.txt", "main", "main conflict");
+        await _template.SeedDivergentCommitsAsync(
+            "conflict",
+            new GitTestFile("shared.txt", "feature"),
+            new GitTestFile("shared.txt", "main"));
         Assert.False((await _template.Service.MergeAsync(
             _template.Path,
             "conflict",

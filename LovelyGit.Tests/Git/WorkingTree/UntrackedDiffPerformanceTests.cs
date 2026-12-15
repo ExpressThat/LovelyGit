@@ -88,13 +88,7 @@ public sealed class UntrackedDiffPerformanceTests(ITestOutputHelper output)
     private static bool InitializeTemplate(DirectoryInfo directory)
     {
         var head = InitializedRepositoryTemplate.CopyInto(directory);
-        var gitDirectory = Path.Combine(directory.FullName, ".git");
-        for (var index = 0; index < RefCountPerKind; index++)
-        {
-            WriteRef(gitDirectory, $"refs/heads/branch-{index}", head);
-            WriteRef(gitDirectory, $"refs/remotes/origin/branch-{index}", head);
-            WriteRef(gitDirectory, $"refs/tags/tag-{index}", head);
-        }
+        PackedRefFixture.AddBranchRemoteTagSets(directory.FullName, head, RefCountPerKind);
 
         var text = new StringBuilder(400_000);
         for (var index = 0; index < LineCount; index++)
@@ -103,13 +97,6 @@ public sealed class UntrackedDiffPerformanceTests(ITestOutputHelper output)
         }
         File.WriteAllText(Path.Combine(directory.FullName, "large.txt"), text.ToString());
         return true;
-    }
-
-    private static void WriteRef(string gitDirectory, string name, string hash)
-    {
-        var path = Path.Combine(gitDirectory, name.Replace('/', Path.DirectorySeparatorChar));
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, hash + "\n");
     }
 
     private static void DeleteDirectory(DirectoryInfo directory)
