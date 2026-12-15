@@ -86,10 +86,13 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
         }
 
         GitRepositoryPaths paths;
+        string? admin = null;
         try
         {
-            paths = await GitRepositoryDiscovery.ResolveRepositoryPathsAsync(repositoryPath, CancellationToken.None)
+            var location = await GitRepositoryDiscovery.ResolveWorktreeAsync(repositoryPath, CancellationToken.None)
                 .ConfigureAwait(false);
+            admin = location.Admin;
+            paths = await location.ResolvePathsAsync(CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception exception)
         {
@@ -98,7 +101,7 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
             {
                 if (_disposed) return;
                 StopActiveWatchersCore();
-                if (_location != null) WatchForMetadata(_location);
+                if (_location != null) WatchForMetadata(_location, admin);
             }
             return;
         }

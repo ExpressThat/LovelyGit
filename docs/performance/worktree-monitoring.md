@@ -1,6 +1,6 @@
 # Opening and monitoring linked worktrees
 
-**Watch the selected worktree and avoid scanning refs on tab switches** follows `ab9b9c87`. This change affects startup of the active repository watcher and the notifications used to refresh history, references and status.
+**Watch the selected worktree and avoid scanning refs on tab switches** (`8332902a`) follows `ab9b9c87`. This change affects startup of the active repository watcher and the notifications used to refresh history, references and status.
 
 ## Measurement
 
@@ -21,3 +21,11 @@ Run the official gate with `--filter FullyQualifiedName~WorkingTreeWatcherStartu
 - When the index or HEAD changes in the same batch as working files, the badge waits for status. This keeps checkout writes out of the local edit count. In the desktop app, switching a linked worktree between two revisions twice left the badge clear. Editing the file then showed one change.
 - While a checkout is unavailable, recovery watches cover the saved folder, its Git pointer and reachable metadata locations. Temporary watches are released on recovery, deselection or disposal. A healthy regular Windows checkout still uses two watchers and retains no per-ref table.
 - The Git CLI is never required for these checks. A disconnected volume or inaccessible parent still requires focus or manual retry if Windows cannot supply a filesystem event.
+
+## Bounded Git directory pointers
+
+**Reject damaged Git directory pointers and watch for repairs** follows `8332902a`. Repository discovery and the worktree list now share the same `commondir` reader. A malformed pointer leaves the selected tab recoverable. The watcher keeps the admin directory so it can detect an in-place repair even at startup.
+
+The oversized-pointer tests feed each reader a valid path followed by 256 KiB of spaces. Previously the readers decoded the entire file and silently trimmed the padding. They now check the file length before allocating the input buffer, reject pointers larger than 128 KiB and decode valid UTF-8 paths without removing spaces from directory names. The limit leaves room for extended Windows paths. Each accepted pointer needs a byte array of its file length and a decoded path. No Git process is started.
+
+In the regular checkout fixture above, three watcher select/deselect pairs took 1.86–1.90 ms with 16,680 bytes allocated before this check. Two full runs after the change recorded 1.92–1.96 ms and 16,392 bytes. This is a check on ordinary checkout overhead. The fixture does not read a linked worktree pointer.

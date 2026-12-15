@@ -126,7 +126,7 @@ internal sealed partial class WorkingTreeWatcherService
                 {
                     var paths = _metadata?.Paths;
                     if (_activeRepositoryId == id) StopActiveWatchersCore();
-                    WatchForMetadata(_location, paths);
+                    WatchForMetadata(_location, paths?.WorktreeGitDirectory, paths?.GitDirectory);
                     return;
                 }
                 EnsureParentWatch(_location);

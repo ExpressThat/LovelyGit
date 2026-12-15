@@ -6,6 +6,31 @@ namespace LovelyGit.Tests.Git.WorkingTree;
 public sealed partial class WorkingTreeLocationTests
 {
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RepairingAnEmptyCommonPointerAfterStartupReopensTheTab(bool linked)
+    {
+        using var root = TemporaryDirectory.Create("lovelygit-restore-common-");
+        var checkout = linked ? Link(root.Path).Checkout : CreateRepository(root.Path, "checkout");
+        var paths = await GitRepositoryDiscovery.ResolveRepositoryPathsAsync(checkout, default);
+        var pointer = Path.Combine(paths.WorktreeGitDirectory, "commondir");
+        File.WriteAllText(pointer, "");
+        var id = Guid.NewGuid();
+        var changes = new Changes();
+        using var watcher = new WorkingTreeWatcherService(changes, null!);
+        await watcher.SwitchActiveRepositoryAsync(id, checkout);
+        Assert.Contains("can’t read", await RepositoryRootCheck.GetErrorAsync(checkout));
+        await watcher.UpdateAvailabilityAsync(id, checkout, false);
+
+        if (linked) File.WriteAllText(pointer, "../..\n");
+        else File.Delete(pointer);
+        Assert.Equal(id, (await changes.LocationAsync()).RepositoryId);
+        Assert.Null(await RepositoryRootCheck.GetErrorAsync(checkout));
+        File.WriteAllText(Path.Combine(checkout, "resumed.txt"), "available");
+        Assert.Contains((await changes.ChangeAsync()).ObservedChanges, item => item.Path == "resumed.txt");
+    }
+
+    [Theory]
     [InlineData("HEAD")]
     [InlineData("objects")]
     [InlineData("commondir")]

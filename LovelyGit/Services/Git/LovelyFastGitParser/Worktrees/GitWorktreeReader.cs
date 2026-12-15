@@ -11,7 +11,7 @@ internal static class GitWorktreeReader
         string currentWorkTreeDirectory,
         CancellationToken cancellationToken)
     {
-        var commonGitDirectory = await ResolveCommonGitDirectoryAsync(gitDirectory, cancellationToken)
+        var commonGitDirectory = await GitDirectoryPointer.ReadCommonAsync(gitDirectory, cancellationToken)
             .ConfigureAwait(false);
         var currentPath = NormalizePath(currentWorkTreeDirectory);
         var isMain = commonGitDirectory.Equals(gitDirectory, PrimaryWorktreePath.PathComparison);
@@ -143,21 +143,6 @@ internal static class GitWorktreeReader
             IsMain = isMain,
             Head = head,
         };
-    }
-
-    private static async Task<string> ResolveCommonGitDirectoryAsync(
-        string gitDirectory,
-        CancellationToken cancellationToken)
-    {
-        var commonDirPath = Path.Combine(gitDirectory, "commondir");
-        if (!File.Exists(commonDirPath))
-        {
-            return gitDirectory;
-        }
-
-        var text = (await File.ReadAllTextAsync(commonDirPath, cancellationToken).ConfigureAwait(false))
-            .Trim();
-        return Path.GetFullPath(Path.IsPathRooted(text) ? text : Path.Combine(gitDirectory, text));
     }
 
     private static string ReadWorktreePath(

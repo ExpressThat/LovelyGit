@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 
 namespace ExpressThat.LovelyGit.Services.Git.WorkingTree;
 
@@ -29,26 +28,25 @@ internal sealed partial class WorkingTreeWatcherService
 
     // During recovery, keep only the watches needed to notice the missing inputs.
     // Avoid a handle inside a normal checkout on Windows so it can still move.
-    private void WatchForMetadata(WatchedLocation location, GitRepositoryPaths? paths = null)
+    private void WatchForMetadata(WatchedLocation location, string? admin, string? common = null)
     {
         if (location.Recovery.Count != 0) return;
         var marker = Path.Combine(location.Path, ".git");
         if (Directory.Exists(marker))
         {
-            Track(location.Path, true, ".git", Path.Combine(".git", "HEAD"), Path.Combine(".git", "objects"));
+            Track(location.Path, true, ".git", Path.Combine(".git", "HEAD"),
+                Path.Combine(".git", "objects"), Path.Combine(".git", "commondir"));
             return;
         }
 
         Track(location.Path, false, ".git");
-        if (paths == null || !File.Exists(marker)) return;
-        var admin = paths.WorktreeGitDirectory;
-        var common = paths.GitDirectory;
+        if (admin == null || !File.Exists(marker)) return;
         if (admin.Equals(common, PathComparison))
             TrackExternal(admin, "HEAD", "commondir", "objects");
         else
         {
             TrackExternal(admin, "HEAD", "commondir");
-            TrackExternal(common, "objects");
+            if (common != null) TrackExternal(common, "objects");
         }
 
         void TrackExternal(string directory, params string[] names)

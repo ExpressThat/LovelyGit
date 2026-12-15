@@ -8,6 +8,24 @@ internal static class GitRepositoryDiscovery
         string path,
         CancellationToken cancellationToken)
     {
+        var location = await ResolveWorktreeAsync(path, cancellationToken).ConfigureAwait(false);
+        return await location.ResolvePathsAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    // Keep the admin directory available for recovery if commondir is unreadable.
+    internal readonly record struct WorktreeLocation(string Admin, string Checkout)
+    {
+        public async ValueTask<GitRepositoryPaths> ResolvePathsAsync(CancellationToken token)
+        {
+            var common = await GitDirectoryPointer.ReadCommonAsync(Admin, token).ConfigureAwait(false);
+            return new GitRepositoryPaths(common, Admin, Checkout);
+        }
+    }
+
+    internal static async ValueTask<WorktreeLocation> ResolveWorktreeAsync(
+        string path, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         var fullPath = Path.GetFullPath(path);
         var attributes = File.GetAttributes(fullPath);
         if ((attributes & FileAttributes.Directory) == 0)
@@ -17,32 +35,20 @@ internal static class GitRepositoryDiscovery
 
         if (Path.GetFileName(fullPath).Equals(".git", StringComparison.OrdinalIgnoreCase))
         {
-            return await CreatePathsAsync(
-                fullPath,
-                Directory.GetParent(fullPath)?.FullName ?? fullPath,
-                cancellationToken).ConfigureAwait(false);
+            return new WorktreeLocation(fullPath, Directory.GetParent(fullPath)?.FullName ?? fullPath);
         }
 
         var dotGitPath = Path.Combine(fullPath, ".git");
         if (Directory.Exists(dotGitPath))
         {
-            return await CreatePathsAsync(dotGitPath, fullPath, cancellationToken).ConfigureAwait(false);
+            return new WorktreeLocation(dotGitPath, fullPath);
         }
 
         if (File.Exists(dotGitPath))
         {
-            var text = (await File.ReadAllTextAsync(dotGitPath, cancellationToken).ConfigureAwait(false)).Trim();
-            const string prefix = "gitdir:";
-            if (!text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            {
-                throw new InvalidDataException(".git file does not contain a gitdir pointer.");
-            }
-
-            var gitDir = text.AsSpan(prefix.Length).Trim().ToString();
-            var worktreeGitDirectory = Path.GetFullPath(
-                Path.IsPathRooted(gitDir) ? gitDir : Path.Combine(fullPath, gitDir));
-            return await CreatePathsAsync(worktreeGitDirectory, fullPath, cancellationToken)
+            var admin = await GitDirectoryPointer.ReadMarkerAsync(dotGitPath, fullPath, cancellationToken)
                 .ConfigureAwait(false);
+            return new WorktreeLocation(admin, fullPath);
         }
 
         throw new DirectoryNotFoundException($"Could not find .git directory for: {path}");
@@ -51,35 +57,6 @@ internal static class GitRepositoryDiscovery
     public static async Task<string> ResolveGitDirectoryAsync(string path, CancellationToken cancellationToken)
     {
         return (await ResolveRepositoryPathsAsync(path, cancellationToken).ConfigureAwait(false)).GitDirectory;
-    }
-
-    private static async Task<GitRepositoryPaths> CreatePathsAsync(
-        string worktreeGitDirectory,
-        string workTreeDirectory,
-        CancellationToken cancellationToken)
-    {
-        var commonDirectory = worktreeGitDirectory;
-        var commonDirPath = Path.Combine(worktreeGitDirectory, "commondir");
-        if (File.Exists(commonDirPath))
-        {
-            var value = (await File.ReadAllTextAsync(commonDirPath, cancellationToken)
-                    .ConfigureAwait(false))
-                .AsSpan()
-                .Trim();
-            if (value.Length > 0)
-            {
-                var path = value.ToString();
-                commonDirectory = Path.GetFullPath(
-                    Path.IsPathRooted(path)
-                        ? path
-                        : Path.Combine(worktreeGitDirectory, path));
-            }
-        }
-
-        return new GitRepositoryPaths(
-            commonDirectory,
-            worktreeGitDirectory,
-            workTreeDirectory);
     }
 
     public static async Task<GitObjectFormat> ReadObjectFormatAsync(
