@@ -202,6 +202,7 @@ function refs(branch: string): RepositoryRefsResponse {
 function worktree(path: string) {
 	return {
 		branchName: null,
+		detachedHead: null,
 		isCurrent: false,
 		isLocked: false,
 		lockReason: "",

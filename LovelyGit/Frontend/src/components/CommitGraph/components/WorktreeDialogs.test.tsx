@@ -159,6 +159,7 @@ describe("Worktree lifecycle dialogs", () => {
 function linkedWorktree(): RepositoryWorktreeItem {
 	return {
 		branchName: "feature/demo",
+		detachedHead: null,
 		isCurrent: false,
 		isLocked: false,
 		lockReason: "",

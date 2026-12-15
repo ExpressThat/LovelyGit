@@ -16,6 +16,8 @@ public partial class KnownGitRepositorysRepository
         await _registrationGate.WaitAsync();
         try
         {
+            RequireIdle(oldKey);
+            RequireIdle(newKey);
             var current = await TryFindByIdAsync(id)
                 ?? throw MissingRepositoryException();
             if (current.Path == null || CreatePathKey(current.Path) != oldKey)

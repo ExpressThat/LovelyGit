@@ -42,10 +42,10 @@ internal sealed class ManageWorktreeCommandResolver : CommandResponder<ManageWor
             return Failure(command, "RepositoryId is required.");
         }
 
-        var repository = await _repositories.FindByIdAsync(arguments.RepositoryId);
+        var repository = await _repositories.TryFindByIdAsync(arguments.RepositoryId);
         if (repository == null || string.IsNullOrWhiteSpace(repository.Path))
         {
-            return Failure(command, "Known repository not found.");
+            return Failure(command, KnownGitRepositorysRepository.MissingRepositoryMessage);
         }
 
         try
@@ -99,17 +99,15 @@ internal sealed class ManageWorktreeCommandResolver : CommandResponder<ManageWor
                     CancellationToken.None).ConfigureAwait(false);
                 return null;
             case WorktreeMutationAction.Remove:
-                var removeTarget = await _worktrees.RemoveAsync(
-                    repositoryPath,
+                return await _repositories.RemoveWorktreeAsync(
                     arguments.WorktreePath,
-                    arguments.Force,
-                    CancellationToken.None).ConfigureAwait(false);
-                var registered = await _repositories.FindByPathAsync(removeTarget).ConfigureAwait(false);
-                if (registered != null)
-                {
-                    await _repositories.RemoveAsync(registered.Id).ConfigureAwait(false);
-                }
-                return registered;
+                    arguments.ExpectedWorktreeId,
+                    () => _worktrees.RemoveAsync(
+                        repositoryPath,
+                        arguments.WorktreePath,
+                        arguments.ExpectedWorktreeHead,
+                        arguments.Force,
+                        CancellationToken.None)).ConfigureAwait(false);
             default:
                 throw new ArgumentOutOfRangeException(nameof(arguments), "Worktree action is not supported.");
         }

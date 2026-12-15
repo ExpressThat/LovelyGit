@@ -98,14 +98,20 @@ public sealed class KnownGitRepositorysRepositoryTests
                 worktrees);
             await File.WriteAllTextAsync(Path.Combine(linkedPath, "dirty.txt"), "dirty");
 
-            var failed = await resolver.Resolve(RemoveCommand(root.Id, linkedPath, force: false));
+            var stale = await resolver.Resolve(RemoveCommand(root.Id, linkedPath, Guid.NewGuid(), force: true));
+            Assert.False(stale.IsSuccess);
+            Assert.Contains("saved tab", stale.ErrorMessage);
+            Assert.Equal("dirty", await File.ReadAllTextAsync(Path.Combine(linkedPath, "dirty.txt")));
+
+            var failed = await resolver.Resolve(RemoveCommand(root.Id, linkedPath, linked.Id, force: false));
 
             Assert.False(failed.IsSuccess);
+            Assert.Contains("changes", failed.ErrorMessage, StringComparison.OrdinalIgnoreCase);
             Assert.True(Directory.Exists(linkedPath));
             Assert.NotNull(await repositories.TryFindByIdAsync(linked.Id));
 
             var succeeded = Assert.IsType<CommandResponse<KnownGitRepository?>>(await resolver.Resolve(
-                RemoveCommand(root.Id, linkedPath, force: true)));
+                RemoveCommand(root.Id, linkedPath, linked.Id, force: true)));
 
             Assert.True(succeeded.IsSuccess);
             Assert.Equal(linked.Id, succeeded.Result?.Id);
@@ -140,6 +146,7 @@ public sealed class KnownGitRepositorysRepositoryTests
     private static NativeCommand<ManageWorktreeCommandArguments> RemoveCommand(
         Guid repositoryId,
         string linkedPath,
+        Guid linkedId,
         bool force) =>
         new()
         {
@@ -148,6 +155,8 @@ public sealed class KnownGitRepositorysRepositoryTests
             Arguments = new ManageWorktreeCommandArguments
             {
                 Action = WorktreeMutationAction.Remove,
+                ExpectedWorktreeId = linkedId,
+                ExpectedWorktreeHead = "ref: refs/heads/feature/registered",
                 Force = force,
                 RepositoryId = repositoryId,
                 WorktreePath = linkedPath,

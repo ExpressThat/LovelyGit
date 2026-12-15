@@ -55,11 +55,15 @@ export function WorktreeManagementDialogs({
 			) : null}
 			{removeTarget ? (
 				<LazyRemoveWorktreeDialog
+					key={removeTarget.path}
+					tabId={controller.removalTabId}
+					error={controller.removalError}
 					isBusy={controller.busyPath !== null}
 					onClose={() => controller.setRemoveTarget(null)}
-					onConfirm={(force) =>
+					onConfirm={(force, confirmedDraft) =>
 						void controller.mutate("Remove", removeTarget, {
 							force,
+							confirmedDraft,
 						})
 					}
 					worktree={removeTarget}

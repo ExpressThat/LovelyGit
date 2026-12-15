@@ -38,7 +38,14 @@ export function WorktreeContextMenu({
 	const label = worktree.branchName ?? "Detached HEAD";
 	return (
 		<ContextMenu>
-			<ContextMenuTrigger onContextMenu={(event) => event.stopPropagation()}>
+			<ContextMenuTrigger
+				onContextMenuCapture={(event) =>
+					event.currentTarget
+						.querySelector("button")
+						?.focus({ preventScroll: true })
+				}
+				onContextMenu={(event) => event.stopPropagation()}
+			>
 				{children}
 			</ContextMenuTrigger>
 			<ContextMenuContent aria-label={`${label} worktree at ${worktree.path}`}>
@@ -94,11 +101,11 @@ export function WorktreeContextMenu({
 					</ContextMenuItem>
 				)}
 				<ContextMenuItem
-					className="text-destructive focus:bg-destructive/10 focus:text-destructive"
-					disabled={disabled || worktree.isCurrent}
+					className="text-foreground focus:bg-destructive/10 focus:text-foreground"
+					disabled={disabled || worktree.isCurrent || worktree.isLocked}
 					onClick={() => onAction("Remove", worktree)}
 				>
-					<Trash2 aria-hidden="true" />
+					<Trash2 aria-hidden="true" className="text-destructive" />
 					Remove worktree…
 				</ContextMenuItem>
 			</ContextMenuContent>

@@ -1,7 +1,6 @@
 using System.Text.Json;
 using ExpressThat.LovelyGit.Services.NativeMessaging;
 using System.Text.Json.Serialization.Metadata;
-using ExpressThat.LovelyGit.Services.Data.Models;
 using ExpressThat.LovelyGit.Services.Data.Repositorys;
 using ExpressThat.LovelyGit.Services.Git.WorkingTree;
 using ExpressThat.LovelyGit.Services.NativeMessaging.Commands;
@@ -36,23 +35,18 @@ internal sealed class CommitStagedChangesCommandResolver : CommandResponder<Comm
             return Failure(command, "RepositoryId is required.");
         }
 
-        KnownGitRepository? foundRepo = await _knownGitRepositorysRepository.TryFindByIdAsync(command.Arguments.RepositoryId);
-        if (foundRepo == null || string.IsNullOrWhiteSpace(foundRepo.Path))
-        {
-            return Failure(command, KnownGitRepositorysRepository.MissingRepositoryMessage);
-        }
-
         try
         {
-            await _workingTreeIndexService
-                .CommitStagedChangesAsync(
-                    foundRepo.Path,
+            await _knownGitRepositorysRepository.CommitAsync(
+                command.Arguments.RepositoryId,
+                path => _workingTreeIndexService.CommitStagedChangesAsync(
+                    path,
                     command.Arguments.Title,
                     command.Arguments.Body,
                     command.Arguments.Amend,
                     command.Arguments.Sign,
                     CancellationToken.None,
-                    command.Arguments.ExpectedHeadHash)
+                    command.Arguments.ExpectedHeadHash))
                 .ConfigureAwait(false);
             return Success(command);
         }

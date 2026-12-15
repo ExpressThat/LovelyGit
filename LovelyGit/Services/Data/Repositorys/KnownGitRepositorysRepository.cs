@@ -38,6 +38,7 @@ namespace ExpressThat.LovelyGit.Services.Data.Repositorys
             await _registrationGate.WaitAsync();
             try
             {
+                RequireIdle(pathKey);
                 var existing = await FindByPathKeyAsync(pathKey);
                 if (existing != null)
                 {
@@ -79,6 +80,10 @@ namespace ExpressThat.LovelyGit.Services.Data.Repositorys
             await _registrationGate.WaitAsync();
             try
             {
+                if (_busyCheckouts.Count > 0 && (await TryFindByIdAsync(repositoryId))?.Path is { } path)
+                {
+                    RequireIdle(CreatePathKey(path));
+                }
                 await RemoveCoreAsync(repositoryId);
             }
             finally

@@ -46,6 +46,7 @@ public sealed record RepositoryWorktreeItem
 {
     public string Path { get; init; } = string.Empty;
     public string? BranchName { get; init; }
+    public string? DetachedHead { get; init; }
     public bool IsCurrent { get; init; }
     public bool IsLocked { get; init; }
     public string LockReason { get; init; } = string.Empty;

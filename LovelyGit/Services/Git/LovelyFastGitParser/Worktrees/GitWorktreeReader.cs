@@ -127,7 +127,11 @@ internal static class GitWorktreeReader
                 currentWorkTreeDirectory,
                 StringComparison.OrdinalIgnoreCase),
             isLocked,
-            lockReason);
+            lockReason)
+        {
+            AdminDirectory = gitDirectory,
+            Head = head,
+        };
     }
 
     private static async Task<string> ResolveCommonGitDirectoryAsync(
@@ -151,6 +155,13 @@ internal static class GitWorktreeReader
     {
         var gitDirPath = Path.Combine(adminDirectory, "gitdir");
         var gitFilePath = ReadTrimmed(gitDirPath, cancellationToken);
+        if (gitFilePath.Length == 0) return string.Empty;
+        // Git's relative worktree links are relative to the file containing
+        // each pointer, in both directions.
+        if (!Path.IsPathFullyQualified(gitFilePath))
+        {
+            gitFilePath = Path.GetFullPath(gitFilePath, Path.GetFullPath(adminDirectory));
+        }
         return Path.GetDirectoryName(gitFilePath) ?? string.Empty;
     }
 

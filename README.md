@@ -27,6 +27,14 @@ If you have an unsent message, **Keep repository** preserves it. **Discard draft
 
 Drafts live in memory. Copy any text you need before quitting LovelyGit.
 
+### Remove a linked worktree
+
+From a different checkout, right-click the worktree in the sidebar and choose **Remove worktree…**. Check the path and branch. If HEAD is detached, create a branch first to keep its commits reachable. Git deletes the linked folder and its worktree metadata. LovelyGit closes the corresponding saved tab after Git succeeds.
+
+Choose **Keep worktree** or press Escape to cancel before removal starts. An unsent commit or amend draft requires separate discard approval. **Force removal if files have changes** can permanently delete local files. Force does not override a pending commit, a locked checkout or a different saved tab.
+
+If the tab or HEAD changed, refresh and review the worktree again. After a timeout, check the folder and refresh the list before retrying. Git may still be working.
+
 ### Read notifications while committing
 
 While **Working Changes** is visible, notifications appear below the panel title. Hover over the messages or focus a **Dismiss notification** button to pause the timer. Tab through the stack and use Enter or Escape on the focused button to dismiss one message. Error messages use an alert, and progress and success messages use a status announcement.

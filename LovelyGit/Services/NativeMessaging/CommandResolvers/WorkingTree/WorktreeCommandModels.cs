@@ -16,6 +16,8 @@ public sealed record ManageWorktreeCommandArguments
     public Guid RepositoryId { get; init; }
     public string WorktreePath { get; init; } = string.Empty;
     public WorktreeMutationAction Action { get; init; }
+    public Guid? ExpectedWorktreeId { get; init; }
+    public string? ExpectedWorktreeHead { get; init; }
     public bool Force { get; init; }
     public string? LockReason { get; init; }
 }

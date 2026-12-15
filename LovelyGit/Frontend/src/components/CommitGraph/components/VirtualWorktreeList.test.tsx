@@ -51,6 +51,7 @@ describe("VirtualWorktreeList", () => {
 function worktree(path: string): RepositoryWorktreeItem {
 	return {
 		branchName: null,
+		detachedHead: null,
 		isCurrent: false,
 		isLocked: false,
 		lockReason: "",

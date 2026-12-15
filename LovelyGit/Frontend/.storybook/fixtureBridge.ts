@@ -22,6 +22,18 @@ export async function requestNativeMessage(
 	body: unknown,
 ) {
 	switch (command) {
+		case "ManageWorktree": {
+			const args = body as NativeRequestBodies["ManageWorktree"];
+			if (
+				args.action !== "Remove" ||
+				args.worktreePath !== sampleRepository.path ||
+				args.expectedWorktreeId !== sampleRepository.id ||
+				args.expectedWorktreeHead !== "ref: refs/heads/review"
+			)
+				throw new Error("Unexpected worktree or saved repository.");
+			if (!args.force) throw new Error("The worktree contains changes.");
+			return sampleRepository;
+		}
 		case "CheckRepositoryAvailability":
 			if (!connected)
 				throw new Error("The drive containing this repository is offline.");

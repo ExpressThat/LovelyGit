@@ -35,7 +35,7 @@ public sealed class GitWorktreeCommandServiceTests
         await service.UnlockAsync(repository.Path, linkedPath, CancellationToken.None);
         var unlocked = Assert.Single(await ReadAsync(repository.Path), item => !item.IsCurrent);
         var removedPath = await service.RemoveAsync(
-            repository.Path, linkedPath, force: false, CancellationToken.None);
+            repository.Path, linkedPath, "ref: refs/heads/feature/worktree", force: false, CancellationToken.None);
 
         Assert.Equal("feature/worktree", locked.BranchName);
         Assert.True(locked.IsLocked);

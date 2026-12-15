@@ -14,6 +14,9 @@ const setCurrentRepositoryId = vi.fn(async () => undefined);
 vi.mock("@/lib/commands", () => ({ sendRequestWithResponse: vi.fn() }));
 vi.mock("@/lib/repositoryContext", () => ({
 	useRepositoryContext: () => ({
+		repositories: [
+			{ id: "linked-id", path: "C:/repo-demo", name: "repo-demo" },
+		],
 		reconcileRepository,
 		reconcileRepositoryRemoval,
 		setCurrentRepositoryId,
@@ -179,7 +182,11 @@ describe("useWorktreeMutations", () => {
 	it("keeps a failed removal retryable without changing repositories", async () => {
 		vi.mocked(sendRequestWithResponse)
 			.mockRejectedValueOnce(new Error("worktree is dirty"))
-			.mockResolvedValueOnce(null);
+			.mockResolvedValueOnce({
+				id: "linked-id",
+				path: "C:/repo-demo",
+				name: "repo-demo",
+			});
 		const worktree = linkedWorktree();
 		const onWorktreeRemoved = vi.fn();
 		const { result } = renderController(vi.fn(), vi.fn(), onWorktreeRemoved);
@@ -189,6 +196,7 @@ describe("useWorktreeMutations", () => {
 
 		expect(reconcileRepositoryRemoval).not.toHaveBeenCalled();
 		expect(onWorktreeRemoved).not.toHaveBeenCalled();
+		expect(result.current.removalError).toBe("worktree is dirty");
 		expect(result.current.removeTarget).toEqual(worktree);
 		expect(result.current.busyPath).toBeNull();
 		await act(() => result.current.mutate("Remove", worktree, { force: true }));
@@ -215,6 +223,7 @@ function renderController(
 function linkedWorktree(): RepositoryWorktreeItem {
 	return {
 		branchName: "feature/demo",
+		detachedHead: null,
 		isCurrent: false,
 		isLocked: false,
 		lockReason: "",

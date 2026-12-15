@@ -84,23 +84,59 @@ internal sealed class GitWorktreeCommandService
             allowCurrent: false,
             cancellationToken).ConfigureAwait(false);
 
-    public Task<string> RemoveAsync(
+    public async Task<string> RemoveAsync(
         string repositoryPath,
         string worktreePath,
+        string? expectedHead,
         bool force,
-        CancellationToken cancellationToken) =>
-        MutateExistingAsync(
-            repositoryPath,
-            worktreePath,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (string.IsNullOrWhiteSpace(expectedHead) || !Path.IsPathFullyQualified(worktreePath))
+        {
+            throw new InvalidOperationException("Refresh the worktree list and review the checkout before removal.");
+        }
+
+        var paths = await GitRepositoryDiscovery.ResolveRepositoryPathsAsync(repositoryPath, cancellationToken);
+        var worktree = await FindExistingAsync(paths, worktreePath, allowCurrent: false, cancellationToken);
+        var target = worktree.Path;
+        if (worktree.IsLocked)
+        {
+            throw new InvalidOperationException("Unlock the worktree before removing it.");
+        }
+        if (!PathsEqual(target, worktreePath) || worktree.Head != expectedHead ||
+            (worktree.BranchName == null && !IsDetachedHead(worktree.Head)))
+        {
+            throw new InvalidOperationException("The worktree HEAD changed. Refresh and review the checkout again.");
+        }
+        // A stale worktrees/<name>/gitdir can point at a folder that has been
+        // replaced by a different checkout. Check the reverse pointer too.
+        if (!File.Exists(Path.Combine(target, ".git")))
+        {
+            throw new InvalidOperationException("The linked worktree is missing or was replaced. Check the folder.");
+        }
+        var linked = await GitRepositoryDiscovery.ResolveRepositoryPathsAsync(target, cancellationToken);
+        if (!PathsEqual(linked.WorktreeGitDirectory, worktree.AdminDirectory) ||
+            !PathsEqual(linked.GitDirectory, paths.GitDirectory))
+        {
+            throw new InvalidOperationException("The folder no longer points to this linked worktree. Refresh the list.");
+        }
+
+        await _operations.ExecuteRequiredBufferedAsync(
             "Remove worktree",
-            target => force
+            force
                 ? ["worktree", "remove", "--force", "--", target]
                 : ["worktree", "remove", "--", target],
+            paths.WorkTreeDirectory,
             force
                 ? "Unlock the worktree and close programs using its files, then try again."
                 : "Commit or discard changes in the worktree, or explicitly choose force removal.",
-            allowCurrent: false,
-            cancellationToken);
+            cancellationToken).ConfigureAwait(false);
+        return target;
+    }
+
+    private static bool IsDetachedHead(string value) =>
+        value.Length is 40 or 64 && value.All(char.IsAsciiHexDigit);
 
     public async Task<string> ValidateExistingAsync(
         string repositoryPath,
@@ -119,6 +155,13 @@ internal sealed class GitWorktreeCommandService
         GitRepositoryPaths paths,
         string worktreePath,
         bool allowCurrent,
+        CancellationToken cancellationToken) =>
+        (await FindExistingAsync(paths, worktreePath, allowCurrent, cancellationToken)).Path;
+
+    private static async Task<GitWorktree> FindExistingAsync(
+        GitRepositoryPaths paths,
+        string worktreePath,
+        bool allowCurrent,
         CancellationToken cancellationToken)
     {
         var target = NormalizePath(worktreePath);
@@ -132,7 +175,7 @@ internal sealed class GitWorktreeCommandService
             throw new InvalidOperationException("The current worktree cannot be changed from this action.");
         }
 
-        return target;
+        return worktree;
     }
 
     private async Task<string> MutateExistingAsync(

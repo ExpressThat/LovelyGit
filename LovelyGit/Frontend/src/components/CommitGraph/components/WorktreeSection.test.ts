@@ -104,6 +104,7 @@ function worktree(
 ): RepositoryWorktreeItem {
 	return {
 		branchName,
+		detachedHead: null,
 		isCurrent: path === "C:/repo",
 		isLocked: lockReason.length > 0,
 		lockReason,

@@ -54,6 +54,19 @@ The desktop run used CMG in a visible 730 × 808 WebView2 window with a 570 × 6
 
 The final desktop run had no captured page or console errors. During development, the emulated media query exposed a valid `matches` value but calling its event listener method threw `Illegal invocation`. The app now checks the query on window resize only while a file diff can cover the panel. A unit test simulates that failure. At 125% CSS zoom the editor needed vertical scrolling and fit horizontally. CSS zoom and page-side media emulation do not establish OS-level accessibility behavior.
 
+## Linked worktree removal
+
+CMG exercised the sidebar context menu in two visible, isolated WebView2 sessions. Git created a disposable linked checkout using `worktree add --relative-paths`. Both of its Git pointers were relative. LovelyGit resolved the folder from the worktree metadata, opened it in its own tab and displayed the untracked marker file.
+
+1. Enter a commit title and body in the linked tab. From the main checkout, right-click the linked row and choose **Remove worktree…**. **Keep worktree** received focus. Checking force alone left removal disabled. Escape retained both tabs, both fields and the marker file.
+2. Approve draft discard and request ordinary removal. Git refused the dirty checkout. The rebuilt dialog displayed one inline alert, re-enabled the controls and retained the file. Cancellation returned focus to the invoking row. The dialog fit horizontally at 125% CSS zoom.
+3. Change the linked checkout's branch externally after opening the confirmation. Force removal was rejected. Both branch refs, both tabs and the marker file remained. The marker checksum and the main index checksum matched their original values.
+4. Switch back to the reviewed branch, reopen the app and enter the draft again. Reproduce the dirty checkout error, approve force separately and retry. Git removed the linked folder and its administrative metadata. The linked tab disappeared. The main tab remained selected, the main index stayed byte-identical and all three branches still pointed at the initial commit.
+
+Both sessions passed page-error and error-console checks. Local evidence includes `artifacts/access-wt-review.png`, `artifacts/access-wt-stale.png`, `artifacts/access-wt-focus.png`, `artifacts/access-wt-retry.png`, `artifacts/access-wt-after.png` and `artifacts/wt-dialog.json`.
+
+The native reservation coordinates commits, worktree removal and saved-tab changes for the same normalized path within this app process. The HEAD check compares a symbolic branch name or the exact detached commit ID. It does not detect a new commit on the same branch. External Git processes can also change the checkout after preflight. Git remains responsible for the actual deletion and its dirty-checkout rules.
+
 ## Limits
 
 The Chromium story for **BulkIndexActions** verifies forward and backward tab order. In WebView2, CMG’s Shift+Tab produced a Tab keydown with `shiftKey=false` and `defaultPrevented=false`. It moved forward. Verify reverse navigation with a physical keyboard before signing off that behavior.

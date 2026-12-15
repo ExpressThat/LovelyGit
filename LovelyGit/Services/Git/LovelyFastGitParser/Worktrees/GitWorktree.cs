@@ -5,4 +5,8 @@ internal sealed record GitWorktree(
     string? BranchName,
     bool IsCurrent,
     bool IsLocked,
-    string LockReason);
+    string LockReason)
+{
+    public string AdminDirectory { get; init; } = string.Empty;
+    public string Head { get; init; } = string.Empty;
+}

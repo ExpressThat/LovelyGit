@@ -14,6 +14,7 @@ import { sampleRepository } from "../../.storybook/fixtureBridge";
 import { expectFocused, expectPointerTarget } from "../checks";
 import { repositoryRefs } from "../fixtures/commit";
 import { withRepositories } from "../fixtures/withRepositories";
+import { worktreeController } from "../fixtures/worktree";
 
 const meta = {
 	title: "Commit graph/RefsPanel",
@@ -42,19 +43,7 @@ const meta = {
 		rows: [],
 		tagMutationBusy: false,
 		tagRemoteName: null,
-		worktreeController: {
-			busyPath: null,
-			chooseDestination: fn(),
-			create: fn(),
-			createBranchName: null,
-			lockTarget: null,
-			manage: fn(),
-			mutate: fn(),
-			removeTarget: null,
-			setCreateBranchName: fn(),
-			setLockTarget: fn(),
-			setRemoveTarget: fn(),
-		},
+		worktreeController: worktreeController(),
 	},
 	render: (args) => (
 		<div className="flex h-[480px]">

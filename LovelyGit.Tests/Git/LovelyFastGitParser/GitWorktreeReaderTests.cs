@@ -8,6 +8,29 @@ namespace LovelyGit.Tests.Git.LovelyFastGitParser;
 public sealed class GitWorktreeReaderTests
 {
     [Fact]
+    public async Task RelativeBacklinkUsesTheAdministrativeFolderAndPreservesDetachedHead()
+    {
+        using var root = TemporaryDirectory.Create("lovelygit-relative-worktrees-");
+        var main = Path.Combine(root.Path, "main");
+        var git = Path.Combine(main, ".git");
+        var admin = Directory.CreateDirectory(Path.Combine(git, "worktrees", "review")).FullName;
+        var linked = Directory.CreateDirectory(Path.Combine(root.Path, "linked checkout")).FullName;
+        var head = new string('a', 64);
+        File.WriteAllText(Path.Combine(admin, "HEAD"), head);
+        File.WriteAllText(Path.Combine(admin, "gitdir"), Path.GetRelativePath(admin, Path.Combine(linked, ".git")));
+        File.WriteAllText(Path.Combine(admin, "commondir"), Path.GetRelativePath(admin, git));
+        File.WriteAllText(Path.Combine(linked, ".git"), $"gitdir: {Path.GetRelativePath(linked, admin)}");
+
+        var worktrees = await GitWorktreeReader.ReadAsync(git, main, CancellationToken.None);
+
+        var checkout = Assert.Single(worktrees, item => !item.IsCurrent);
+        Assert.Equal(linked, checkout.Path);
+        Assert.Null(checkout.BranchName);
+        Assert.Equal(head, checkout.Head);
+        Assert.Equal(admin, checkout.AdminDirectory);
+    }
+
+    [Fact]
     public async Task ReadAsync_ReturnsMainAndLinkedWorktrees()
     {
         using var root = TemporaryDirectory.Create("lovelygit-worktrees-");

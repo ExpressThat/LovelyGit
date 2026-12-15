@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type {
@@ -10,6 +10,20 @@ import type {
 import { WorktreeContextMenu } from "./WorktreeContextMenu";
 
 describe("WorktreeContextMenu", () => {
+	it("restores the invoking row when the menu is dismissed", async () => {
+		const user = userEvent.setup();
+		const onAction = vi.fn();
+		render(<button type="button">Other</button>);
+		renderMenu(linkedWorktree(), onAction);
+		await user.click(screen.getByText("Other"));
+		const row = screen.getByRole("button", { name: "worktree row" });
+		fireEvent.contextMenu(row);
+		await screen.findByRole("menu");
+		await user.keyboard("{Escape}");
+		await waitFor(() => expect(row).toHaveFocus());
+		expect(onAction).not.toHaveBeenCalled();
+	});
+
 	it("routes linked worktree actions", async () => {
 		const user = userEvent.setup();
 		const onAction = vi.fn();
@@ -41,6 +55,21 @@ describe("WorktreeContextMenu", () => {
 			"true",
 		);
 		expect(screen.getByText("Reveal in file manager")).not.toHaveAttribute(
+			"aria-disabled",
+		);
+	});
+
+	it("requires unlocking a locked worktree before removal", async () => {
+		const onAction = vi.fn();
+		renderMenu({ ...linkedWorktree(), isLocked: true }, onAction);
+		fireEvent.contextMenu(screen.getByRole("button", { name: "worktree row" }));
+		const remove = await screen.findByRole("menuitem", {
+			name: "Remove worktree…",
+		});
+		expect(remove).toHaveAttribute("aria-disabled", "true");
+		fireEvent.click(remove);
+		expect(onAction).not.toHaveBeenCalled();
+		expect(screen.getByText("Unlock worktree")).not.toHaveAttribute(
 			"aria-disabled",
 		);
 	});
@@ -83,6 +112,7 @@ function renderMenu(
 function linkedWorktree(): RepositoryWorktreeItem {
 	return {
 		branchName: "feature/worktree",
+		detachedHead: null,
 		isCurrent: false,
 		isLocked: false,
 		lockReason: "",
