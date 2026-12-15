@@ -133,6 +133,14 @@ Save and close the tool to let LovelyGit check the result and stage just that pa
 
 If a save was interrupted and a `.lovelygit-backup-…` file remains beside the original, inspect it and the staged changes before deleting it. It can contain your previous draft.
 
+### Deinitialize a submodule safely
+
+**Deinitialize** removes a submodule's checked-out files. Close its own LovelyGit tab and save local work first. The parent tab can stay open. Select one submodule and confirm the action.
+
+LovelyGit checks the submodule directly, including ignored files such as local configuration and build outputs. Move any files you want to keep outside that folder. If the submodule is at another commit, preserve it on a branch before returning to the commit recorded in the parent's index. Check nested submodules separately before removing their parent.
+
+Git may also refuse removal if you have local edits to `.gitmodules`. Review the changes and refresh the list before retrying. If files remain after Git runs, LovelyGit leaves them in place for inspection.
+
 ### Find a regression with bisect
 
 Start on a revision where you can reproduce the bug. Right-click an earlier working commit in the graph and choose **Start bisect**. Git uses that commit as good and the current HEAD as bad. Save local edits before starting because Git may switch revisions.

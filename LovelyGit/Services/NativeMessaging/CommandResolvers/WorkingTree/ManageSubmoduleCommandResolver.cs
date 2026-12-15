@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
-using ExpressThat.LovelyGit.Services.Data.Models;
 using ExpressThat.LovelyGit.Services.Data.Repositorys;
 using ExpressThat.LovelyGit.Services.Git.Submodules;
 using ExpressThat.LovelyGit.Services.NativeMessaging.Commands;
@@ -35,20 +34,11 @@ internal sealed class ManageSubmoduleCommandResolver
             return Failure(command, "RepositoryId is required.");
         }
 
-        KnownGitRepository repository = await _knownRepositories
-            .FindByIdAsync(command.Arguments.RepositoryId);
-        if (repository == null || string.IsNullOrWhiteSpace(repository.Path))
-        {
-            return Failure(command, "Known repository not found.");
-        }
-
         try
         {
-            await _service.ExecuteAsync(
-                    repository.Path,
-                    command.Arguments.Path,
-                    command.Arguments.Action,
-                    CancellationToken.None)
+            var args = command.Arguments;
+            await _knownRepositories.ManageSubmoduleAsync(args.RepositoryId, args.Path, args.Action,
+                resolve => _service.ExecuteAsync(resolve, args.Path, args.Action, CancellationToken.None))
                 .ConfigureAwait(false);
             return new CommandResponseBase
             {

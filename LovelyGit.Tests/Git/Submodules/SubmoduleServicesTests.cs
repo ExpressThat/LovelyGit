@@ -22,7 +22,7 @@ public sealed class SubmoduleServicesTests
         Assert.Equal(initialized.ExpectedCommit, initialized.CurrentCommit);
 
         await service.ExecuteAsync(
-            fixture.ParentPath,
+            TestCheckout.At(fixture.ParentPath),
             "deps/library",
             SubmoduleAction.Deinitialize,
             CancellationToken.None);
@@ -32,7 +32,7 @@ public sealed class SubmoduleServicesTests
         Assert.Equal(SubmoduleState.Uninitialized, deinitialized.State);
 
         await service.ExecuteAsync(
-            fixture.ParentPath,
+            TestCheckout.At(fixture.ParentPath),
             "deps/library",
             SubmoduleAction.Initialize,
             CancellationToken.None);
@@ -53,7 +53,7 @@ public sealed class SubmoduleServicesTests
         {
             var exception = await Assert.ThrowsAsync<ArgumentException>(() =>
                 new SubmoduleCommandService(new GitCliService()).ExecuteAsync(
-                    directory.FullName,
+                    TestCheckout.At(directory.FullName),
                     "../outside",
                     SubmoduleAction.Update,
                     CancellationToken.None));

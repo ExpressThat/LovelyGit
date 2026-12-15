@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
-using ExpressThat.LovelyGit.Services.Data.Models;
 using ExpressThat.LovelyGit.Services.Data.Repositorys;
 using ExpressThat.LovelyGit.Services.Git.Submodules;
 using ExpressThat.LovelyGit.Services.NativeMessaging.Commands;
@@ -34,17 +33,10 @@ internal sealed class GetSubmodulesCommandResolver : CommandResponder<GetRemotes
             return Failure(command, "RepositoryId is required.");
         }
 
-        KnownGitRepository repository = await _knownRepositories
-            .FindByIdAsync(command.Arguments.RepositoryId);
-        if (repository == null || string.IsNullOrWhiteSpace(repository.Path))
-        {
-            return Failure(command, "Known repository not found.");
-        }
-
         try
         {
-            var result = await _reader.ReadAsync(repository.Path, CancellationToken.None)
-                .ConfigureAwait(false);
+            var result = await _knownRepositories.ReadVerifiedCheckoutAsync(command.Arguments.RepositoryId,
+                paths => _reader.ReadAsync(paths.WorkTreeDirectory, CancellationToken.None)).ConfigureAwait(false);
             return new CommandResponse<List<GitSubmodule>>
             {
                 CommandUniqueId = command.CommandUniqueId,

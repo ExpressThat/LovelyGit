@@ -8,12 +8,7 @@ internal static class SubmoduleRepositoryTemplate
         "lovelygit-submodules-template-",
         Initialize);
 
-    public static DirectoryInfo CreateCopy(string prefix)
-    {
-        var (root, templateRoot) = Template.CreateCopy(prefix);
-        RewriteCopiedPaths(root, templateRoot);
-        return root;
-    }
+    public static DirectoryInfo CreateCopy(string prefix) => Template.CreateCopy(prefix).Directory;
 
     private static string Initialize(DirectoryInfo root)
     {
@@ -31,7 +26,8 @@ internal static class SubmoduleRepositoryTemplate
             .GetAwaiter().GetResult();
         RunGit(childPath, ["reset", "--hard"]);
         var parentBase = InitializeRepository(parentPath);
-        var childUrl = childPath.Replace('\\', '/');
+        // A relative sibling URL keeps .gitmodules identical to the committed blob in each copy.
+        const string childUrl = "../child";
         var definition =
             $"[submodule \"library\"]\n\tpath = deps/library\n\turl = {childUrl}\n";
         GitFastImportSnapshotSeeder.SeedCommitAsync(
@@ -44,9 +40,14 @@ internal static class SubmoduleRepositoryTemplate
             .GetAwaiter().GetResult();
         RunGit(parentPath, ["reset", "--hard"]);
         var worktree = Directory.CreateDirectory(Path.Combine(parentPath, "deps", "library"));
-        CopyDirectory(new DirectoryInfo(childPath), worktree);
-        RunGit(parentPath, ["submodule", "absorbgitdirs", "--", "deps/library"]);
-        return root.FullName;
+        // Both links stay inside each disposable copy. No shell setup or per-copy
+        // rewrites of .gitmodules, configuration, or gitdir pointers are needed.
+        var admin = Directory.CreateDirectory(Path.Combine(parentPath, ".git", "modules", "library"));
+        CopyDirectory(new DirectoryInfo(Path.Combine(childPath, ".git")), admin);
+        File.Copy(Path.Combine(childPath, "library.txt"), Path.Combine(worktree.FullName, "library.txt"));
+        File.WriteAllText(Path.Combine(worktree.FullName, ".git"), "gitdir: ../../.git/modules/library\n");
+        File.AppendAllText(Path.Combine(admin.FullName, "config"), "\n[core]\n\tworktree = ../../../deps/library\n");
+        return childHead;
     }
 
     private static string InitializeRepository(string path)
@@ -58,29 +59,6 @@ internal static class SubmoduleRepositoryTemplate
         return head;
     }
 
-    private static void RewriteCopiedPaths(DirectoryInfo root, string templateRoot)
-    {
-        foreach (var path in RewrittenPaths(root))
-        {
-            if (!File.Exists(path)) continue;
-            var content = File.ReadAllText(path);
-            var attributes = File.GetAttributes(path);
-            var rewritten = content
-                .Replace(templateRoot, root.FullName, StringComparison.OrdinalIgnoreCase)
-                .Replace(
-                    templateRoot.Replace('\\', '/'),
-                    root.FullName.Replace('\\', '/'),
-                    StringComparison.OrdinalIgnoreCase)
-                .Replace(
-                    templateRoot.Replace("\\", "\\\\", StringComparison.Ordinal),
-                    root.FullName.Replace("\\", "\\\\", StringComparison.Ordinal),
-                    StringComparison.OrdinalIgnoreCase);
-            File.SetAttributes(path, FileAttributes.Normal);
-            File.WriteAllText(path, rewritten);
-            File.SetAttributes(path, attributes);
-        }
-    }
-
     private static void CopyDirectory(DirectoryInfo source, DirectoryInfo destination)
     {
         foreach (var directory in source.EnumerateDirectories("*", SearchOption.AllDirectories))
@@ -89,15 +67,6 @@ internal static class SubmoduleRepositoryTemplate
         foreach (var file in source.EnumerateFiles("*", SearchOption.AllDirectories))
             file.CopyTo(Path.Combine(destination.FullName,
                 Path.GetRelativePath(source.FullName, file.FullName)));
-    }
-
-    private static IEnumerable<string> RewrittenPaths(DirectoryInfo root)
-    {
-        var parent = Path.Combine(root.FullName, "parent");
-        yield return Path.Combine(parent, ".gitmodules");
-        yield return Path.Combine(parent, ".git", "config");
-        yield return Path.Combine(parent, ".git", "modules", "deps", "library", "config");
-        yield return Path.Combine(parent, "deps", "library", ".git");
     }
 
     private static void RunGit(string path, IReadOnlyList<string> arguments) =>
