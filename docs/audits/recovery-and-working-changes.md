@@ -83,4 +83,4 @@ Primary discovery checks the shared .git directory and local core settings. A se
 
 The Chromium story for **BulkIndexActions** verifies forward and backward tab order. In WebView2, CMG’s Shift+Tab produced a Tab keydown with `shiftKey=false` and `defaultPrevented=false`. It moved forward. Verify reverse navigation with a physical keyboard before signing off that behavior.
 
-The status role and text were checked programmatically. Screen-reader speech, physical drive removal and system-level reduced motion still need separate checks. Restoring an entire disconnected drive may require refocusing the app or choosing **Try again**.
+The status role and text were checked programmatically. Screen-reader speech, physical drive removal and system-level reduced motion still need separate checks. The [drive notification tests](repository-availability.md#drive-notification-tests) cover automatic retries when the selected tab cannot watch a disconnected drive.

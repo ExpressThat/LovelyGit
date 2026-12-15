@@ -35,28 +35,26 @@ internal sealed partial class WorkingTreeWatcherService
     private FileSystemWatcher? WatchDirectoryEntry(WatchedLocation location, string directory,
         out bool watchingAncestor)
     {
-        watchingAncestor = false;
-        var child = Path.TrimEndingDirectorySeparator(directory);
-        while (Path.GetDirectoryName(child) is { } parent)
-        {
-            if (Directory.Exists(parent))
-            {
-                var watcher = WatchEntry(location, parent, NotifyFilters.DirectoryName, false, Path.GetFileName(child));
-                // A restore can race the gap between inspecting and arming the parent.
-                if (watcher != null && watchingAncestor && Directory.Exists(child))
-                    QueueLocationChange(location);
-                return watcher;
-            }
-            child = parent;
-            watchingAncestor = true;
-        }
-        return null;
+        var target = DirectoryWatchTarget.Find(directory, Directory.Exists);
+        watchingAncestor = target?.IsAncestor == true;
+        if (target is not { } entry) return null;
+        var watcher = WatchEntry(location, entry.Parent, NotifyFilters.DirectoryName, false, entry.Name);
+        // A restore can race the gap between inspecting and arming the parent.
+        if (watcher != null && watchingAncestor && Directory.Exists(Path.Combine(entry.Parent, entry.Name)))
+            QueueLocationChange(location);
+        return watcher;
     }
 
     // During recovery, keep only the watches needed to notice the missing inputs.
     // Avoid a handle inside a normal checkout on Windows so it can still move.
     private void WatchForMetadata(WatchedLocation location, string? admin, string? common = null)
     {
+        if (!Directory.Exists(location.Path))
+        {
+            if (location.Parent == null) WaitForVolume(location);
+            else location.StopRecovery();
+            return;
+        }
         if (location.Recovery.Count != 0) return;
         var marker = Path.Combine(location.Path, ".git");
         if (Directory.Exists(marker))
@@ -82,14 +80,15 @@ internal sealed partial class WorkingTreeWatcherService
             if (Directory.Exists(directory)) Track(directory, false, names);
             else if (WatchDirectoryEntry(location, directory, out _) is { } watcher)
                 location.Recovery.Add(watcher);
+            else WaitForVolume(location);
         }
 
         void Track(string parent, bool recursive, params string[] names)
         {
-            if (!Directory.Exists(parent)) return;
             var filters = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite;
             var watcher = WatchEntry(location, parent, filters, recursive, names);
             if (watcher != null) location.Recovery.Add(watcher);
+            else WaitForVolume(location);
         }
     }
 
@@ -99,11 +98,9 @@ internal sealed partial class WorkingTreeWatcherService
         FileSystemWatcher? watcher = null;
         try
         {
-            watcher = new FileSystemWatcher(parent)
-            {
-                NotifyFilter = filters,
-                IncludeSubdirectories = recursive,
-            };
+            watcher = CreateEntryWatcher(parent);
+            watcher.NotifyFilter = filters;
+            watcher.IncludeSubdirectories = recursive;
             foreach (var name in names) watcher.Filters.Add(Path.GetFileName(name));
             watcher.Created += OnEntryChange;
             watcher.Deleted += OnEntryChange;
@@ -113,7 +110,8 @@ internal sealed partial class WorkingTreeWatcherService
             watcher.EnableRaisingEvents = true;
             return watcher;
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException
+                                      or NotSupportedException)
         {
             watcher?.Dispose();
             Trace.TraceWarning("Could not watch repository entry: {0}", error.Message);

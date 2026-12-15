@@ -20,13 +20,29 @@ Run the official gate with `--filter FullyQualifiedName~WorkingTreeWatcherStartu
 - A byte-identical HEAD rewrite is ignored. A completed ref rewrite can trigger one extra refresh even if its bytes are identical. Reading every ref to rule this out imposed a repository-wide cost on both activation and each burst. Lock files alone do not request a refresh.
 - When the index or HEAD changes in the same batch as working files, the badge waits for status. This keeps checkout writes out of the local edit count. In the desktop app, switching a linked worktree between two revisions twice left the badge clear. Editing the file then showed one change.
 - While a checkout is unavailable, recovery watches cover the saved folder, its Git pointer and reachable metadata locations. Temporary watches are released on recovery, deselection or disposal. A healthy regular Windows checkout still uses two watchers and retains no per-ref table.
-- The Git CLI is never required for these checks. A disconnected volume or inaccessible parent still requires focus or manual retry if Windows cannot supply a filesystem event.
+- The Git CLI is never required for these checks. If the selected checkout or its Git metadata cannot be watched, the [drive recovery fallback](#unwatchable-drives) checks availability in the background.
 
 ### Restoring a directory tree
 
 In **Recover saved checkouts and linked metadata when ancestor folders return** (after `f4dcd811`), `RepositoryPathRecoveryTests` starts with two missing directories above the selected checkout. The old code registered zero watches, and all four restore tests failed. A single nonrecursive watch now follows the next missing name, even if the whole project returns in one rename. A linked worktree can also wait for its external admin or common directory. The tests check the saved repository ID, file and graph notifications, unrelated names, tab switches and release of all watches.
 
 This adds no polling or Git process. The first attempt let the queued ancestor event reopen an already recovered checkout and lose the first edit after a manual retry. The retry now supersedes that pending refresh. Three healthy select/deselect pairs took 1.92 ms and allocated 16,440 bytes in the full Windows Debug suite.
+
+### Unwatchable drives
+
+**Recover the selected repository when drive notifications are unavailable** follows `8953831a`. The previous recovery code checked every parent on a disconnected drive and then stopped waiting for that checkout if no directory could be watched. The new lookup checks the immediate parent first. On failure it checks the volume root and uses a binary search over directory boundaries to locate the nearest accessible parent.
+
+`DirectoryWatchTargetTests` uses a simulated 1,024-component path and counts calls to the directory lookup. These results cover selecting a watch target only. The counts exclude opening the watch, handling races and validating Git metadata.
+
+| Fixture | Previous checks | Current checks |
+| --- | ---: | ---: |
+| Accessible parent | 1 | 1 |
+| Disconnected volume | 1,025 | 2 |
+| First 77 directories reachable | 948 | 12 |
+
+The selected tab creates a single one-shot timer only if a required recovery watch cannot be installed. A check reads the saved repository metadata outside the watcher lock and tab switch gate. Failed checks back off from two to 30 seconds. Slow checks cannot overlap within that timer. Switching tabs discards late results. An OS read already in progress may still finish after deselection.
+
+In two complete Windows Debug runs, the three healthy select/deselect pairs described above took 1.86 and 1.97 ms with 17,064 bytes allocated in each run. The earlier runs measured 1.89–2.02 ms with 17,040 bytes. The additional reference per selection costs eight bytes on this machine. These measurements do not predict connection time for a physical drive or network share.
 
 ### Checking the selected HEAD
 

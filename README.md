@@ -77,9 +77,9 @@ If the checkout goes offline, restore access and select **Reload saved stashes**
 
 ### Recover a missing repository
 
-If the open repository folder disappears, the tab shows **Repository unavailable**. When the folder returns to its saved path, LovelyGit rechecks it and reloads the graph, file changes and sync counts. If the whole drive or parent folder was offline, reconnect it and switch back to LovelyGit or select **Try again**.
+If the open repository folder disappears, the tab shows **Repository unavailable**. When the folder returns to its saved path, LovelyGit rechecks it and reloads the graph, file changes and sync counts. If the drive disconnects and filesystem notifications stop, leave that tab selected. LovelyGit retries automatically, starting after two seconds and spacing checks up to 30 seconds apart. Select **Try again** for an immediate check.
 
-For a linked worktree, check that the main repository is also accessible. LovelyGit keeps the tab open if the worktree’s `.git` link or its `commondir` file is damaged. Once the link is repaired, the tab rechecks the worktree automatically when Windows reports the change. If it stays offline, select **Try again**.
+For a linked worktree, check that the main repository is also accessible. LovelyGit keeps the tab open if the worktree’s `.git` link, `commondir` file or `HEAD` is damaged. Once the metadata is repaired, the tab rechecks the worktree when Windows reports the change. If it stays offline, select **Try again**.
 
 If the working tree moved, choose **Locate folder**. Use **Browse** or enter the full path to the folder containing `.git`. Check that it is the same project, then select **Reconnect**. LovelyGit checks Git metadata but cannot establish that the history matches an offline folder. The tab keeps its position and points to the new location. No files are moved. Press **Escape** to cancel.
 

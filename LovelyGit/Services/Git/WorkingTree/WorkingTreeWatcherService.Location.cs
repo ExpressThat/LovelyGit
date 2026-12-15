@@ -17,10 +17,13 @@ internal sealed partial class WorkingTreeWatcherService
         public string Path { get; } = path;
         public FileSystemWatcher? Parent { get; set; }
         public bool WatchingAncestor { get; set; }
+        public RecoveryProbe? Probe { get; set; }
         public List<FileSystemWatcher> Recovery { get; } = [];
 
         public void StopRecovery()
         {
+            Probe?.Dispose();
+            Probe = null;
             foreach (var watcher in Recovery) watcher.Dispose();
             Recovery.Clear();
         }
@@ -113,8 +116,8 @@ internal sealed partial class WorkingTreeWatcherService
         return OpenSelectedRepositoryAsync(id, path);
     }
 
-    // A disconnected volume may take the parent watch down as well. Repair
-    // only the selected tab on a later successful check or manual retry.
+    // A disconnected volume may take the parent watch down as well. An
+    // availability report can only repair watches for the selected path.
     public async Task UpdateAvailabilityAsync(Guid id, string path, bool available)
     {
         await _switchGate.WaitAsync().ConfigureAwait(false);
@@ -134,7 +137,7 @@ internal sealed partial class WorkingTreeWatcherService
                 // A successful retry can open the restored checkout before the
                 // ancestor notification fires. Reopening it again would discard
                 // the first batch of edits made after the retry.
-                if (_location.WatchingAncestor && Directory.Exists(path))
+                if ((_location.WatchingAncestor || _location.Probe != null) && Directory.Exists(path))
                     _location.Pending = null;
                 EnsureParentWatch(_location);
                 if (_activeRepositoryId == id) return;
@@ -168,8 +171,17 @@ internal sealed partial class WorkingTreeWatcherService
                 {
                     await OpenSelectedRepositoryAsync(location.Id, location.Path).ConfigureAwait(false);
                 }
+                else
+                {
+                    lock (_lock)
+                    {
+                        if (!_disposed && _location == location && location.Parent == null)
+                            WaitForVolume(location);
+                    }
+                }
             }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException
+                                          or NotSupportedException)
             {
                 Trace.TraceWarning("Could not restart repository watchers: {0}", error.Message);
                 StopActiveWatchers();
