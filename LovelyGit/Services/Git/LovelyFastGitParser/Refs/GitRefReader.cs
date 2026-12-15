@@ -41,48 +41,9 @@ internal static partial class GitRefReader
                 .ConfigureAwait(false);
         }
 
-        await LoadStashReflogRefsAsync(gitDirectory, objectFormat, refs, cancellationToken)
+        await GitStashRefReader.LoadAsync(gitDirectory, objectFormat, refs, cancellationToken)
             .ConfigureAwait(false);
         return refs;
-    }
-
-    private static async Task LoadStashReflogRefsAsync(
-        string gitDirectory,
-        GitObjectFormat objectFormat,
-        Dictionary<string, GitRawRef> refs,
-        CancellationToken cancellationToken)
-    {
-        var stashLogPath = Path.Combine(gitDirectory, "logs", "refs", "stash");
-        if (!File.Exists(stashLogPath))
-        {
-            return;
-        }
-
-        var lines = await File.ReadAllLinesAsync(stashLogPath, cancellationToken)
-            .ConfigureAwait(false);
-        var stashIndex = 0;
-        for (var index = lines.Length - 1; index >= 0; index--)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var line = lines[index].AsSpan();
-            var firstSpace = line.IndexOf(' ');
-            if (firstSpace < 0)
-            {
-                continue;
-            }
-
-            var rest = line[(firstSpace + 1)..];
-            var secondSpace = rest.IndexOf(' ');
-            if (secondSpace < 0 ||
-                !GitObjectId.TryParse(rest[..secondSpace], objectFormat, out var id))
-            {
-                continue;
-            }
-
-            var refName = stashIndex == 0 ? "refs/stash" : $"refs/stash@{{{stashIndex}}}";
-            refs.TryAdd(refName, new GitRawRef(id, null, RequiresPeeling: false));
-            stashIndex++;
-        }
     }
 
     public static Task<string?> ResolveHeadBranchNameAsync(

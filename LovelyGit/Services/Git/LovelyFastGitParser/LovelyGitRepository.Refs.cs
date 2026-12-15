@@ -12,11 +12,9 @@ internal sealed partial class LovelyGitRepository : IDisposable
             map[id] = refs;
         }
 
-        var reference = new GitCommitRef(name, kind);
-        if (!refs.Contains(reference))
-        {
-            refs.Add(reference);
-        }
+        // OpenAsync visits each full ref name once. Removing the namespace
+        // prefix preserves uniqueness within each kind, even on shared tips.
+        refs.Add(new GitCommitRef(name, kind));
     }
 
     private static void AddRemotePrefix(HashSet<string> remotePrefixes, string displayName)

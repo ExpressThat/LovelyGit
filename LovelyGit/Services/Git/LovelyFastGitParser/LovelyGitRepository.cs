@@ -71,7 +71,7 @@ internal sealed partial class LovelyGitRepository : IDisposable
             paths.WorktreeGitDirectory, objectFormat, rawRefs, cancellationToken);
         var objectStore = new GitObjectStore(gitDirectory, objectFormat);
 
-        var refsByFullName = new Dictionary<string, GitRef>(StringComparer.Ordinal);
+        var refsByFullName = new Dictionary<string, GitRef>(rawRefs.Count, StringComparer.Ordinal);
         var refsByCommit = new Dictionary<GitObjectId, List<GitCommitRef>>();
         var remotePrefixes = new HashSet<string>(StringComparer.Ordinal);
 

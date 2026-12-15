@@ -9,12 +9,13 @@ internal sealed partial class LovelyGitRepository
         bool includeTags = false,
         Action<GitObjectId>? onUnreadable = null)
     {
-        var orderedIds = GetOrderedStartingCommitIds(includeTags);
+        var orderedIds = GetOrderedStartingCommitIds(includeTags, cancellationToken);
         return await ResolveStartingCommitsAsync(orderedIds, cancellationToken, onUnreadable).ConfigureAwait(false);
     }
 
-    private List<GitObjectId> GetOrderedStartingCommitIds(bool includeTags)
+    private List<GitObjectId> GetOrderedStartingCommitIds(bool includeTags, CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
         var seenIds = new HashSet<GitObjectId>();
         var orderedIds = new List<GitObjectId>();
         if (HeadTarget != null && seenIds.Add(HeadTarget.Value))
@@ -22,17 +23,22 @@ internal sealed partial class LovelyGitRepository
             orderedIds.Add(HeadTarget.Value);
         }
 
-        foreach (var reference in _refsByFullName.Values
-                     .Where(reference => includeTags || reference.Kind != GitRefKind.Tag)
-                     .OrderBy(reference => reference.Kind == GitRefKind.Stash ? 0 : 1))
+        // Two stable passes keep stash tips ahead of branches without sorting
+        // a copy of the full reference dictionary on every traversal.
+        AddTips(stashes: true);
+        AddTips(stashes: false);
+        return orderedIds;
+
+        void AddTips(bool stashes)
         {
-            if (seenIds.Add(reference.Target))
+            foreach (var reference in _refsByFullName.Values)
             {
-                orderedIds.Add(reference.Target);
+                token.ThrowIfCancellationRequested();
+                if ((reference.Kind == GitRefKind.Stash) != stashes ||
+                    (!includeTags && reference.Kind == GitRefKind.Tag)) continue;
+                if (seenIds.Add(reference.Target)) orderedIds.Add(reference.Target);
             }
         }
-
-        return orderedIds;
     }
 
     private async Task<IReadOnlyList<GitCommit>> ResolveStartingCommitsAsync(
