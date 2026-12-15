@@ -1,3 +1,5 @@
+using System.Text.Json;
+using ExpressThat.LovelyGit.Services;
 using ExpressThat.LovelyGit.Services.Data.Repositorys;
 using ExpressThat.LovelyGit.Services.Git.Cli;
 using ExpressThat.LovelyGit.Services.Git.Tags;
@@ -8,6 +10,7 @@ using LovelyGit.Tests.Data;
 using LovelyGit.Tests.Git;
 using LovelyGit.Tests.Git.Cli;
 using LovelyGit.Tests.Git.Tags;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace LovelyGit.Tests.NativeMessaging;
 
@@ -74,14 +77,33 @@ public sealed class SavedTagEditTests
         var store = fixture.Repositories;
         var saved = await store.RegisterAsync(root);
         var head = repo.Head(root);
-        var service = new GitTagCommandService(new GitOperationService(repo.GitCliService));
+        var services = new ServiceCollection().AddLovelyGitServices();
+        services.AddSingleton(store);
+        services.AddSingleton(repo.GitCliService);
+        await using var provider = services.BuildServiceProvider();
+        var dispatcher = provider.GetRequiredService<CommandResolver>();
         var local = action != NativeMessageType.CreateTagAtCommit;
         var remote = action == NativeMessageType.DeleteRemoteTag;
         if (local) RemoteRepositoryTemplate.WriteRef(git, Tag, head);
         if (remote) RemoteRepositoryTemplate.WriteRef(repo.BarePath, Tag, head);
         var index = File.ReadAllBytes(Path.Combine(git, "index"));
         File.WriteAllText(Path.Combine(root, "local.txt"), "draft");
-        Task<CommandResponseBase> Run() => Execute(store, service, saved.Id, action, head);
+        Task<CommandResponseBase> Run() => dispatcher.ResolveCommand(new NativeCommand<JsonElement>
+        {
+            CommandUniqueId = "tag-edit",
+            CommandType = action,
+            Arguments = TagArguments(saved.Id, action, head),
+        });
+
+        var malformed = await dispatcher.ResolveCommand(new NativeCommand<JsonElement>
+        {
+            CommandUniqueId = "tag-edit",
+            CommandType = action,
+            Arguments = JsonElement.Parse("""{"repositoryId":false,"tagName":"harbor","remoteName":"origin"}"""),
+        });
+        AssertFailure(malformed, action, "repositoryId");
+        AssertTag(git, local, head);
+        AssertTag(repo.BarePath, remote, head);
 
         await store.CommitAsync(saved.Id, async _ =>
         {
@@ -168,6 +190,17 @@ public sealed class SavedTagEditTests
         AssertTag(repo.BarePath, true, head);
     }
 
+    private static JsonElement TagArguments(Guid id, NativeMessageType action, string head) =>
+        JsonElement.Parse(action switch
+        {
+            NativeMessageType.CreateTagAtCommit =>
+                $$"""{"repositoryId":"{{id}}","tagName":"harbor","commitHash":"{{head}}","isAnnotated":false,"sign":false}""",
+            NativeMessageType.DeleteTag => $$"""{"repositoryId":"{{id}}","tagName":"harbor"}""",
+            NativeMessageType.PushTag or NativeMessageType.DeleteRemoteTag =>
+                $$"""{"repositoryId":"{{id}}","tagName":"harbor","remoteName":"origin"}""",
+            _ => throw new ArgumentOutOfRangeException(nameof(action)),
+        });
+
     private static void AssertTag(string git, bool exists, string head)
     {
         var tags = TagTestRefs.Read(git);
@@ -186,23 +219,19 @@ public sealed class SavedTagEditTests
     private static Task<CommandResponseBase> Execute(
         KnownGitRepositorysRepository store, GitTagCommandService tags, Guid id, NativeMessageType action, string head)
     {
-        NativeCommand<T> Command<T>(T arguments) => new()
+        ICommandResponder responder = action switch
+        {
+            NativeMessageType.CreateTagAtCommit => new CreateTagAtCommitCommandResolver(tags, store),
+            NativeMessageType.DeleteTag => new DeleteTagCommandResolver(tags, store),
+            NativeMessageType.PushTag => new PushTagCommandResolver(tags, store),
+            NativeMessageType.DeleteRemoteTag => new DeleteRemoteTagCommandResolver(tags, store),
+            _ => throw new ArgumentOutOfRangeException(nameof(action)),
+        };
+        return responder.Resolve(new NativeCommand<JsonElement>
         {
             CommandUniqueId = "tag-edit",
             CommandType = action,
-            Arguments = arguments,
-        };
-        return action switch
-        {
-            NativeMessageType.CreateTagAtCommit => new CreateTagAtCommitCommandResolver(tags, store).Resolve(
-                Command(new CreateTagAtCommitCommandArguments { RepositoryId = id, TagName = "harbor", CommitHash = head })),
-            NativeMessageType.DeleteTag => new DeleteTagCommandResolver(tags, store).Resolve(
-                Command(new DeleteTagCommandArguments { RepositoryId = id, TagName = "harbor" })),
-            NativeMessageType.PushTag => new PushTagCommandResolver(tags, store).Resolve(
-                Command(new PushTagCommandArguments { RepositoryId = id, RemoteName = "origin", TagName = "harbor" })),
-            NativeMessageType.DeleteRemoteTag => new DeleteRemoteTagCommandResolver(tags, store).Resolve(
-                Command(new DeleteRemoteTagCommandArguments { RepositoryId = id, RemoteName = "origin", TagName = "harbor" })),
-            _ => throw new ArgumentOutOfRangeException(nameof(action)),
-        };
+            Arguments = TagArguments(id, action, head),
+        });
     }
 }
