@@ -42,15 +42,9 @@ internal sealed class ManageWorktreeCommandResolver : CommandResponder<ManageWor
             return Failure(command, "RepositoryId is required.");
         }
 
-        var repository = await _repositories.TryFindByIdAsync(arguments.RepositoryId);
-        if (repository == null || string.IsNullOrWhiteSpace(repository.Path))
-        {
-            return Failure(command, KnownGitRepositorysRepository.MissingRepositoryMessage);
-        }
-
         try
         {
-            var openedRepository = await RunAsync(repository.Path, arguments).ConfigureAwait(false);
+            var openedRepository = await RunAsync(arguments).ConfigureAwait(false);
             return new CommandResponse<KnownGitRepository?>
             {
                 CommandUniqueId = command.CommandUniqueId,
@@ -65,63 +59,53 @@ internal sealed class ManageWorktreeCommandResolver : CommandResponder<ManageWor
         }
     }
 
-    private async Task<KnownGitRepository?> RunAsync(
-        string repositoryPath,
-        ManageWorktreeCommandArguments arguments)
+    private async Task<KnownGitRepository?> RunAsync(ManageWorktreeCommandArguments arguments)
     {
         switch (arguments.Action)
         {
             case WorktreeMutationAction.Open:
-                var openTarget = await ValidateAsync(repositoryPath, arguments, allowCurrent: true)
+                var openTarget = await ValidateAsync(arguments)
                     .ConfigureAwait(false);
                 return await _repositories.RegisterAsync(openTarget).ConfigureAwait(false);
             case WorktreeMutationAction.Reveal:
                 await _reveal.RevealAsync(
-                    await ValidateAsync(repositoryPath, arguments, allowCurrent: true)
+                    await ValidateAsync(arguments)
                         .ConfigureAwait(false)).ConfigureAwait(false);
                 return null;
             case WorktreeMutationAction.Terminal:
                 await _terminal.OpenAsync(
-                    await ValidateAsync(repositoryPath, arguments, allowCurrent: true)
+                    await ValidateAsync(arguments)
                         .ConfigureAwait(false)).ConfigureAwait(false);
                 return null;
             case WorktreeMutationAction.Lock:
-                await _worktrees.LockAsync(
-                    repositoryPath,
-                    arguments.WorktreePath,
-                    arguments.LockReason,
-                    CancellationToken.None).ConfigureAwait(false);
+                await _repositories.WithVerifiedCheckoutAsync(arguments.RepositoryId, resolve =>
+                    _worktrees.LockAsync(resolve, arguments.WorktreePath, arguments.LockReason, CancellationToken.None))
+                    .ConfigureAwait(false);
                 return null;
             case WorktreeMutationAction.Unlock:
-                await _worktrees.UnlockAsync(
-                    repositoryPath,
-                    arguments.WorktreePath,
-                    CancellationToken.None).ConfigureAwait(false);
+                await _repositories.WithVerifiedCheckoutAsync(arguments.RepositoryId, resolve =>
+                    _worktrees.UnlockAsync(resolve, arguments.WorktreePath, CancellationToken.None))
+                    .ConfigureAwait(false);
                 return null;
             case WorktreeMutationAction.Remove:
-                return await _repositories.RemoveWorktreeAsync(
-                    arguments.WorktreePath,
-                    arguments.ExpectedWorktreeId,
-                    () => _worktrees.RemoveAsync(
-                        repositoryPath,
+                return await _repositories.WithVerifiedCheckoutAsync(arguments.RepositoryId, resolve =>
+                    _repositories.RemoveWorktreeAsync(
                         arguments.WorktreePath,
-                        arguments.ExpectedWorktreeHead,
-                        arguments.Force,
-                        CancellationToken.None)).ConfigureAwait(false);
+                        arguments.ExpectedWorktreeId,
+                        () => _worktrees.RemoveAsync(
+                            resolve,
+                            arguments.WorktreePath,
+                            arguments.ExpectedWorktreeHead,
+                            arguments.Force,
+                            CancellationToken.None))).ConfigureAwait(false);
             default:
                 throw new ArgumentOutOfRangeException(nameof(arguments), "Worktree action is not supported.");
         }
     }
 
-    private Task<string> ValidateAsync(
-        string repositoryPath,
-        ManageWorktreeCommandArguments arguments,
-        bool allowCurrent) =>
-        _worktrees.ValidateExistingAsync(
-            repositoryPath,
-            arguments.WorktreePath,
-            allowCurrent,
-            CancellationToken.None);
+    private Task<string> ValidateAsync(ManageWorktreeCommandArguments arguments) =>
+        _repositories.ReadVerifiedCheckoutAsync(arguments.RepositoryId, paths =>
+            _worktrees.ValidateExistingAsync(paths, arguments.WorktreePath, allowCurrent: true, CancellationToken.None));
 
     private static CommandResponseBase Failure(
         NativeCommand<ManageWorktreeCommandArguments> command,

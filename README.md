@@ -85,13 +85,19 @@ While fetch, pull, push or a remote edit is running, LovelyGit keeps that checko
 
 If the checkout disappears or another checkout takes its place between steps, LovelyGit stops the edit. A rename or URL change may already have succeeded. Restore the original folder, reopen **Manage remotes** and check the name, fetch URL and push URL before retrying. If setting a separate push URL failed during an add, LovelyGit tries to remove only the new configuration section and leaves existing tracking refs in place.
 
+### Create a linked worktree
+
+In **Refs → Worktrees**, select **Create worktree** and choose a local branch. If it already has a checkout, open that folder. Otherwise, use **Browse** to choose an empty folder or enter the absolute path of a new one. Keep it outside Git metadata folders. A saved repository still owns its path while its drive is disconnected.
+
+If the source checkout, destination or branch changes during setup, check the folders and refresh the branch list before trying again. If Git created the checkout but LovelyGit could not verify its link or branch, inspect the new folder first. LovelyGit leaves its files in place.
+
 ### Switch between worktrees
 
 In **Refs → Worktrees**, the highlighted row is the active checkout. **Primary** marks the original checkout even if its branch has a different name or HEAD is detached. Filter for `primary` to find it from a linked checkout. Double-click a row or focus it and press Enter or Space. Opening a saved worktree returns to its tab. Your branch and local edits stay in place.
 
 Right-click a row to open, reveal or launch a terminal in that checkout. Lock, Unlock and Remove are unavailable for the current and primary rows. If a linked checkout has moved or another repository has taken its place, LovelyGit checks both Git pointers before opening it.
 
-If one row disappears, check the worktree registration and its HEAD. LovelyGit hides ambiguous paths, damaged backlinks and unreadable sibling HEADs so you can keep using the other checkouts. A portable checkout can still be listed while its drive is offline. **Lock reason unavailable** means the lock still applies.
+If one row disappears, check the worktree registration and its HEAD. LovelyGit hides ambiguous paths, damaged backlinks and unreadable sibling HEADs so you can keep using the other checkouts. You can still lock or unlock a registered portable checkout while its drive is offline. **Lock reason unavailable** means the lock still applies.
 
 Restore the correct folder or repair the link with Git. When the filesystem reports a change to the worktree registration, LovelyGit updates the list automatically. If the change is missed, reopen the repository to refresh it.
 

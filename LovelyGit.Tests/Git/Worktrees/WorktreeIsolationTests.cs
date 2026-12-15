@@ -34,8 +34,8 @@ public sealed class WorktreeIsolationTests
         var before = File.ReadAllBytes(path);
 
         await fixture.AssertHealthyAsync(healthy);
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            _commands.ValidateExistingAsync(fixture.Main, fixture.Target, true, default));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await _commands.ValidateExistingAsync(await TestCheckout.At(fixture.Main)(default), fixture.Target, true, default));
         Assert.Contains("no longer exists", error.Message);
         Assert.Equal(before, File.ReadAllBytes(path));
         File.WriteAllText(path, marker);
@@ -53,8 +53,8 @@ public sealed class WorktreeIsolationTests
         using (File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
             await fixture.AssertHealthyAsync(healthy);
-            var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                _commands.ValidateExistingAsync(fixture.Main, fixture.Target, false, default));
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+                await _commands.ValidateExistingAsync(await TestCheckout.At(fixture.Main)(default), fixture.Target, false, default));
             Assert.Contains("worktree", error.Message);
         }
 
@@ -78,10 +78,10 @@ public sealed class WorktreeIsolationTests
 
         await fixture.AssertHealthyAsync(1);
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            _commands.RemoveAsync(fixture.Main, fixture.Target, Fixture.Head, true, default));
+            _commands.RemoveAsync(TestCheckout.At(fixture.Main), fixture.Target, Fixture.Head, true, default));
         Assert.Contains("HEAD", error.Message);
-        var openError = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            _commands.ValidateExistingAsync(fixture.Main, fixture.Target, true, default));
+        var openError = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await _commands.ValidateExistingAsync(await TestCheckout.At(fixture.Main)(default), fixture.Target, true, default));
         Assert.Contains("HEAD", openError.Message);
         Assert.Equal(head, File.Exists(path) ? File.ReadAllText(path) : null);
         File.WriteAllText(path, Fixture.Head);
@@ -100,8 +100,8 @@ public sealed class WorktreeIsolationTests
             Assert.Equal("review", summary.CurrentBranchName);
             Assert.Equal(fixture.Target, Assert.Single(summary.Worktrees, t => t.IsCurrent).Path);
             Assert.DoesNotContain(summary.Worktrees, t => t.IsMain);
-            var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                _commands.ValidateExistingAsync(fixture.Target, fixture.Main, true, default));
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+                await _commands.ValidateExistingAsync(await TestCheckout.At(fixture.Target)(default), fixture.Main, true, default));
             Assert.Contains("HEAD", error.Message);
         }
 
@@ -131,7 +131,7 @@ public sealed class WorktreeIsolationTests
             Assert.True(linked.IsLocked);
             Assert.Equal("Lock reason unavailable", linked.LockReason);
             var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                _commands.RemoveAsync(fixture.Main, fixture.Target, Fixture.Head, true, default));
+                _commands.RemoveAsync(TestCheckout.At(fixture.Main), fixture.Target, Fixture.Head, true, default));
             Assert.Contains("Unlock", error.Message);
         }
     }
@@ -149,10 +149,10 @@ public sealed class WorktreeIsolationTests
         await fixture.AssertHealthyAsync(healthy);
         foreach (var action in new Func<Task>[]
         {
-            () => _commands.ValidateExistingAsync(fixture.Main, fixture.Target, true, default),
-            () => _commands.LockAsync(fixture.Main, fixture.Target, null, default),
-            () => _commands.UnlockAsync(fixture.Main, fixture.Target, default),
-            () => _commands.RemoveAsync(fixture.Main, fixture.Target, Fixture.Head, true, default),
+            async () => await _commands.ValidateExistingAsync(await TestCheckout.At(fixture.Main)(default), fixture.Target, true, default),
+            () => _commands.LockAsync(TestCheckout.At(fixture.Main), fixture.Target, null, default),
+            () => _commands.UnlockAsync(TestCheckout.At(fixture.Main), fixture.Target, default),
+            () => _commands.RemoveAsync(TestCheckout.At(fixture.Main), fixture.Target, Fixture.Head, true, default),
         })
         {
             var error = await Assert.ThrowsAsync<InvalidOperationException>(action);

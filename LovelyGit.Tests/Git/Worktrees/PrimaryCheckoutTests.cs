@@ -23,7 +23,7 @@ public sealed class PrimaryCheckoutTests
         Assert.False(primary.IsCurrent);
         Assert.Equal("main", primary.BranchName);
         Assert.Equal(pair.Main, await _commands.ValidateExistingAsync(
-            pair.Linked, pair.Main, allowCurrent: true, CancellationToken.None));
+            await TestCheckout.At(pair.Linked)(default), pair.Main, allowCurrent: true, CancellationToken.None));
         Assert.Equal(2, (await RepositoryRefsService.ReadAsync(pair.Main, CancellationToken.None)).Worktrees.Count);
     }
 
@@ -64,8 +64,8 @@ public sealed class PrimaryCheckoutTests
         Assert.Equal(pair.Linked, summary.Worktrees[0].Path);
         Assert.True(summary.Worktrees[1].IsMain);
         Assert.DoesNotContain(summary.Worktrees, row => row.Path == stale);
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            _commands.ValidateExistingAsync(pair.Linked, stale, allowCurrent: false, CancellationToken.None));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await _commands.ValidateExistingAsync(await TestCheckout.At(pair.Linked)(default), stale, allowCurrent: false, CancellationToken.None));
         Assert.Contains("no longer exists", error.Message);
         Assert.False(File.Exists(Path.Combine(pair.Admin, "locked")));
     }
@@ -77,8 +77,8 @@ public sealed class PrimaryCheckoutTests
         File.Delete(Path.Combine(pair.Git, "HEAD"));
         var summary = await RepositoryRefsService.ReadAsync(pair.Linked, CancellationToken.None);
         Assert.Equal(pair.Linked, Assert.Single(summary.Worktrees).Path);
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            _commands.ValidateExistingAsync(pair.Linked, pair.Main, allowCurrent: true, CancellationToken.None));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await _commands.ValidateExistingAsync(await TestCheckout.At(pair.Linked)(default), pair.Main, allowCurrent: true, CancellationToken.None));
         Assert.Contains("no longer exists", error.Message);
     }
 
@@ -108,9 +108,9 @@ public sealed class PrimaryCheckoutTests
         var head = File.ReadAllText(Path.Combine(pair.Git, "HEAD"));
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => action switch
         {
-            "Lock" => _commands.LockAsync(pair.Linked, pair.Main, null, CancellationToken.None),
-            "Unlock" => _commands.UnlockAsync(pair.Linked, pair.Main, CancellationToken.None),
-            _ => _commands.RemoveAsync(pair.Linked, pair.Main, head.Trim(), true, CancellationToken.None),
+            "Lock" => _commands.LockAsync(TestCheckout.At(pair.Linked), pair.Main, null, CancellationToken.None),
+            "Unlock" => _commands.UnlockAsync(TestCheckout.At(pair.Linked), pair.Main, CancellationToken.None),
+            _ => _commands.RemoveAsync(TestCheckout.At(pair.Linked), pair.Main, head.Trim(), true, CancellationToken.None),
         });
 
         Assert.Contains("main worktree", error.Message);
@@ -140,8 +140,8 @@ public sealed class PrimaryCheckoutTests
         }
         var marker = Path.Combine(pair.Linked, "keep.txt");
         File.WriteAllText(marker, "unrelated");
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            _commands.ValidateExistingAsync(pair.Main, pair.Linked, true, CancellationToken.None));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await _commands.ValidateExistingAsync(await TestCheckout.At(pair.Main)(default), pair.Linked, true, CancellationToken.None));
 
         Assert.Contains("worktree", error.Message);
         Assert.Equal("unrelated", File.ReadAllText(marker));

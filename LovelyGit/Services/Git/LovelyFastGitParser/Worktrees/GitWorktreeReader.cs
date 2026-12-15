@@ -1,6 +1,6 @@
 namespace ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser.Worktrees;
 
-internal static class GitWorktreeReader
+internal static partial class GitWorktreeReader
 {
     private const int MaximumConcurrentReads = 32;
 
@@ -97,9 +97,8 @@ internal static class GitWorktreeReader
         for (var i = 1; i < worktrees.Count; i++)
         {
             if (!worktrees[i - 1].Path.Equals(worktrees[i].Path, PrimaryWorktreePath.PathComparison)) continue;
-            const string reason = "Multiple worktree registrations point to this folder. Repair the links and refresh.";
-            worktrees[i - 1] = worktrees[i - 1] with { UnavailableReason = reason };
-            worktrees[i] = worktrees[i] with { UnavailableReason = reason };
+            worktrees[i - 1] = worktrees[i - 1] with { UnavailableReason = AmbiguousPath };
+            worktrees[i] = worktrees[i] with { UnavailableReason = AmbiguousPath };
         }
         cancellationToken.ThrowIfCancellationRequested();
         return worktrees;

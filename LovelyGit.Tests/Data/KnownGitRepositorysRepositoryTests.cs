@@ -8,6 +8,7 @@ using ExpressThat.LovelyGit.Services.NativeMessaging;
 using ExpressThat.LovelyGit.Services.NativeMessaging.CommandResolvers.WorkingTree;
 using ExpressThat.LovelyGit.Services.NativeMessaging.Commands;
 using ExpressThat.LovelyGit.Services.Platform;
+using LovelyGit.Tests.Git;
 using LovelyGit.Tests.Git.Branches;
 
 namespace LovelyGit.Tests.Data;
@@ -74,7 +75,7 @@ public sealed class KnownGitRepositorysRepositoryTests
             cancellationToken: CancellationToken.None);
         var worktrees = new GitWorktreeCommandService(new GitOperationService(gitCli));
         await worktrees.CreateAsync(
-            gitRepository.Path,
+            TestCheckout.At(gitRepository.Path),
             linkedPath,
             "feature/registered",
             CancellationToken.None);

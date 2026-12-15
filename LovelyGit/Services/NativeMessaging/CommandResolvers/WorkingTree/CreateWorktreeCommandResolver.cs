@@ -34,19 +34,12 @@ internal sealed class CreateWorktreeCommandResolver : CommandResponder<CreateWor
             return Failure(command, "RepositoryId is required.");
         }
 
-        var repository = await _repositories.FindByIdAsync(arguments.RepositoryId);
-        if (repository == null || string.IsNullOrWhiteSpace(repository.Path))
-        {
-            return Failure(command, "Known repository not found.");
-        }
-
         try
         {
-            await _worktrees.CreateAsync(
-                repository.Path,
-                arguments.WorktreePath,
-                arguments.BranchName,
-                CancellationToken.None).ConfigureAwait(false);
+            var destination = GitWorktreeCommandService.NormalizePath(arguments.WorktreePath);
+            await _repositories.CreateWorktreeAsync(arguments.RepositoryId, destination,
+                resolve => _worktrees.CreateAsync(resolve, destination, arguments.BranchName, CancellationToken.None))
+                .ConfigureAwait(false);
             return Respond(command, true);
         }
         catch (Exception exception)

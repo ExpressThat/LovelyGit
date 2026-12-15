@@ -1,13 +1,11 @@
-using ExpressThat.LovelyGit.Services.Git.Branches;
 using ExpressThat.LovelyGit.Services.Git.Cli;
 using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser.Worktrees;
 
 namespace ExpressThat.LovelyGit.Services.Git.Worktrees;
 
-internal sealed class GitWorktreeCommandService
+internal sealed partial class GitWorktreeCommandService
 {
-    private const string WorktreeCheckoutWorkerCount = "checkout.workers=8";
     private readonly GitOperationService _operations;
 
     public GitWorktreeCommandService(GitOperationService operations)
@@ -15,77 +13,35 @@ internal sealed class GitWorktreeCommandService
         _operations = operations;
     }
 
-    public async Task CreateAsync(
-        string repositoryPath,
-        string worktreePath,
-        string branchName,
-        CancellationToken cancellationToken)
-    {
-        var paths = await GitRepositoryDiscovery
-            .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
-            .ConfigureAwait(false);
-        var destination = NormalizePath(worktreePath);
-        var branch = branchName.Trim();
-        if (!GitBranchNameValidator.IsValidBranchName(branch))
-        {
-            throw new ArgumentException("Branch name is not valid.", nameof(branchName));
-        }
-
-        if (Directory.Exists(destination) && Directory.EnumerateFileSystemEntries(destination).Any())
-        {
-            throw new InvalidOperationException("The worktree destination must be empty.");
-        }
-
-        var existing = await GitWorktreeReader
-            .ReadAsync(paths, cancellationToken)
-            .ConfigureAwait(false);
-        if (existing.Any(worktree => PathsEqual(worktree.Path, destination)))
-        {
-            throw new InvalidOperationException("This folder is already a repository worktree.");
-        }
-
-        await _operations.ExecuteRequiredBufferedAsync(
-            "Create worktree",
-            CreateArguments(destination, branch),
-            paths.WorkTreeDirectory,
-            "Choose an empty folder and a local branch that is not checked out in another worktree.",
-            cancellationToken).ConfigureAwait(false);
-    }
-
-    internal static IReadOnlyList<string> CreateArguments(string destination, string branch) =>
-        ["-c", WorktreeCheckoutWorkerCount, "worktree", "add", "--", destination, branch];
-
     public async Task LockAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         string worktreePath,
         string? reason,
         CancellationToken cancellationToken) =>
         await MutateExistingAsync(
-            repositoryPath,
+            resolve,
             worktreePath,
             "Lock worktree",
             target => string.IsNullOrWhiteSpace(reason)
                 ? ["worktree", "lock", "--", target]
                 : ["worktree", "lock", "--reason", reason.Trim(), "--", target],
             "Unlock the worktree before trying to lock it again.",
-            allowCurrent: false,
             cancellationToken).ConfigureAwait(false);
 
     public async Task UnlockAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         string worktreePath,
         CancellationToken cancellationToken) =>
         await MutateExistingAsync(
-            repositoryPath,
+            resolve,
             worktreePath,
             "Unlock worktree",
             target => ["worktree", "unlock", "--", target],
             "The worktree may already be unlocked or may no longer exist.",
-            allowCurrent: false,
             cancellationToken).ConfigureAwait(false);
 
     public async Task<string> RemoveAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         string worktreePath,
         string? expectedHead,
         bool force,
@@ -97,7 +53,7 @@ internal sealed class GitWorktreeCommandService
             throw new InvalidOperationException("Refresh the worktree list and review the checkout before removal.");
         }
 
-        var paths = await GitRepositoryDiscovery.ResolveRepositoryPathsAsync(repositoryPath, cancellationToken);
+        var paths = await resolve(cancellationToken).ConfigureAwait(false);
         var worktree = await FindExistingAsync(paths, worktreePath, allowCurrent: false, cancellationToken);
         var target = worktree.Path;
         if (worktree.IsLocked)
@@ -109,7 +65,12 @@ internal sealed class GitWorktreeCommandService
         {
             throw new InvalidOperationException("The worktree HEAD changed. Refresh and review the checkout again.");
         }
+        await resolve.RecheckAsync(paths, cancellationToken).ConfigureAwait(false);
         await ValidateLinkAsync(paths, worktree, cancellationToken).ConfigureAwait(false);
+        RequireRegistration(worktree, cancellationToken);
+        if (GitWorktreeMetadata.ReadHead(worktree.AdminDirectory, false, cancellationToken) != expectedHead ||
+            GitWorktreeMetadata.ReadLock(worktree.AdminDirectory, cancellationToken) != null)
+            throw new InvalidOperationException("The worktree HEAD or lock changed. Refresh and review the checkout again.");
 
         await _operations.ExecuteRequiredBufferedAsync(
             "Remove worktree",
@@ -148,19 +109,6 @@ internal sealed class GitWorktreeCommandService
         value.Length is 40 or 64 && value.All(char.IsAsciiHexDigit);
 
     public async Task<string> ValidateExistingAsync(
-        string repositoryPath,
-        string worktreePath,
-        bool allowCurrent,
-        CancellationToken cancellationToken)
-    {
-        var paths = await GitRepositoryDiscovery
-            .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
-            .ConfigureAwait(false);
-        return await ValidateExistingAsync(paths, worktreePath, allowCurrent, cancellationToken)
-            .ConfigureAwait(false);
-    }
-
-    private static async Task<string> ValidateExistingAsync(
         GitRepositoryPaths paths,
         string worktreePath,
         bool allowCurrent,
@@ -174,10 +122,7 @@ internal sealed class GitWorktreeCommandService
         CancellationToken cancellationToken)
     {
         var target = NormalizePath(worktreePath);
-        var worktrees = await GitWorktreeReader
-            .ReadAsync(paths, cancellationToken)
-            .ConfigureAwait(false);
-        var worktree = worktrees.FirstOrDefault(candidate => PathsEqual(candidate.Path, target))
+        var worktree = await GitWorktreeReader.FindAsync(paths, target, cancellationToken).ConfigureAwait(false)
             ?? throw new InvalidOperationException("The selected worktree no longer exists.");
         if (worktree.UnavailableReason is { } reason)
             throw new InvalidOperationException(reason);
@@ -198,34 +143,41 @@ internal sealed class GitWorktreeCommandService
         return worktree;
     }
 
-    private async Task<string> MutateExistingAsync(
-        string repositoryPath,
+    private async Task MutateExistingAsync(
+        ResolveSavedCheckout resolve,
         string worktreePath,
         string operationName,
         Func<string, IReadOnlyList<string>> createArguments,
         string recoveryHint,
-        bool allowCurrent,
         CancellationToken cancellationToken)
     {
-        var paths = await GitRepositoryDiscovery
-            .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
+        cancellationToken.ThrowIfCancellationRequested();
+        var paths = await resolve(cancellationToken).ConfigureAwait(false);
+        var worktree = await FindExistingAsync(paths, worktreePath, allowCurrent: false, cancellationToken)
             .ConfigureAwait(false);
-        var target = await ValidateExistingAsync(
-            paths, worktreePath, allowCurrent, cancellationToken).ConfigureAwait(false);
+        await resolve.RecheckAsync(paths, cancellationToken).ConfigureAwait(false);
+        RequireRegistration(worktree, cancellationToken);
         await _operations.ExecuteRequiredBufferedAsync(
             operationName,
-            createArguments(target),
+            createArguments(worktree.Path),
             paths.WorkTreeDirectory,
             recoveryHint,
             cancellationToken).ConfigureAwait(false);
-        return target;
+        await resolve.RecheckAfterGitAsync(paths).ConfigureAwait(false);
     }
 
-    private static string NormalizePath(string path)
+    private static void RequireRegistration(GitWorktree worktree, CancellationToken token)
     {
-        if (string.IsNullOrWhiteSpace(path))
+        var backlink = GitWorktreeMetadata.ReadBacklink(worktree.AdminDirectory, token);
+        if (backlink == null || !PathsEqual(backlink, worktree.Path))
+            throw new InvalidOperationException("The worktree registration changed. Refresh and review the folder again.");
+    }
+
+    internal static string NormalizePath(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path.Trim()))
         {
-            throw new ArgumentException("Worktree path is required.", nameof(path));
+            throw new ArgumentException("Choose an absolute path for the worktree.", nameof(path));
         }
 
         return Path.TrimEndingDirectorySeparator(Path.GetFullPath(path.Trim()));

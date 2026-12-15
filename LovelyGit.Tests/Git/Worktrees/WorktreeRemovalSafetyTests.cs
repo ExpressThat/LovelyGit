@@ -46,7 +46,7 @@ public sealed class WorktreeRemovalSafetyTests
 
             var service = new GitWorktreeCommandService(new GitOperationService(new GitCliService()));
             var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                service.RemoveAsync(main, linked, expected, force: true, CancellationToken.None));
+                service.RemoveAsync(TestCheckout.At(main), linked, expected, force: true, CancellationToken.None));
 
             Assert.Contains(message, error.Message);
             Assert.Equal("Local work", File.ReadAllText(file));
@@ -59,11 +59,77 @@ public sealed class WorktreeRemovalSafetyTests
         }
     }
 
+    [Theory]
+    [InlineData("lock", "backlink", "registration changed")]
+    [InlineData("unlock", "backlink", "registration changed")]
+    [InlineData("remove", "backlink", "registration changed")]
+    [InlineData("remove", "branch", "HEAD or lock changed")]
+    [InlineData("remove", "locked", "HEAD or lock changed")]
+    [InlineData("remove", "missing", "missing or was replaced")]
+    public async Task MutationsCheckTheRegistrationAgainAfterSourceVerification(
+        string action, string change, string message)
+    {
+        using var root = WorkingTree.TemporaryDirectory.Create("lovelygit-worktree-recheck-");
+        var main = Directory.CreateDirectory(Path.Combine(root.Path, "main"));
+        InitializedRepositoryTemplate.CopyInto(main);
+        var git = Path.Combine(main.FullName, ".git");
+        var admin = Directory.CreateDirectory(Path.Combine(git, "worktrees", "review")).FullName;
+        var target = Directory.CreateDirectory(Path.Combine(root.Path, "review")).FullName;
+        var pointer = Path.Combine(target, ".git");
+        var backlink = Path.Combine(admin, "gitdir");
+        var head = Path.Combine(admin, "HEAD");
+        var locked = Path.Combine(admin, "locked");
+        var local = Path.Combine(target, "local");
+        const string expected = "ref: refs/heads/review";
+        File.WriteAllText(pointer, $"gitdir: {admin}");
+        File.WriteAllText(backlink, pointer);
+        File.WriteAllText(Path.Combine(admin, "commondir"), git);
+        File.WriteAllText(head, expected);
+        File.WriteAllText(local, "preserve");
+        if (action == "unlock") File.WriteAllText(locked, "hold");
+        var checks = 0;
+        ResolveSavedCheckout resolve = token =>
+        {
+            if (++checks == 2)
+            {
+                switch (change)
+                {
+                    case "backlink":
+                        File.WriteAllText(backlink, Path.Combine(root.Path, "other", ".git"));
+                        break;
+                    case "branch":
+                        File.WriteAllText(head, "ref: refs/heads/other");
+                        break;
+                    case "locked":
+                        File.WriteAllText(locked, "hold");
+                        break;
+                    case "missing":
+                        File.Delete(pointer);
+                        break;
+                }
+            }
+            return TestCheckout.At(main.FullName)(token);
+        };
+        var commands = new GitWorktreeCommandService(null!);
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => action switch
+        {
+            "lock" => commands.LockAsync(resolve, target, "offline", default),
+            "unlock" => commands.UnlockAsync(resolve, target, default),
+            _ => commands.RemoveAsync(resolve, target, expected, true, default),
+        });
+
+        Assert.Contains(message, error.Message);
+        Assert.Equal("preserve", File.ReadAllText(local));
+        Assert.Equal(action == "unlock" || change == "locked", File.Exists(locked));
+        Assert.Equal(change == "branch" ? "ref: refs/heads/other" : expected, File.ReadAllText(head));
+        Assert.Equal(change != "missing", File.Exists(pointer));
+    }
+
     [Fact]
     public async Task PrecancelledRemovalDoesNotReadTheCheckout()
     {
         var service = new GitWorktreeCommandService(new GitOperationService(new GitCliService()));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            service.RemoveAsync("", "", null, force: true, new CancellationToken(true)));
+            service.RemoveAsync(TestCheckout.At(""), "", null, force: true, new CancellationToken(true)));
     }
 }
