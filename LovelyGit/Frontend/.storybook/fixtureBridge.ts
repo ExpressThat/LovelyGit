@@ -7,6 +7,7 @@ import type {
 import { status as syncStatus } from "@/test/remoteSync";
 import { commit, repositoryRefs } from "../stories/fixtures/commit";
 import { graphResponse } from "../stories/fixtures/graph";
+import { operationRequest } from "./operationFixture";
 
 export const slowCommitRepositoryId = "39c07fab-a19f-4c16-964c-355a5fe828aa";
 
@@ -80,7 +81,9 @@ export async function requestNativeMessage(
 			} satisfies KnownGitRepository;
 		}
 		case "GetRepositoryOperationState":
-			return { operation: null };
+		case "AbortRepositoryOperation":
+		case "ContinueRepositoryOperation":
+			return operationRequest(command, body);
 		case "GetCommitIdentity":
 			return {
 				name: "Quinn Ellis",

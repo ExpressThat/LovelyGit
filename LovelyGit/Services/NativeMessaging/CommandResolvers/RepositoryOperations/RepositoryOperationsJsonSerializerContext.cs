@@ -12,4 +12,5 @@ namespace ExpressThat.LovelyGit.Services.NativeMessaging.CommandResolvers.Reposi
 [JsonSerializable(typeof(RepositoryOperationStateResponse))]
 [JsonSerializable(typeof(CommandResponse<RepositoryOperationCommandResponse>))]
 [JsonSerializable(typeof(CommandResponse<RepositoryOperationStateResponse>))]
+[JsonSerializable(typeof(CommandResponse<EmptyCommandArguments>))]
 internal partial class RepositoryOperationsJsonSerializerContext : JsonSerializerContext;

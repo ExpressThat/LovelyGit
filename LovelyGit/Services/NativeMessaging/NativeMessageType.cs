@@ -255,7 +255,7 @@ namespace ExpressThat.LovelyGit.Services.NativeMessaging
         GetRepositoryOperationState,
         [NativeMessageContract(typeof(RepositoryOperationCommandArguments), typeof(RepositoryOperationCommandResponse))]
         ContinueRepositoryOperation,
-        [NativeMessageContract(typeof(RepositoryOperationCommandArguments))]
+        [NativeMessageContract(typeof(RepositoryOperationCommandArguments), typeof(EmptyCommandArguments))]
         AbortRepositoryOperation,
 
         // User preferences and bulk settings hydration.

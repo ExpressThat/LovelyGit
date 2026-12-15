@@ -47,6 +47,14 @@ If the tab or HEAD changed, refresh and review the worktree again. After a timeo
 
 While **Working Changes** is visible, notifications appear below the panel title. Hover over the messages or focus a **Dismiss notification** button to pause the timer. Tab through the stack and use Enter or Escape on the focused button to dismiss one message. Error messages use an alert, and progress and success messages use a status announcement.
 
+### Continue or abort a paused Git operation
+
+Open **Working Changes** during a merge, cherry-pick, rebase or revert. Resolve and stage every conflict before choosing **Continue**. Git may pause again at another commit.
+
+Choose **Abort** to review the operation before stopping it. **Keep resolving** receives focus. Press Escape to cancel. Aborting may discard edits you made while resolving conflicts. Once Git starts, wait for the result.
+
+If the checkout goes offline, reconnect it and choose **Retry operation check**. If the operation changed, review the current one before proceeding. When another Git process is using the index, let it finish before retrying. After a timeout, check the repository before repeating the command.
+
 ### Discard working changes
 
 Select the files in **Working Changes** and choose **Discard**. Tracked files return to their staged versions. Untracked files are permanently deleted. Names like `report[1].txt` are treated literally. **Cancel** or Escape closes the review without changing files.

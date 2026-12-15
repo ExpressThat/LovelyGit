@@ -22,10 +22,12 @@ public sealed record RepositoryOperationCommandArguments
 {
     public Guid RepositoryId { get; init; }
     public GitRepositoryOperationKind Operation { get; init; }
+    public string? ExpectedOperationId { get; init; }
 }
 
 [TypeSharp]
 public sealed record RepositoryOperationStateResponse
 {
     public GitRepositoryOperationKind? Operation { get; init; }
+    public string? OperationId { get; init; }
 }

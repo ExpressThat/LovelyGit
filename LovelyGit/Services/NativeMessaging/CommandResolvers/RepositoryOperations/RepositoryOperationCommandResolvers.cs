@@ -3,6 +3,7 @@ using System.Text.Json.Serialization.Metadata;
 using ExpressThat.LovelyGit.Services.Data.Models;
 using ExpressThat.LovelyGit.Services.Data.Repositorys;
 using ExpressThat.LovelyGit.Services.Git.Cli;
+using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser.Operations;
 using ExpressThat.LovelyGit.Services.NativeMessaging.Commands;
 
 namespace ExpressThat.LovelyGit.Services.NativeMessaging.CommandResolvers.RepositoryOperations;
@@ -10,14 +11,11 @@ namespace ExpressThat.LovelyGit.Services.NativeMessaging.CommandResolvers.Reposi
 internal sealed class GetRepositoryOperationStateCommandResolver
     : CommandResponder<GetRepositoryOperationStateCommandArguments>
 {
-    private readonly GitRepositoryOperationService _repositoryOperations;
     private readonly KnownGitRepositorysRepository _knownRepositories;
 
     public GetRepositoryOperationStateCommandResolver(
-        GitRepositoryOperationService repositoryOperations,
         KnownGitRepositorysRepository knownRepositories)
     {
-        _repositoryOperations = repositoryOperations;
         _knownRepositories = knownRepositories;
     }
 
@@ -39,15 +37,14 @@ internal sealed class GetRepositoryOperationStateCommandResolver
 
         try
         {
-            var operation = await _repositoryOperations
-                .GetOperationAsync(repository.Path!, CancellationToken.None)
+            var operation = await GitOperationReview.ReadAsync(repository.Path!, CancellationToken.None)
                 .ConfigureAwait(false);
             return new CommandResponse<RepositoryOperationStateResponse>
             {
                 CommandUniqueId = command.CommandUniqueId,
                 CommandType = command.CommandType,
                 IsSuccess = true,
-                Result = new RepositoryOperationStateResponse { Operation = operation },
+                Result = new RepositoryOperationStateResponse { Operation = operation?.Kind, OperationId = operation?.Id },
             };
         }
         catch (Exception exception)
@@ -63,7 +60,7 @@ internal sealed class GetRepositoryOperationStateCommandResolver
             return null;
         }
 
-        var repository = await _knownRepositories.FindByIdAsync(repositoryId).ConfigureAwait(false);
+        var repository = await _knownRepositories.TryFindByIdAsync(repositoryId).ConfigureAwait(false);
         return string.IsNullOrWhiteSpace(repository?.Path) ? null : repository;
     }
 
@@ -111,6 +108,8 @@ internal sealed class ContinueRepositoryOperationCommandResolver
 
         try
         {
+            await GitOperationReview.RequireCurrentAsync(repository.Path!, command.Arguments.Operation,
+                command.Arguments.ExpectedOperationId, CancellationToken.None).ConfigureAwait(false);
             var result = await _repositoryOperations.ContinueAsync(
                     repository.Path!,
                     command.Arguments.Operation,
@@ -131,7 +130,7 @@ internal sealed class ContinueRepositoryOperationCommandResolver
             return null;
         }
 
-        var repository = await _knownRepositories.FindByIdAsync(repositoryId).ConfigureAwait(false);
+        var repository = await _knownRepositories.TryFindByIdAsync(repositoryId).ConfigureAwait(false);
         return string.IsNullOrWhiteSpace(repository?.Path) ? null : repository;
     }
 
@@ -195,13 +194,16 @@ internal sealed class AbortRepositoryOperationCommandResolver
 
         try
         {
+            await GitOperationReview.RequireCurrentAsync(repository.Path!, command.Arguments.Operation,
+                command.Arguments.ExpectedOperationId, CancellationToken.None).ConfigureAwait(false);
             await _repositoryOperations.AbortAsync(
                     repository.Path!,
                     command.Arguments.Operation,
                     CancellationToken.None)
                 .ConfigureAwait(false);
-            return new CommandResponseBase
+            return new CommandResponse<EmptyCommandArguments>
             {
+                Result = new EmptyCommandArguments(),
                 CommandUniqueId = command.CommandUniqueId,
                 CommandType = command.CommandType,
                 IsSuccess = true,
@@ -220,7 +222,7 @@ internal sealed class AbortRepositoryOperationCommandResolver
             return null;
         }
 
-        var repository = await _knownRepositories.FindByIdAsync(repositoryId).ConfigureAwait(false);
+        var repository = await _knownRepositories.TryFindByIdAsync(repositoryId).ConfigureAwait(false);
         return string.IsNullOrWhiteSpace(repository?.Path) ? null : repository;
     }
 
