@@ -7,7 +7,7 @@ public sealed class GitCloneServiceTests
     [Fact]
     public async Task CloneAsync_ClonesLocalRemoteWithMonotonicProgress()
     {
-        using var source = CloneSourceRepository.Create();
+        using var source = CreateCloneSource();
         using var destination = TemporaryDirectory.Create("lovelygit-clone-destination-");
         var progress = new List<GitCloneProgress>();
         var service = new GitCloneService(new GitCliService());
@@ -22,13 +22,57 @@ public sealed class GitCloneServiceTests
             progress.Add,
             CancellationToken.None);
 
+        Assert.Equal(System.IO.Path.Combine(destination.Path, "copy"), path);
+        Assert.Equal(path, Assert.Single(Directory.EnumerateFileSystemEntries(destination.Path)));
         Assert.True(Directory.Exists(System.IO.Path.Combine(path, ".git")));
         Assert.Equal("payload", await File.ReadAllTextAsync(System.IO.Path.Combine(path, "sample.txt")));
         Assert.Equal("Preparing", progress[0].Stage);
         Assert.Equal("Complete", progress[^1].Stage);
+        Assert.DoesNotContain(progress, item => item.Message.Contains(".lovelygit-", StringComparison.Ordinal));
         Assert.Equal(100, progress[^1].Percent);
         Assert.True(progress.Zip(progress.Skip(1), (left, right) =>
             right.Percent >= left.Percent).All(value => value));
+    }
+
+    [Fact]
+    public async Task CloneAsync_LosingPublishRacePreservesLocalSourceAndOtherWriter()
+    {
+        using var source = CreateCloneSource();
+        using var parent = TemporaryDirectory.Create("lovelygit-racing-destination-");
+        var objects = Path.Combine(source.Path, ".git", "objects");
+        // Template copies normalize attributes, while Git creates read-only objects.
+        foreach (var file in Directory.EnumerateFiles(objects, "*", SearchOption.AllDirectories))
+        {
+            File.SetAttributes(file, File.GetAttributes(file) | FileAttributes.ReadOnly);
+        }
+        var original = Directory.EnumerateFiles(objects, "*", SearchOption.AllDirectories)
+            .ToDictionary(path => path, File.GetAttributes);
+        Assert.NotEmpty(original);
+        var destination = Path.Combine(parent.Path, "copy");
+        var sentinel = Path.Combine(destination, "keep.txt");
+        var progress = new List<GitCloneProgress>();
+
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            new GitCloneService(new GitCliService()).CloneAsync(
+                Guid.NewGuid(), source.Path, parent.Path, "copy", false, false,
+                update =>
+                {
+                    progress.Add(update);
+                    if (update.Stage != "Preparing") return;
+                    Directory.CreateDirectory(destination);
+                    File.WriteAllText(sentinel, "preserved");
+                }, CancellationToken.None));
+
+        Assert.Contains("already exists", failure.Message);
+        Assert.DoesNotContain(progress, item => item.Stage == "Complete");
+        Assert.Equal(destination, Assert.Single(Directory.EnumerateFileSystemEntries(parent.Path)));
+        Assert.Equal(sentinel, Assert.Single(Directory.EnumerateFileSystemEntries(destination)));
+        Assert.Equal("preserved", File.ReadAllText(sentinel));
+        Assert.Equal("payload", File.ReadAllText(Path.Combine(source.Path, "sample.txt")));
+        foreach (var (path, attributes) in original)
+        {
+            Assert.Equal(attributes, File.GetAttributes(path));
+        }
     }
 
     [Theory]
@@ -60,7 +104,6 @@ public sealed class GitCloneServiceTests
     [Fact]
     public async Task CloneAsync_RejectsExistingDestinationWithoutChangingIt()
     {
-        using var source = CloneSourceRepository.Create();
         using var parent = TemporaryDirectory.Create("lovelygit-clone-existing-");
         var destination = Directory.CreateDirectory(System.IO.Path.Combine(parent.Path, "copy"));
         var sentinel = System.IO.Path.Combine(destination.FullName, "keep.txt");
@@ -68,7 +111,7 @@ public sealed class GitCloneServiceTests
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             new GitCloneService(new GitCliService()).CloneAsync(
-                Guid.NewGuid(), source.Path, parent.Path, "copy", false, false,
+                Guid.NewGuid(), System.IO.Path.Combine(parent.Path, "source"), parent.Path, "copy", false, false,
                 _ => { }, CancellationToken.None));
 
         Assert.Contains("already exists", exception.Message, StringComparison.OrdinalIgnoreCase);
@@ -81,7 +124,7 @@ public sealed class GitCloneServiceTests
         using var parent = TemporaryDirectory.Create("lovelygit-clone-failure-");
         var destination = System.IO.Path.Combine(parent.Path, "copy");
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             new GitCloneService(new GitCliService()).CloneAsync(
                 Guid.NewGuid(),
                 System.IO.Path.Combine(parent.Path, "missing-remote"),
@@ -92,13 +135,14 @@ public sealed class GitCloneServiceTests
                 _ => { },
                 CancellationToken.None));
 
+        Assert.Contains("missing-remote", error.Message);
         Assert.False(Directory.Exists(destination));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(parent.Path));
     }
 
     [Fact]
     public async Task CloneAsync_CancelRemovesPartialDestinationAndReleasesOperationId()
     {
-        using var source = CloneSourceRepository.Create();
         using var parent = TemporaryDirectory.Create("lovelygit-clone-cancel-");
         var operationId = Guid.NewGuid();
         var service = new GitCloneService(new GitCliService());
@@ -106,7 +150,7 @@ public sealed class GitCloneServiceTests
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.CloneAsync(
             operationId,
-            source.Path,
+            System.IO.Path.Combine(parent.Path, "source"),
             parent.Path,
             "copy",
             false,
@@ -126,21 +170,28 @@ public sealed class GitCloneServiceTests
     public async Task DeletePartialDestinationAsync_RetriesFilesReleasedByGit()
     {
         using var parent = TemporaryDirectory.Create("lovelygit-clone-cleanup-");
-        var destination = Directory.CreateDirectory(
-            System.IO.Path.Combine(parent.Path, "partial")).FullName;
-        var packPath = System.IO.Path.Combine(destination, "temporary.pack");
-        await File.WriteAllTextAsync(packPath, "partial pack");
-        await using var pack = new FileStream(
-            packPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        var destination = new RepositoryDestination(parent.Path, "copy");
+        FileStream? pack = null;
 
-        var cleanup = GitCloneService.DeletePartialDestinationAsync(
-            destination,
-            new OperationCanceledException());
-        await Task.Delay(125);
-        await pack.DisposeAsync();
-        await cleanup;
+        var cleanup = destination.CreateAsync(staging =>
+        {
+            var packPath = System.IO.Path.Combine(staging, "temporary.pack");
+            File.WriteAllText(packPath, "partial pack");
+            pack = new FileStream(packPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            throw new OperationCanceledException();
+        }, CancellationToken.None);
 
-        Assert.False(Directory.Exists(destination));
+        try
+        {
+            await Task.Delay(125);
+            if (OperatingSystem.IsWindows()) Assert.False(cleanup.IsCompleted);
+        }
+        finally
+        {
+            pack?.Dispose();
+        }
+        await Assert.ThrowsAsync<OperationCanceledException>(() => cleanup);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(parent.Path));
     }
 
     [Fact]
@@ -156,37 +207,24 @@ public sealed class GitCloneServiceTests
         Assert.Contains("OperationId", exception.Message, StringComparison.Ordinal);
         Assert.Empty(Directory.EnumerateFileSystemEntries(parent.Path));
     }
-}
 
-internal sealed class CloneSourceRepository : IDisposable
-{
-    private readonly TemporaryDirectory _directory;
+    private static readonly RepositoryTemplate<string> CloneSource = new(
+        "lovelygit-clone-source-template-", directory =>
+        {
+            InitializedRepositoryTemplate.CopyInto(directory);
+            var git = new GitCliService();
+            File.WriteAllText(Path.Combine(directory.FullName, "sample.txt"), "payload");
+            git.ExecuteBufferedAsync(["add", "sample.txt"], directory.FullName).GetAwaiter().GetResult();
+            git.ExecuteBufferedAsync(["commit", "-m", "Add sample"], directory.FullName).GetAwaiter().GetResult();
+            return "sample.txt";
+        });
 
-    private CloneSourceRepository(TemporaryDirectory directory)
-    {
-        _directory = directory;
-        Path = directory.Path;
-    }
-
-    public string Path { get; }
-
-    public static CloneSourceRepository Create()
+    private static TemporaryDirectory CreateCloneSource()
     {
         var directory = TemporaryDirectory.Create("lovelygit-clone-source-");
-        var git = new GitCliService();
-        Run(git, directory.Path, ["init"]);
-        Run(git, directory.Path, ["config", "user.name", "LovelyGit Clone Test"]);
-        Run(git, directory.Path, ["config", "user.email", "clone@example.test"]);
-        File.WriteAllText(System.IO.Path.Combine(directory.Path, "sample.txt"), "payload");
-        Run(git, directory.Path, ["add", "sample.txt"]);
-        Run(git, directory.Path, ["commit", "-m", "Initial"]);
-        return new CloneSourceRepository(directory);
+        CloneSource.CopyInto(new DirectoryInfo(directory.Path));
+        return directory;
     }
-
-    public void Dispose() => _directory.Dispose();
-
-    private static void Run(GitCliService git, string path, IReadOnlyList<string> arguments) =>
-        git.ExecuteBufferedAsync(arguments, path).GetAwaiter().GetResult();
 }
 
 internal sealed class TemporaryDirectory : IDisposable

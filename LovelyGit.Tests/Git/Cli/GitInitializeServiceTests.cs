@@ -17,10 +17,10 @@ public sealed class GitInitializeServiceTests
             CancellationToken.None,
             CommitIdentity());
 
+        Assert.Equal(Path.Combine(parent.Path, "new-repository"), path);
+        Assert.Equal(path, Assert.Single(Directory.EnumerateFileSystemEntries(parent.Path)));
         Assert.True(Directory.Exists(Path.Combine(path, ".git")));
-        var branch = await new GitCliService().ExecuteBufferedAsync(
-            ["symbolic-ref", "--short", "HEAD"], path);
-        Assert.Equal("trunk", branch.StandardOutput.Trim());
+        Assert.Equal("ref: refs/heads/trunk", File.ReadAllText(Path.Combine(path, ".git", "HEAD")).Trim());
         var subject = await new GitCliService().ExecuteBufferedAsync(
             ["log", "-1", "--format=%s"], path);
         Assert.Equal("Initial commit", subject.StandardOutput.Trim());
@@ -31,6 +31,7 @@ public sealed class GitInitializeServiceTests
     [InlineData("valid", "..", "main", "folder name is not valid")]
     [InlineData("valid", "nested/repo", "main", "folder name is not valid")]
     [InlineData("valid", "repo", "bad branch", "branch name is not valid")]
+    [InlineData("valid", "repo", "HEAD", "branch name is not valid")]
     [InlineData("valid", "repo", "-bad", "branch name is not valid")]
     [InlineData("valid", "repo", ".hidden", "branch name is not valid")]
     [InlineData("valid", "repo", "feature..bad", "branch name is not valid")]
@@ -51,7 +52,7 @@ public sealed class GitInitializeServiceTests
                 resolvedParent,
                 directoryName,
                 initialBranch,
-                CancellationToken.None));
+                new CancellationToken(canceled: true)));
 
         Assert.Contains(expectedMessage, exception.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Empty(Directory.EnumerateFileSystemEntries(parent.Path));
@@ -132,6 +133,7 @@ public sealed class GitInitializeServiceTests
 
         Assert.Contains("identity", exception.Message, StringComparison.OrdinalIgnoreCase);
         Assert.False(Directory.Exists(destination));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(parent.Path));
     }
 
     private static IReadOnlyDictionary<string, string?> CommitIdentity() =>

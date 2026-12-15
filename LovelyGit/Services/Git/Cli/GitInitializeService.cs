@@ -18,20 +18,13 @@ internal sealed class GitInitializeService
         CancellationToken cancellationToken,
         IReadOnlyDictionary<string, string?>? commitEnvironment = null)
     {
-        var parent = NormalizeParentPath(parentPath);
-        var name = NormalizeDirectoryName(directoryName);
+        var destination = new RepositoryDestination(parentPath, directoryName);
         var branch = NormalizeBranchName(initialBranchName);
-        var destination = ResolveDestinationPath(parent, name);
-        if (Directory.Exists(destination) || File.Exists(destination))
-        {
-            throw new InvalidOperationException("The repository destination already exists.");
-        }
-
-        try
+        return await destination.CreateAsync(async staging =>
         {
             var result = await _gitCliService.ExecuteBufferedAsync(
-                    ["init", $"--initial-branch={branch}", "--", destination],
-                    parent,
+                    ["init", $"--initial-branch={branch}", "--", staging],
+                    destination.Parent,
                     validateExitCode: false,
                     cancellationToken)
                 .ConfigureAwait(false);
@@ -40,7 +33,7 @@ internal sealed class GitInitializeService
                 throw new InvalidOperationException(ErrorMessage(result, "Git init failed."));
             }
 
-            if (!Directory.Exists(Path.Combine(destination, ".git")))
+            if (!Directory.Exists(Path.Combine(staging, ".git")))
             {
                 throw new InvalidDataException("Git init completed without creating a repository.");
             }
@@ -48,7 +41,7 @@ internal sealed class GitInitializeService
             var commit = await _gitCliService
                 .CreateCommand(
                     ["commit", "--allow-empty", "--no-gpg-sign", "--message", "Initial commit"],
-                    destination,
+                    staging,
                     validateExitCode: false,
                     commitEnvironment)
                 .ExecuteBufferedAsync(cancellationToken)
@@ -59,20 +52,13 @@ internal sealed class GitInitializeService
                     commit,
                     "Could not create the initial commit. Configure your Git author name and email, then retry."));
             }
-
-            return destination;
-        }
-        catch
-        {
-            TryDeleteDestination(destination);
-            throw;
-        }
+        }, cancellationToken).ConfigureAwait(false);
     }
 
     private static string NormalizeBranchName(string initialBranchName)
     {
         var normalized = initialBranchName.Trim();
-        if (normalized.Length is 0 or > 255 || !IsValidBranchName(normalized.AsSpan()))
+        if (normalized.Length is 0 or > 255 || normalized == "HEAD" || !IsValidBranchName(normalized.AsSpan()))
         {
             throw new ArgumentException("Initial branch name is not valid.", nameof(initialBranchName));
         }
@@ -127,76 +113,9 @@ internal sealed class GitInitializeService
         component[0] != '.' &&
         !component.EndsWith(".lock", StringComparison.Ordinal);
 
-    private static string NormalizeParentPath(string parentPath)
-    {
-        var candidate = parentPath.Trim();
-        if (candidate.Length == 0)
-        {
-            throw new ArgumentException("Destination folder is required.", nameof(parentPath));
-        }
-
-        var normalized = Path.TrimEndingDirectorySeparator(Path.GetFullPath(candidate));
-        return Directory.Exists(normalized)
-            ? normalized
-            : throw new DirectoryNotFoundException("The destination folder does not exist.");
-    }
-
-    private static string NormalizeDirectoryName(string directoryName)
-    {
-        var normalized = directoryName.Trim();
-        if (normalized.Length is 0 or > 255 ||
-            normalized is "." or ".." ||
-            normalized.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
-            normalized.Contains(Path.DirectorySeparatorChar) ||
-            normalized.Contains(Path.AltDirectorySeparatorChar))
-        {
-            throw new ArgumentException("Repository folder name is not valid.", nameof(directoryName));
-        }
-
-        return normalized;
-    }
-
-    private static string ResolveDestinationPath(string parentPath, string directoryName)
-    {
-        var destination = Path.GetFullPath(Path.Combine(parentPath, directoryName));
-        var comparison = OperatingSystem.IsWindows()
-            ? StringComparison.OrdinalIgnoreCase
-            : StringComparison.Ordinal;
-        return string.Equals(Path.GetDirectoryName(destination), parentPath, comparison)
-            ? destination
-            : throw new ArgumentException("Repository destination must be inside the selected folder.");
-    }
-
     private static string ErrorMessage(BufferedCommandResult result, string fallback)
     {
         var error = result.StandardError.Trim();
         return error.Length > 0 ? error : fallback;
-    }
-
-    private static void TryDeleteDestination(string destination)
-    {
-        try
-        {
-            if (!Directory.Exists(destination))
-            {
-                return;
-            }
-
-            foreach (var file in Directory.EnumerateFiles(destination, "*", SearchOption.AllDirectories))
-            {
-                File.SetAttributes(file, FileAttributes.Normal);
-            }
-
-            foreach (var directory in Directory.EnumerateDirectories(destination, "*", SearchOption.AllDirectories))
-            {
-                File.SetAttributes(directory, FileAttributes.Normal);
-            }
-
-            File.SetAttributes(destination, FileAttributes.Normal);
-            Directory.Delete(destination, recursive: true);
-        }
-        catch
-        {
-        }
     }
 }

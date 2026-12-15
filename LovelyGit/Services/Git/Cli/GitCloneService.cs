@@ -30,14 +30,7 @@ internal sealed partial class GitCloneService
         }
 
         var normalizedRemote = NormalizeRemote(remoteUrl);
-        var normalizedParent = NormalizeParentPath(parentPath);
-        var normalizedName = NormalizeDirectoryName(directoryName);
-        var destinationPath = ResolveDestinationPath(normalizedParent, normalizedName);
-        if (Directory.Exists(destinationPath) || File.Exists(destinationPath))
-        {
-            throw new InvalidOperationException("The clone destination already exists.");
-        }
-
+        var destination = new RepositoryDestination(parentPath, directoryName);
         using var cloneCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         if (!_activeClones.TryAdd(operationId, cloneCancellation))
         {
@@ -47,37 +40,26 @@ internal sealed partial class GitCloneService
         var progress = new CloneProgressReporter(onProgress);
         try
         {
+            cloneCancellation.Token.ThrowIfCancellationRequested();
             progress.Report(new GitCloneProgress("Preparing", "Preparing destination", null));
-            var arguments = BuildArguments(
-                normalizedRemote,
-                destinationPath,
-                shallow,
-                recurseSubmodules);
-            var command = _gitCliService
-                .CreateCommand(arguments, normalizedParent, validateExitCode: false)
-                .WithStandardOutputPipe(PipeTarget.ToDelegate(progress.ReportLine))
-                .WithStandardErrorPipe(PipeTarget.ToDelegate(progress.ReportLine));
-
-            var result = await command.ExecuteAsync(cloneCancellation.Token).ConfigureAwait(false);
-            if (result.ExitCode != 0)
+            var path = await destination.CreateAsync(async staging =>
             {
-                throw new InvalidOperationException(
-                    progress.LastMessage ?? "Git clone failed.");
-            }
+                progress.SetDestination(Path.GetFileName(staging), destination.FolderName);
+                var arguments = BuildArguments(normalizedRemote, staging, shallow, recurseSubmodules);
+                var command = _gitCliService
+                    .CreateCommand(arguments, destination.Parent, validateExitCode: false)
+                    .WithStandardOutputPipe(PipeTarget.ToDelegate(progress.ReportLine))
+                    .WithStandardErrorPipe(PipeTarget.ToDelegate(progress.ReportLine));
 
-            if (!Directory.Exists(Path.Combine(destinationPath, ".git")))
-            {
-                throw new InvalidDataException("Git clone completed without creating a repository.");
-            }
+                var result = await command.ExecuteAsync(cloneCancellation.Token).ConfigureAwait(false);
+                if (result.ExitCode != 0)
+                {
+                    throw new InvalidOperationException(progress.FailureMessage ?? "Git clone failed.");
+                }
+            }, cloneCancellation.Token).ConfigureAwait(false);
 
             progress.Report(new GitCloneProgress("Complete", "Clone complete", 100), force: true);
-            return destinationPath;
-        }
-        catch (Exception cloneFailure)
-        {
-            await DeletePartialDestinationAsync(destinationPath, cloneFailure)
-                .ConfigureAwait(false);
-            throw;
+            return path;
         }
         finally
         {
@@ -93,8 +75,16 @@ internal sealed partial class GitCloneService
             return false;
         }
 
-        cancellation.Cancel();
-        return true;
+        try
+        {
+            cancellation.Cancel();
+            return true;
+        }
+        catch (ObjectDisposedException)
+        {
+            // Completion won the race after the dictionary lookup.
+            return false;
+        }
     }
 
     private static IReadOnlyList<string> BuildArguments(
@@ -140,48 +130,6 @@ internal sealed partial class GitCloneService
         return normalized;
     }
 
-    private static string NormalizeParentPath(string parentPath)
-    {
-        var normalized = Path.TrimEndingDirectorySeparator(Path.GetFullPath(parentPath.Trim()));
-        if (!Directory.Exists(normalized))
-        {
-            throw new DirectoryNotFoundException("The destination folder does not exist.");
-        }
-
-        return normalized;
-    }
-
-    private static string NormalizeDirectoryName(string directoryName)
-    {
-        var normalized = directoryName.Trim();
-        if (normalized.Length == 0 ||
-            normalized is "." or ".." ||
-            normalized.Length > 255 ||
-            normalized.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
-            normalized.Contains(Path.DirectorySeparatorChar) ||
-            normalized.Contains(Path.AltDirectorySeparatorChar))
-        {
-            throw new ArgumentException("Repository folder name is not valid.", nameof(directoryName));
-        }
-
-        return normalized;
-    }
-
-    private static string ResolveDestinationPath(string parentPath, string directoryName)
-    {
-        var destinationPath = Path.GetFullPath(Path.Combine(parentPath, directoryName));
-        var destinationParent = Path.GetDirectoryName(destinationPath);
-        var comparison = OperatingSystem.IsWindows()
-            ? StringComparison.OrdinalIgnoreCase
-            : StringComparison.Ordinal;
-        if (!string.Equals(destinationParent, parentPath, comparison))
-        {
-            throw new ArgumentException("Repository destination must be inside the selected folder.");
-        }
-
-        return destinationPath;
-    }
-
     private sealed partial class CloneProgressReporter
     {
         private static readonly TimeSpan MinimumUpdateInterval = TimeSpan.FromMilliseconds(80);
@@ -190,13 +138,23 @@ internal sealed partial class GitCloneService
         private int _highestOverallPercent;
         private long _lastReportTimestamp;
         private string? _lastStage;
+        private string? _stagingName;
+        private string? _folderName;
+        private string? _firstFatal;
+        private string? _lastMessage;
 
         public CloneProgressReporter(Action<GitCloneProgress> onProgress)
         {
             _onProgress = onProgress;
         }
 
-        public string? LastMessage { get; private set; }
+        public string? FailureMessage => _firstFatal ?? _lastMessage;
+
+        public void SetDestination(string stagingName, string folderName)
+        {
+            _stagingName = stagingName;
+            _folderName = folderName;
+        }
 
         public void ReportLine(string line)
         {
@@ -210,7 +168,16 @@ internal sealed partial class GitCloneService
                     continue;
                 }
 
-                LastMessage = message;
+                if (_stagingName != null)
+                {
+                    message = message.Replace(_stagingName, _folderName, StringComparison.Ordinal);
+                }
+                // Git often ends a multi-line failure with only a fragment of advice.
+                if (segment.StartsWith("fatal:", StringComparison.OrdinalIgnoreCase))
+                {
+                    Interlocked.CompareExchange(ref _firstFatal, message, null);
+                }
+                _lastMessage = message;
                 if (message.StartsWith("Total ", StringComparison.OrdinalIgnoreCase))
                 {
                     continue;
