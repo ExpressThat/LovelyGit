@@ -4,6 +4,7 @@ export {
 	AnimatePresence,
 	LayoutGroup,
 	LazyMotion,
+	useIsPresent,
 	useReducedMotion,
 } from "motion/react";
 export { motion };

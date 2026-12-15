@@ -41,6 +41,19 @@ The branch hashes and index checksums were unchanged. The page-error and error-c
 
 Vitest also covers late selection changes, stale approval, duplicate removal, pending commits, failed removal and retry. Storybook exercises the offscreen end of a 1,000-repository strip. These tests cover removing saved entries. Git worktree deletion is a separate operation.
 
+## Working Changes notifications
+
+In a narrow window the old bottom-right notification covered the composer. A Chromium story reproduced this with hit tests near both ends and the centre of the expand button. The same checks now cover **Commit** and **Undo last commit** while a staging notice is visible.
+
+The desktop run used CMG in a visible 730 × 808 WebView2 window with a 570 × 610 CSS viewport, an isolated database and one disposable repository. The following checks passed.
+
+1. Unstage a file, then hover over the result for 4.4 seconds. The notice stayed visible beyond its four-second timeout. Expanding the composer still focused the title field. See `artifacts/access-toast-hover.png`.
+2. Stage the file with a draft in the editor. Focus **Dismiss notification**. After 4.4 seconds the message still had focus. Escape dismissed it and left the panel open. When the previous control was unavailable, focus returned to **Close working changes**. Tab away from a new notice and its timeout resumes.
+3. Open the staged file diff while the message is visible. Exactly one notification moved out of the hidden panel and returned below its title on closing the diff. The check passed both before and after requesting reduced motion. See `artifacts/access-toast-diff-native.png` and `artifacts/access-toast-return-reduced.png`.
+4. Stage again and click **Commit** before the message expires. The title cleared and the panel reported zero changed files. The commit message file, reflog, branch ref and graph agreed. See `artifacts/access-toast-final-ready.png`, `artifacts/access-toast-committed.png` and `artifacts/access-toast-graph.png`.
+
+The final desktop run had no captured page or console errors. During development, the emulated media query exposed a valid `matches` value but calling its event listener method threw `Illegal invocation`. The app now checks the query on window resize only while a file diff can cover the panel. A unit test simulates that failure. At 125% CSS zoom the editor needed vertical scrolling and fit horizontally. CSS zoom and page-side media emulation do not establish OS-level accessibility behavior.
+
 ## Limits
 
 The Chromium story for **BulkIndexActions** verifies forward and backward tab order. In WebView2, CMG’s Shift+Tab produced a Tab keydown with `shiftKey=false` and `defaultPrevented=false`. It moved forward. Verify reverse navigation with a physical keyboard before signing off that behavior.

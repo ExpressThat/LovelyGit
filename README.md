@@ -27,6 +27,10 @@ If you have an unsent message, **Keep repository** preserves it. **Discard draft
 
 Drafts live in memory. Copy any text you need before quitting LovelyGit.
 
+### Read notifications while committing
+
+While **Working Changes** is visible, notifications appear below the panel title. Hover over the messages or focus a **Dismiss notification** button to pause the timer. Tab through the stack and use Enter or Escape on the focused button to dismiss one message. Error messages use an alert, and progress and success messages use a status announcement.
+
 ### Recover a missing repository
 
 If the open repository folder disappears, the tab shows **Repository unavailable**. When the folder returns to its saved path, LovelyGit rechecks it and reloads the graph, file changes and sync counts. If the whole drive or parent folder was offline, reconnect it and switch back to LovelyGit or select **Try again**.

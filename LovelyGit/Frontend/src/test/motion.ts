@@ -3,5 +3,6 @@ export {
 	LayoutGroup,
 	LazyMotion,
 	motion,
+	useIsPresent,
 	useReducedMotion,
 } from "motion/react";

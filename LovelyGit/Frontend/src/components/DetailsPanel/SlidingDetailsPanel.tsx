@@ -2,6 +2,7 @@ import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { X } from "@/components/icons/lovelyIcons";
 import { HorizontalPanelHandle } from "@/components/layout/HorizontalPanelHandle";
 import { useHorizontalPanelResize } from "@/components/layout/useHorizontalPanelResize";
+import { useWorkingChangesDock } from "@/components/Toasts/toastDock";
 import { AnimatePresence, motion } from "@/lib/motion";
 import { setSetting, useSetting } from "@/lib/settings/settingsStore";
 
@@ -21,6 +22,11 @@ export function SlidingDetailsPanel({
 	title: string;
 }) {
 	const savedWidth = useSetting("DetailsPanelWidth");
+	const workingChanges = contentKey === "workingChanges";
+	const dock = useWorkingChangesDock(
+		isOpen && workingChanges,
+		isCoveredOnCompact,
+	);
 	const closeButtonRef = useRef<HTMLButtonElement>(null);
 	const compactOpenRef = useRef(false);
 	const contentScrollRef = useRef<HTMLDivElement>(null);
@@ -89,7 +95,7 @@ export function SlidingDetailsPanel({
 						event.stopPropagation();
 						onClose();
 					}}
-					// biome-ignore lint/a11y/noRedundantRoles: WebView2 exposes the aside as generic without the explicit landmark role.
+					// WebView2 exposes the aside as generic without the explicit landmark role.
 					role="complementary"
 					transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
 				>
@@ -111,12 +117,16 @@ export function SlidingDetailsPanel({
 								className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground"
 								onClick={onClose}
 								ref={closeButtonRef}
+								data-details-close
 								title={`Close ${title.toLowerCase()}`}
 								type="button"
 							>
 								<X aria-hidden="true" size={15} />
 							</button>
 						</header>
+						{workingChanges && (
+							<div ref={dock} className="shrink-0 empty:hidden" />
+						)}
 						<div
 							className="custom-scrollbar min-h-0 flex-1 overflow-y-auto"
 							data-details-panel-scroll

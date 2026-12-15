@@ -19,7 +19,13 @@ export type ToastRecord = Readonly<{
 const maximumVisibleToasts = 4;
 const defaultDurationMs = 4_000;
 const listeners = new Set<() => void>();
-const timers = new Map<ToastId, ReturnType<typeof setTimeout>>();
+type Expiry = {
+	handle?: ReturnType<typeof setTimeout>;
+	remaining: number;
+	started: number;
+};
+const timers = new Map<ToastId, Expiry>();
+const holds = new Set<symbol>();
 let nextId = 0;
 let snapshot: readonly ToastRecord[] = Object.freeze([]);
 
@@ -29,8 +35,33 @@ function publish() {
 
 function clearTimer(id: ToastId) {
 	const timer = timers.get(id);
-	if (timer !== undefined) clearTimeout(timer);
+	if (timer?.handle !== undefined) clearTimeout(timer.handle);
 	timers.delete(id);
+}
+
+function schedule(id: ToastId, timer: Expiry) {
+	if (holds.size) return;
+	timer.started = performance.now();
+	timer.handle = setTimeout(() => remove(id), timer.remaining);
+}
+
+// Keep the stack stable while someone is reading or navigating it. A result
+// replacing a loading message gets its full duration after the last hold ends.
+export function pauseToastExpiry() {
+	const hold = Symbol();
+	if (!holds.size) {
+		const now = performance.now();
+		for (const timer of timers.values()) {
+			clearTimeout(timer.handle);
+			timer.handle = undefined;
+			timer.remaining = Math.max(0, timer.remaining - (now - timer.started));
+		}
+	}
+	holds.add(hold);
+	return () => {
+		if (!holds.delete(hold) || holds.size) return;
+		for (const [id, timer] of timers) schedule(id, timer);
+	};
 }
 
 function remove(id: ToastId) {
@@ -64,10 +95,9 @@ function show(
 	snapshot = Object.freeze(next);
 	const duration = options.duration ?? defaultDurationMs;
 	if (kind !== "loading" && duration > 0 && Number.isFinite(duration)) {
-		timers.set(
-			id,
-			setTimeout(() => remove(id), duration),
-		);
+		const timer = { remaining: duration, started: 0 };
+		timers.set(id, timer);
+		schedule(id, timer);
 	}
 	publish();
 	return id;
@@ -100,5 +130,6 @@ export function resetToastsForTests() {
 	for (const id of timers.keys()) clearTimer(id);
 	snapshot = Object.freeze([]);
 	nextId = 0;
+	holds.clear();
 	publish();
 }

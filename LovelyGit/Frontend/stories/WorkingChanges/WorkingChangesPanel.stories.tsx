@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type ComponentProps, useState } from "react";
-import { expect, fn, waitFor } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 import { WorkingChangesPanel } from "@/components/WorkingChanges/WorkingChangesPanel";
 import {
 	forgetCommitDraft,
@@ -12,6 +12,7 @@ import {
 	slowCommitRepositoryId,
 } from "../../.storybook/fixtureBridge";
 import { expectFocused, expectFullyVisible } from "../checks";
+import { workingPanel } from "../fixtures/workingPanel";
 
 const id = sampleRepository.id;
 function Session(args: ComponentProps<typeof WorkingChangesPanel>) {
@@ -41,7 +42,7 @@ const meta = {
 		docs: {
 			description: {
 				component:
-					"Inspect staged and unstaged files, then expand the commit composer. A draft stays in memory while this saved repository tab exists. Closing the panel keeps the message. Removing the repository asks before discarding the draft. The editor locks during removal and unlocks if it fails. Quitting the app clears drafts. Re-enable Amend to review the latest HEAD. The example bridge performs no Git operations.",
+					"Inspect staged and unstaged files, then expand the commit composer. See SlidingDetailsPanel for notifications during staging. A draft stays in memory while this saved repository tab exists. Closing the panel keeps the message. Removing the repository asks before discarding the draft. The editor locks during removal and unlocks if it fails. Quitting the app clears drafts. Re-enable Amend to review the latest HEAD. The example bridge performs no Git operations.",
 			},
 		},
 	},
@@ -54,35 +55,7 @@ const meta = {
 		return clean;
 	},
 	render: (args) => <Session {...args} />,
-	args: {
-		repositoryId: id,
-		totalCount: 1,
-		changes: {
-			staged: [
-				{
-					path: "map.txt",
-					group: "Staged",
-					status: "Modified",
-					oldPath: null,
-					additions: 1,
-					deletions: 0,
-					isBinary: false,
-				},
-			],
-			unstaged: [],
-			untracked: [],
-			unmerged: [],
-			isComplete: true,
-			totalCount: 1,
-		},
-		error: null,
-		isLoading: false,
-		onCommitSuccess: fn(),
-		onRefresh: fn(),
-		onOpenFileBlame: fn(),
-		onOpenFileHistory: fn(),
-		onSelectFile: fn(),
-	},
+	args: workingPanel(),
 } satisfies Meta<typeof WorkingChangesPanel>;
 export default meta;
 type Story = StoryObj<typeof meta>;

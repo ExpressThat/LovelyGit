@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	getToastSnapshot,
+	pauseToastExpiry,
 	resetToastsForTests,
 	subscribeToToasts,
 	toast,
@@ -63,5 +64,39 @@ describe("toast store", () => {
 		]);
 		vi.runAllTimers();
 		expect(getToastSnapshot()).toEqual([]);
+	});
+	it("expires only after every reader leaves and ignores repeated release", () => {
+		toast.info("Reading", { duration: 5000 });
+		vi.advanceTimersByTime(1550);
+		const releaseHover = pauseToastExpiry();
+		const releaseFocus = pauseToastExpiry();
+		vi.advanceTimersByTime(8000);
+		releaseHover();
+		releaseHover();
+		vi.advanceTimersByTime(5000);
+		expect(getToastSnapshot()).toHaveLength(1);
+		releaseFocus();
+		vi.advanceTimersByTime(3449);
+		expect(getToastSnapshot()).toHaveLength(1);
+		vi.advanceTimersByTime(1);
+		expect(getToastSnapshot()).toHaveLength(0);
+	});
+	it("keeps loading and untimed results, and never revives a dismissed or evicted timer", () => {
+		const release = pauseToastExpiry();
+		const removed = toast.error("Retry");
+		toast.dismiss(removed);
+		toast.info("Old");
+		toast.info("Manual", { duration: 0 });
+		toast.loading("Pending");
+		toast.success("Transient");
+		toast.info("Unlimited", { duration: Infinity });
+		release();
+		expect(vi.getTimerCount()).toBe(1);
+		vi.runAllTimers();
+		expect(getToastSnapshot().map((item) => item.message)).toEqual([
+			"Manual",
+			"Pending",
+			"Unlimited",
+		]);
 	});
 });
