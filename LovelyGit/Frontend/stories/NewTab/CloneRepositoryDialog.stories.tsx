@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor, within } from "storybook/test";
 import { CloneRepositoryDialog } from "@/components/NewTab/CloneRepositoryDialog";
-import { expectFocused } from "../checks";
+import { expectFocused, expectOverlayCleanup } from "../checks";
 import { withRepositories } from "../fixtures/withRepositories";
 
 const meta = {
@@ -55,6 +55,7 @@ export const Complete: Story = {
 		await waitFor(() =>
 			expect(body.queryByRole("dialog")).not.toBeInTheDocument(),
 		);
+		await expectOverlayCleanup(canvasElement);
 		await expect(
 			canvas.getByRole("status", { name: "Selected repository" }),
 		).toHaveTextContent("Z:/Work/Jetty");

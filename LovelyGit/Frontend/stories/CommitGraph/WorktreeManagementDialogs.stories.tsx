@@ -11,7 +11,11 @@ import {
 } from "@/lib/repositoryContext";
 import { resetToastsForTests } from "@/lib/toast";
 import { sampleRepository } from "../../.storybook/fixtureBridge";
-import { expectFocused, expectFullyVisible } from "../checks";
+import {
+	expectFocused,
+	expectFullyVisible,
+	expectOverlayCleanup,
+} from "../checks";
 import { repositoryRefs } from "../fixtures/commit";
 import { unsentDraft } from "../fixtures/unsentDraft";
 import { worktree, worktreeController } from "../fixtures/worktree";
@@ -94,6 +98,7 @@ export const KeepOrRetry: Story = {
 		await waitFor(() =>
 			expect(body.queryByRole("alertdialog")).not.toBeInTheDocument(),
 		);
+		await expectOverlayCleanup(canvasElement);
 		await expectFocused(row);
 		await expect(getCommitDraft(sampleRepository.id).normal.title).toBe(
 			"Check tide marks",

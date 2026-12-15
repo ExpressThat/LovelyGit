@@ -3,6 +3,7 @@ import { expect, waitFor, within } from "storybook/test";
 import { RecentRepositories } from "@/components/NewTab/RecentRepositories";
 import { getCommitDraft } from "@/lib/commitDrafts";
 import { sampleRepository } from "../../.storybook/fixtureBridge";
+import { expectOverlayCleanup } from "../checks";
 import { unsentDraft } from "../fixtures/unsentDraft";
 import { withRepositories } from "../fixtures/withRepositories";
 
@@ -58,6 +59,7 @@ export const ReviewDraft: Story = {
 		await waitFor(() =>
 			expect(body.queryByRole("alertdialog")).not.toBeInTheDocument(),
 		);
+		await expectOverlayCleanup(canvasElement);
 		await expect(row).not.toBeInTheDocument();
 		await expect(getCommitDraft(sampleRepository.id).normal.title).toBe("");
 	},

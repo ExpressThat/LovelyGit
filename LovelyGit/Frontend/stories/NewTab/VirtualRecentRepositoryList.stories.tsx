@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, waitFor, within } from "storybook/test";
 import { VirtualRecentRepositoryList } from "@/components/NewTab/VirtualRecentRepositoryList";
 import { getCommitDraft } from "@/lib/commitDrafts";
-import { expectFocused } from "../checks";
+import { expectFocused, expectOverlayCleanup } from "../checks";
 import { unsentDraft } from "../fixtures/unsentDraft";
 
 const meta = {
@@ -66,6 +66,7 @@ export const ReviewDraft: Story = {
 		await waitFor(() =>
 			expect(body.queryByRole("alertdialog")).not.toBeInTheDocument(),
 		);
+		await expectOverlayCleanup(canvasElement);
 		await expect(args.onRemove).toHaveBeenCalledWith("1", getCommitDraft("1"));
 	},
 };

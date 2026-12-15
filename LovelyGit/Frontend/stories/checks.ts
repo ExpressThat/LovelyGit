@@ -40,3 +40,16 @@ export async function expectFullyVisible(element: HTMLElement) {
 		}
 	});
 }
+
+// A closing portal can disappear from the accessibility tree before its
+// keyboard focus guards unmount. Check the DOM before handing control to axe.
+export async function expectOverlayCleanup(canvasElement: HTMLElement) {
+	const body = canvasElement.ownerDocument.body;
+	await waitFor(async () => {
+		await expect(
+			body.querySelector(
+				'[role="dialog"], [role="alertdialog"], [role="menu"], [data-base-ui-focus-guard]',
+			),
+		).toBeNull();
+	});
+}

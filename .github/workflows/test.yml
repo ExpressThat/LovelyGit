@@ -36,6 +36,7 @@ jobs:
           cache-dependency-path: LovelyGit/Frontend/pnpm-lock.yaml
 
       - name: Setup .NET
+        id: dotnet
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: |
@@ -92,6 +93,7 @@ jobs:
 
       - name: Test backend with coverage
         id: backend
+        if: ${{ !cancelled() && steps.dotnet.outcome == 'success' }}
         shell: powershell
         run: ./scripts/Invoke-LovelyGitCiTests.ps1 -Suite Coverage
 
