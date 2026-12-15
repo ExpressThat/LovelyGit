@@ -33,7 +33,7 @@ public sealed class WorkingTreeCommitSigningTests
     {
         using var repository = TemporaryGitRepository.Create();
         await ConfigureSshSigningAsync(repository);
-        var originalHead = await GitOutputAsync(repository, "rev-parse", "HEAD");
+        var originalHead = repository.ReadDefaultBranchHead();
 
         await CreateService(repository).CommitStagedChangesAsync(
             repository.Path,
@@ -44,7 +44,7 @@ public sealed class WorkingTreeCommitSigningTests
             CancellationToken.None,
             originalHead);
 
-        var amendedHead = await GitOutputAsync(repository, "rev-parse", "HEAD");
+        var amendedHead = repository.ReadDefaultBranchHead();
         var commit = await GitOutputAsync(repository, "cat-file", "-p", "HEAD");
         Assert.NotEqual(originalHead, amendedHead);
         Assert.Contains("gpgsig -----BEGIN SSH SIGNATURE-----", commit, StringComparison.Ordinal);
@@ -55,13 +55,9 @@ public sealed class WorkingTreeCommitSigningTests
     public async Task CommitStagedChangesAsync_SigningFailurePreservesStateAndAllowsUnsignedRetry()
     {
         using var repository = TemporaryGitRepository.Create();
-        await repository.GitCliService.ExecuteBufferedAsync(
-            ["config", "gpg.format", "ssh"], repository.Path);
-        await repository.GitCliService.ExecuteBufferedAsync(
-            ["config", "user.signingkey", Path.Combine(repository.Path, "missing-key.pub")],
-            repository.Path);
+        SetSigningKey(repository, "missing-key.pub");
         await StageFileAsync(repository, "retry.txt", "retry content");
-        var head = await GitOutputAsync(repository, "rev-parse", "HEAD");
+        var head = repository.ReadDefaultBranchHead();
         var indexTree = await GitOutputAsync(repository, "write-tree");
         var status = await GitOutputAsync(repository, "status", "--porcelain=v1");
 
@@ -75,7 +71,7 @@ public sealed class WorkingTreeCommitSigningTests
                 CancellationToken.None));
 
         Assert.Contains("could not sign", error.Message, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(head, await GitOutputAsync(repository, "rev-parse", "HEAD"));
+        Assert.Equal(head, repository.ReadDefaultBranchHead());
         Assert.Equal(indexTree, await GitOutputAsync(repository, "write-tree"));
         Assert.Equal(status, await GitOutputAsync(repository, "status", "--porcelain=v1"));
 
@@ -94,7 +90,7 @@ public sealed class WorkingTreeCommitSigningTests
     {
         using var repository = TemporaryGitRepository.Create();
         await StageFileAsync(repository, "cancelled.txt", "cancelled content");
-        var head = await GitOutputAsync(repository, "rev-parse", "HEAD");
+        var head = repository.ReadDefaultBranchHead();
         var index = await File.ReadAllBytesAsync(Path.Combine(repository.Path, ".git", "index"));
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
@@ -108,7 +104,7 @@ public sealed class WorkingTreeCommitSigningTests
                 sign: true,
                 cancellation.Token));
 
-        Assert.Equal(head, await GitOutputAsync(repository, "rev-parse", "HEAD"));
+        Assert.Equal(head, repository.ReadDefaultBranchHead());
         Assert.Equal(index, await File.ReadAllBytesAsync(Path.Combine(repository.Path, ".git", "index")));
     }
 
@@ -125,10 +121,16 @@ public sealed class WorkingTreeCommitSigningTests
         await global::CliWrap.Cli.Wrap(sshKeygen)
             .WithArguments(["-q", "-t", "ed25519", "-N", "", "-C", "lovelygit-test", "-f", keyPath])
             .ExecuteBufferedAsync();
-        await repository.GitCliService.ExecuteBufferedAsync(
-            ["config", "gpg.format", "ssh"], repository.Path);
-        await repository.GitCliService.ExecuteBufferedAsync(
-            ["config", "user.signingkey", $"{keyPath}.pub"], repository.Path);
+        SetSigningKey(repository, "signing-key.pub");
+    }
+
+    private static void SetSigningKey(TemporaryGitRepository repository, string fileName)
+    {
+        var path = Path.Combine(repository.Path, fileName)
+            .Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("\"", "\\\"", StringComparison.Ordinal);
+        File.AppendAllText(Path.Combine(repository.Path, ".git", "config"),
+            $"\n[gpg]\n\tformat = ssh\n[user]\n\tsigningkey = \"{path}\"\n");
     }
 
     private static async Task StageFileAsync(

@@ -27,6 +27,16 @@ internal sealed class TemporaryGitRepository : IDisposable
     public string HeadCommitHash { get; }
     public string Path { get; }
 
+    // These fixtures keep their default branch loose. Check the symbolic
+    // target too so a detached HEAD at the same commit cannot pass.
+    public string ReadDefaultBranchHead()
+    {
+        var git = System.IO.Path.Combine(Path, ".git");
+        var head = File.ReadAllText(System.IO.Path.Combine(git, "HEAD")).Trim();
+        Assert.Equal($"ref: refs/heads/{_defaultBranchName}", head);
+        return File.ReadAllText(System.IO.Path.Combine(git, "refs", "heads", _defaultBranchName)).Trim();
+    }
+
     public async Task CreateUnmergedBranchAsync(string branchName)
     {
         RunGit(GitCliService, Path, ["checkout", "-b", branchName]);

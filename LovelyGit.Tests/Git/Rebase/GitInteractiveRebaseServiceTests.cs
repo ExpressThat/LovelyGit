@@ -12,11 +12,8 @@ public sealed class GitInteractiveRebaseServiceTests
     [Fact]
     public async Task StartAsync_ReordersRewordsAndDropsCommits()
     {
-        using var repository = TemporaryGitRepository.Create();
-        await CommitFileAsync(repository, "a.txt", "A", "Commit A");
-        await CommitFileAsync(repository, "b.txt", "B", "Commit B");
-        await CommitFileAsync(repository, "c.txt", "C", "Commit C");
-        var branchName = await CurrentBranchAsync(repository);
+        using var repository = InteractiveRebaseFixture.Create();
+        var original = repository.ReadDefaultBranchHead();
         var current = await ReadPlanAsync(repository);
         var plan = new[]
         {
@@ -29,7 +26,7 @@ public sealed class GitInteractiveRebaseServiceTests
             repository.Path, repository.HeadCommitHash, plan, CancellationToken.None);
 
         Assert.True(outcome.IsCompleted);
-        Assert.Equal(branchName, await CurrentBranchAsync(repository));
+        Assert.NotEqual(original, repository.ReadDefaultBranchHead());
         AssertTemporaryPlanRemoved(repository);
         Assert.Equal(
             ["Commit A rewritten", "Commit C", "Initial"],
@@ -40,11 +37,8 @@ public sealed class GitInteractiveRebaseServiceTests
     [Fact]
     public async Task StartAsync_SquashesAndFixesUpCommits()
     {
-        using var repository = TemporaryGitRepository.Create();
-        await CommitFileAsync(repository, "a.txt", "A", "Commit A");
-        await CommitFileAsync(repository, "b.txt", "B", "Commit B");
-        await CommitFileAsync(repository, "c.txt", "C", "Commit C");
-        var branchName = await CurrentBranchAsync(repository);
+        using var repository = InteractiveRebaseFixture.Create();
+        var original = repository.ReadDefaultBranchHead();
         var current = await ReadPlanAsync(repository);
         var plan = new[]
         {
@@ -57,7 +51,7 @@ public sealed class GitInteractiveRebaseServiceTests
             repository.Path, repository.HeadCommitHash, plan, CancellationToken.None);
 
         Assert.True(outcome.IsCompleted);
-        Assert.Equal(branchName, await CurrentBranchAsync(repository));
+        Assert.NotEqual(original, repository.ReadDefaultBranchHead());
         AssertTemporaryPlanRemoved(repository);
         var subjects = await SubjectsAsync(repository);
         Assert.Equal(2, subjects.Count);
@@ -69,14 +63,10 @@ public sealed class GitInteractiveRebaseServiceTests
     [Fact]
     public async Task StartAsync_ConflictPausesAndAbortRestoresExactRepositoryForRetry()
     {
-        using var repository = TemporaryGitRepository.Create();
-        await CommitFileAsync(repository, "conflict.txt", "base\n", "Conflict base");
-        var baseHash = (await RunAsync(repository, "rev-parse", "HEAD")).Trim();
-        await CommitFileAsync(repository, "conflict.txt", "current\n", "Current candidate");
-        await CommitFileAsync(repository, "conflict.txt", "incoming\n", "Incoming candidate");
-        var originalHead = (await RunAsync(repository, "rev-parse", "HEAD")).Trim();
+        using var repository = InteractiveRebaseFixture.Create(conflict: true);
+        var baseHash = repository.HeadCommitHash;
+        var originalHead = repository.ReadDefaultBranchHead();
         var originalStatus = await RunAsync(repository, "status", "--porcelain");
-        var branchName = await CurrentBranchAsync(repository);
         var current = await NativeInteractiveRebasePlanReader.ReadAsync(
             repository.Path, baseHash, CancellationToken.None);
         var plan = new[]
@@ -103,7 +93,7 @@ public sealed class GitInteractiveRebaseServiceTests
             await repositoryOperations.AbortAsync(
                 repository.Path, GitRepositoryOperationKind.Rebase, CancellationToken.None);
             await AssertRepositoryRestoredAsync(
-                repository, originalHead, branchName, originalStatus);
+                repository, originalHead, originalStatus);
 
             var retry = await service.StartAsync(
                 repository.Path, baseHash, plan, CancellationToken.None);
@@ -119,7 +109,7 @@ public sealed class GitInteractiveRebaseServiceTests
             }
         }
 
-        await AssertRepositoryRestoredAsync(repository, originalHead, branchName, originalStatus);
+        await AssertRepositoryRestoredAsync(repository, originalHead, originalStatus);
     }
 
     private static GitInteractiveRebaseService CreateService(TemporaryGitRepository repository) =>
@@ -134,25 +124,11 @@ public sealed class GitInteractiveRebaseServiceTests
         NativeInteractiveRebasePlanReader.ReadAsync(
             repository.Path, repository.HeadCommitHash, CancellationToken.None);
 
-    private static async Task CommitFileAsync(
-        TemporaryGitRepository repository,
-        string path,
-        string content,
-        string subject)
-    {
-        await File.WriteAllTextAsync(Path.Combine(repository.Path, path), content);
-        await RunAsync(repository, "add", "--", path);
-        await RunAsync(repository, "commit", "-m", subject);
-    }
-
     private static async Task<IReadOnlyList<string>> SubjectsAsync(TemporaryGitRepository repository)
     {
         var output = await RunAsync(repository, "log", "--format=%s");
         return output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     }
-
-    private static async Task<string> CurrentBranchAsync(TemporaryGitRepository repository) =>
-        (await RunAsync(repository, "branch", "--show-current")).Trim();
 
     private static void AssertTemporaryPlanRemoved(TemporaryGitRepository repository) =>
         Assert.False(Directory.Exists(Path.Combine(repository.Path, ".git", "lovelygit", "rebase")));
@@ -163,11 +139,9 @@ public sealed class GitInteractiveRebaseServiceTests
     private static async Task AssertRepositoryRestoredAsync(
         TemporaryGitRepository repository,
         string expectedHead,
-        string expectedBranch,
         string expectedStatus)
     {
-        Assert.Equal(expectedHead, (await RunAsync(repository, "rev-parse", "HEAD")).Trim());
-        Assert.Equal(expectedBranch, await CurrentBranchAsync(repository));
+        Assert.Equal(expectedHead, repository.ReadDefaultBranchHead());
         Assert.Equal(expectedStatus, await RunAsync(repository, "status", "--porcelain"));
         Assert.Equal("incoming\n", await File.ReadAllTextAsync(
             Path.Combine(repository.Path, "conflict.txt")));

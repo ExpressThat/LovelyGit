@@ -26,3 +26,18 @@ The controls used the same assembly sources as the scheduling trial with the col
 - A divergent remote fixture starts from an exclusive copy of the common seed and rewrites both remote URLs before committing or pushing. This avoids repeating fast-import and reset. Tests verify the original checkout and remote stay independent.
 - The bisect tests read the actual indexed blob, symbolic HEAD and branch target directly. This saves three Git launches while retaining Git for the bisect workflow.
 - The orderer has a small transient cost proportional to the number of test collections. There are no extra test hosts, retained production caches or new production allocations.
+
+## Rebase and signing fixtures
+
+**Reuse rebase histories and read signing and rebase refs directly** follows `f7d734ed`. Each measurement used the official Windows Debug gate after a clean session check on 15 December 2026. All 1,707 tests passed in each run. The two class columns sum the individual TRX durations of three interactive rebase tests and four signing tests.
+
+| Run | Rebase | Signing | VSTest | Complete gate |
+| --- | ---: | ---: | ---: | ---: |
+| Before 1 | 5.44 s | 2.25 s | 64.54 s | 73.84 s |
+| Before 2 | 5.39 s | 2.27 s | 65.12 s | 72.69 s |
+| After 1 | 3.93 s | 1.57 s | 62.61 s | 70.38 s |
+| After 2 | 3.51 s | 1.59 s | 63.93 s | 71.61 s |
+
+Two immutable histories cost two extra temporary seed directories until testhost cleanup. Each test still owns a physical copy. Two fast imports and two resets replace nine add/commit pairs. Reading the symbolic HEAD and its loose branch target saves another 11 rebase and six signing commands. Writing SSH settings directly to each disposable checkout saves six config commands. This accounts for 37 fewer direct Git launches in a full run.
+
+Git still performs the rebase, abort, retry, signing and commit operations. Tests inspect the rewritten history, working files, status and signed commit objects. A detached HEAD now fails even when it names the expected commit. No desktop code or performance limits changed in this experiment. The local gate remains above one minute.
