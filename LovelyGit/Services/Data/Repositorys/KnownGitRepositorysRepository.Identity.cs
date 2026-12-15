@@ -16,24 +16,10 @@ public partial class KnownGitRepositorysRepository
     internal ValueTask<KnownGitRepository?> FindSavedEntryAsync(Guid id) =>
         _appDbContext.KnownGitRepositorys.FindByIdAsync(id);
 
-    private const int MaxIdentityLength = 3 * DirectoryIdentity.Width;
-
-    private static int CaptureIdentity(GitRepositoryPaths paths, Span<char> buffer)
-    {
-        if (DirectoryIdentity.Read(paths.WorkTreeDirectory) is not { } root ||
-            DirectoryIdentity.Read(paths.WorktreeGitDirectory) is not { } admin) return 0;
-        root.Write(buffer);
-        admin.Write(buffer[DirectoryIdentity.Width..]);
-        if (paths.GitDirectory == paths.WorktreeGitDirectory) return 2 * DirectoryIdentity.Width;
-        if (DirectoryIdentity.Read(paths.GitDirectory) is not { } common) return 0;
-        common.Write(buffer[(2 * DirectoryIdentity.Width)..]);
-        return MaxIdentityLength;
-    }
-
     private static string? StoredIdentity(GitRepositoryPaths paths)
     {
-        Span<char> buffer = stackalloc char[MaxIdentityLength];
-        var length = CaptureIdentity(paths, buffer);
+        Span<char> buffer = stackalloc char[DirectoryIdentity.CheckoutWidth];
+        var length = DirectoryIdentity.CaptureCheckout(paths, buffer);
         return length == 0 ? null : new string(buffer[..length]);
     }
 
@@ -113,8 +99,8 @@ public partial class KnownGitRepositorysRepository
 
     private static string? CompareIdentity(string expected, GitRepositoryPaths paths)
     {
-        Span<char> buffer = stackalloc char[MaxIdentityLength];
-        var length = CaptureIdentity(paths, buffer);
+        Span<char> buffer = stackalloc char[DirectoryIdentity.CheckoutWidth];
+        var length = DirectoryIdentity.CaptureCheckout(paths, buffer);
         if (length == 0) return UnverifiedMessage;
         return buffer[..length].SequenceEqual(expected) ? null : ReplacedMessage;
     }

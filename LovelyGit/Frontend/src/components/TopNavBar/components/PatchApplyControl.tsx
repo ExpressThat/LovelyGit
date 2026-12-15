@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useRef } from "react";
 import { SurfaceLoading } from "@/AppLazySurfaces";
 import { FileInput, LoaderCircle } from "@/components/icons/lovelyIcons";
 import { usePatchApply } from "./usePatchApply";
@@ -16,10 +16,12 @@ export function PatchApplyControl({
 	onApplied: () => void;
 	repositoryId: string | null;
 }) {
+	const trigger = useRef<HTMLButtonElement>(null);
 	const patch = usePatchApply(repositoryId, onApplied);
 	return (
 		<>
 			<button
+				ref={trigger}
 				aria-label="Apply patch"
 				className="inline-flex h-9 items-center gap-2 rounded-md px-3 font-medium text-sm hover:bg-accent disabled:pointer-events-none disabled:opacity-40 max-[1100px]:px-2"
 				disabled={!repositoryId || patch.isSelecting || patch.isApplying}
@@ -28,7 +30,10 @@ export function PatchApplyControl({
 				type="button"
 			>
 				{patch.isSelecting ? (
-					<LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+					<LoaderCircle
+						aria-hidden="true"
+						className="size-4 motion-safe:animate-spin"
+					/>
 				) : (
 					<FileInput aria-hidden="true" className="size-4" />
 				)}
@@ -41,6 +46,8 @@ export function PatchApplyControl({
 					fallback={<SurfaceLoading label="Opening patch preview" overlay />}
 				>
 					<PatchApplyDialog
+						finalFocus={trigger}
+						problem={patch.problem}
 						isApplying={patch.isApplying}
 						onApply={() => void patch.applyPatch()}
 						onOpenChange={(open) => {

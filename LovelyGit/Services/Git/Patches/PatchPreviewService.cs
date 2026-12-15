@@ -1,10 +1,13 @@
+using System.Security.Cryptography;
+using System.Text;
 using ExpressThat.LovelyGit.Services.Dialogs;
+using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
+using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser.Refs;
 
 namespace ExpressThat.LovelyGit.Services.Git.Patches;
 
 internal sealed class PatchPreviewService
 {
-    private const long MaxPatchBytes = 20 * 1024 * 1024;
     private readonly IOpenFilePicker _filePicker;
 
     public PatchPreviewService(IOpenFilePicker filePicker)
@@ -12,53 +15,52 @@ internal sealed class PatchPreviewService
         _filePicker = filePicker;
     }
 
-    public async Task<PatchPreviewResponse> ChooseAndReadAsync(CancellationToken cancellationToken)
+    public async Task<PatchPreviewResponse> ChooseAndReadAsync(
+        CancellationToken cancellationToken, GitRepositoryPaths? checkout = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        GitHeadState? initialHead = checkout == null
+            ? null
+            : await PatchReview.HeadAsync(checkout, cancellationToken).ConfigureAwait(false);
         var path = await _filePicker
             .PickOpenFileAsync("Choose patch to apply", ["patch", "diff"], cancellationToken)
             .ConfigureAwait(false);
         return path == null
             ? new PatchPreviewResponse()
-            : await ReadAsync(path, cancellationToken).ConfigureAwait(false);
+            : await ReadAsync(path, cancellationToken, checkout, initialHead).ConfigureAwait(false);
     }
 
     internal static async Task<PatchPreviewResponse> ReadAsync(
         string path,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        GitRepositoryPaths? checkout = null,
+        GitHeadState? initialHead = null)
     {
-        var file = new FileInfo(path);
-        if (!file.Exists)
-        {
-            throw new FileNotFoundException("The selected patch no longer exists.", path);
-        }
-
-        if (file.Length > MaxPatchBytes)
-        {
-            throw new InvalidOperationException("Patch files larger than 20 MB are not supported.");
-        }
-
+        cancellationToken.ThrowIfCancellationRequested();
+        using var stream = PatchReview.Open(path);
         var response = new PatchPreviewResponse
         {
             Selected = true,
-            Path = file.FullName,
-            FileName = file.Name,
+            Path = stream.Name,
+            FileName = Path.GetFileName(stream.Name),
         };
-        using var stream = new FileStream(
-            file.FullName,
-            FileMode.Open,
-            FileAccess.Read,
-            FileShare.Read,
-            bufferSize: 16 * 1024,
-            FileOptions.Asynchronous | FileOptions.SequentialScan);
-        using var reader = new StreamReader(stream, detectEncodingFromByteOrderMarks: true);
+        using var sha = SHA256.Create();
+        using var input = new CryptoStream(stream, sha, CryptoStreamMode.Read);
+        using var reader = new StreamReader(input, Encoding.UTF8, detectEncodingFromByteOrderMarks: true,
+            bufferSize: 32 * 1024);
         await PatchPreviewParser.ParseAsync(reader, response, cancellationToken).ConfigureAwait(false);
         if (response.Files.Count == 0)
         {
             throw new InvalidOperationException("The selected file does not contain a unified Git patch.");
         }
 
+        if (checkout != null)
+        {
+            var head = await PatchReview.HeadAsync(checkout, cancellationToken).ConfigureAwait(false);
+            if (initialHead.HasValue && initialHead.Value != head)
+                throw new InvalidOperationException(PatchReview.Changed);
+            response.ReviewId = PatchReview.Id(checkout, head, stream.Name, sha.Hash!);
+        }
         return response;
     }
-
 }

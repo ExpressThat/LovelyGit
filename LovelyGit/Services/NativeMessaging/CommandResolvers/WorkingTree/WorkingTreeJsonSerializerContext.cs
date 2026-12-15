@@ -37,6 +37,7 @@ namespace ExpressThat.LovelyGit.Services.NativeMessaging.CommandResolvers.Workin
 [JsonSerializable(typeof(GetHeadCommitMessageCommandArguments))]
 [JsonSerializable(typeof(UndoLastCommitCommandArguments))]
 [JsonSerializable(typeof(CommitStagedChangesCommandArguments))]
+[JsonSerializable(typeof(ChoosePatchFileCommandArguments))]
 [JsonSerializable(typeof(ApplyPatchCommandArguments))]
 [JsonSerializable(typeof(PatchFilePreview))]
 [JsonSerializable(typeof(PatchPreviewResponse))]

@@ -163,7 +163,7 @@ namespace ExpressThat.LovelyGit.Services.NativeMessaging
         UndoLastCommit,
         [NativeMessageContract(typeof(CommitStagedChangesCommandArguments), typeof(EmptyCommandArguments))]
         CommitStagedChanges,
-        [NativeMessageContract(typeof(EmptyCommandArguments), typeof(PatchPreviewResponse))]
+        [NativeMessageContract(typeof(ChoosePatchFileCommandArguments), typeof(PatchPreviewResponse))]
         ChoosePatchFile,
         [NativeMessageContract(typeof(ApplyPatchCommandArguments), typeof(EmptyCommandArguments))]
         ApplyPatch,

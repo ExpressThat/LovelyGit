@@ -13,6 +13,7 @@ public record PatchFilePreview
 [TypeSharp]
 public record PatchPreviewResponse
 {
+    public string? ReviewId { get; set; }
     public bool Selected { get; set; }
     public string? Path { get; set; }
     public string? FileName { get; set; }

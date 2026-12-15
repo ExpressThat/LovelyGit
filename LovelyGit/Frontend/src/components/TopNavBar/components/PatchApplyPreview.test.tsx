@@ -12,6 +12,7 @@ describe("PatchApplyPreview", () => {
 				onReverseChange={() => undefined}
 				onStageChangesChange={() => undefined}
 				preview={{
+					reviewId: "b".repeat(64),
 					fileName: "large.patch",
 					files: [{ additions: 1, deletions: 0, path: "first.txt" }],
 					isTruncated: true,
@@ -20,11 +21,13 @@ describe("PatchApplyPreview", () => {
 					totalAdditions: 1,
 					totalDeletions: 0,
 				}}
-				reverse={false}
+				reverse
 				stageChanges={false}
 			/>,
 		);
 
+		expect(screen.getAllByText("+0")).toHaveLength(2);
+		expect(screen.getAllByText("−1")).toHaveLength(2);
 		expect(
 			screen.getByText("Preview limited to the first 1 file."),
 		).toBeInTheDocument();

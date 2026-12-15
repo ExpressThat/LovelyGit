@@ -13,14 +13,17 @@ public sealed class PatchApplyServiceTests
         string expectedStatus)
     {
         using var repository = TestRepository.Create();
-        repository.WriteFile("sample.txt", "old\n");
-        repository.Commit("Initial");
+        // Copies inherit the seed index but have their own file stat data.
+        if (stageChanges) repository.RunGit(["update-index", "--refresh"]);
         using var patch = TemporaryPatch.Create(PatchText.ReplaceLineEndings("\n") + "\n");
+        var resolve = TestCheckout.At(repository.Path);
+        var preview = await PatchPreviewService.ReadAsync(patch.Path, default, await resolve(default));
         var service = new PatchApplyService(repository.Git);
 
         await service.ApplyAsync(
-            repository.Path,
+            resolve,
             patch.Path,
+            preview.ReviewId,
             stageChanges,
             reverse: false,
             CancellationToken.None);
@@ -36,11 +39,14 @@ public sealed class PatchApplyServiceTests
         repository.WriteFile("sample.txt", "different\n");
         repository.Commit("Initial");
         using var patch = TemporaryPatch.Create(PatchText.ReplaceLineEndings("\n") + "\n");
+        var resolve = TestCheckout.At(repository.Path);
+        var preview = await PatchPreviewService.ReadAsync(patch.Path, default, await resolve(default));
         var service = new PatchApplyService(repository.Git);
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => service.ApplyAsync(
-            repository.Path,
+            resolve,
             patch.Path,
+            preview.ReviewId,
             stageChanges: false,
             reverse: false,
             CancellationToken.None));
@@ -57,20 +63,23 @@ public sealed class PatchApplyServiceTests
         bool stageChanges)
     {
         using var repository = TestRepository.Create();
-        repository.WriteFile("sample.txt", "old\n");
-        repository.WriteFile("other.txt", "actual\n");
-        repository.Commit("Initial");
+        // Copies inherit the seed index but have their own file stat data.
+        if (stageChanges) repository.RunGit(["update-index", "--refresh"]);
         using var patch = TemporaryPatch.Create(
             PartialFailurePatch.ReplaceLineEndings("\n") + "\n");
+        var resolve = TestCheckout.At(repository.Path);
+        var preview = await PatchPreviewService.ReadAsync(patch.Path, default, await resolve(default));
         var service = new PatchApplyService(repository.Git);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ApplyAsync(
-            repository.Path,
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => service.ApplyAsync(
+            resolve,
             patch.Path,
+            preview.ReviewId,
             stageChanges,
             reverse: false,
             CancellationToken.None));
 
+        Assert.Contains("other.txt", error.Message);
         Assert.Equal("old\n", File.ReadAllText(Path.Combine(repository.Path, "sample.txt")));
         Assert.Equal("actual\n", File.ReadAllText(Path.Combine(repository.Path, "other.txt")));
         Assert.Empty(repository.RunGit(["status", "--short"]).StandardOutput);
@@ -83,11 +92,14 @@ public sealed class PatchApplyServiceTests
         repository.WriteFile("sample.txt", "new\n");
         repository.Commit("Initial");
         using var patch = TemporaryPatch.Create(PatchText.ReplaceLineEndings("\n") + "\n");
+        var resolve = TestCheckout.At(repository.Path);
+        var preview = await PatchPreviewService.ReadAsync(patch.Path, default, await resolve(default));
         var service = new PatchApplyService(repository.Git);
 
         await service.ApplyAsync(
-            repository.Path,
+            resolve,
             patch.Path,
+            preview.ReviewId,
             stageChanges: false,
             reverse: true,
             CancellationToken.None);
@@ -105,8 +117,9 @@ public sealed class PatchApplyServiceTests
         var service = new PatchApplyService(new GitCliService());
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.ApplyAsync(
-            missingRepository,
+            TestCheckout.At(missingRepository),
             missingPatch,
+            reviewId: null,
             stageChanges: false,
             reverse: false,
             cancellation.Token));
@@ -118,13 +131,10 @@ public sealed class PatchApplyServiceTests
     [Fact]
     public void BuildArguments_IncludesRequestedOptionsWithoutRedundantPreflight()
     {
-        var arguments = PatchApplyService.BuildArguments(
-            "C:/patches/change.patch",
-            stageChanges: true,
-            reverse: true);
+        var arguments = PatchApplyService.BuildArguments(stageChanges: true, reverse: true);
 
         Assert.Equal(
-            ["apply", "--index", "--reverse", "C:/patches/change.patch"],
+            ["apply", "--index", "--reverse", "-"],
             arguments);
     }
 
@@ -200,17 +210,17 @@ public sealed class PatchApplyServiceTests
         private static bool InitializeTemplate(DirectoryInfo directory)
         {
             var repository = new TestRepository(directory);
-            repository.RunGit(["init"]);
-            repository.RunGit(["config", "user.name", "LovelyGit Test"]);
-            repository.RunGit(["config", "user.email", "test@example.invalid"]);
+            InitializedRepositoryTemplate.CopyInto(directory);
+            repository.WriteFile("sample.txt", "old\n");
+            repository.WriteFile("other.txt", "actual\n");
+            repository.Commit("Initial");
             return true;
         }
 
-        public string Commit(string message)
+        public void Commit(string message)
         {
             RunGit(["add", "."]);
             RunGit(["commit", "-m", message]);
-            return RunGit(["rev-parse", "HEAD"]).StandardOutput.Trim();
         }
 
         public void WriteFile(string relativePath, string contents) =>
@@ -219,14 +229,6 @@ public sealed class PatchApplyServiceTests
         public CliWrap.Buffered.BufferedCommandResult RunGit(IReadOnlyList<string> arguments) =>
             Git.ExecuteBufferedAsync(arguments, Path).GetAwaiter().GetResult();
 
-        public void Dispose()
-        {
-            foreach (var file in _directory.EnumerateFiles("*", SearchOption.AllDirectories))
-            {
-                file.Attributes = FileAttributes.Normal;
-            }
-
-            _directory.Delete(recursive: true);
-        }
+        public void Dispose() => RepositoryTemplateLifetime.DeleteDirectory(_directory);
     }
 }

@@ -116,6 +116,41 @@ public sealed class PatchPreviewServiceTests
         Assert.False(picker.Invoked);
     }
 
+    [Fact]
+    public async Task HunkTextCannotInventFileHeadersAndMailTrailersDoNotCountAsDeletions()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            var patch = """
+                --- a/guide.txt
+                +++ b/guide.txt
+                @@ -1,2 +1,3 @@
+                 intro
+                --- removed
+                +++ inserted
+                +end
+                @@ -5 +6 @@
+                -before
+                +after
+                --
+                2.50.1
+                """;
+            await File.WriteAllTextAsync(path, patch);
+            var preview = await PatchPreviewService.ReadAsync(path, default);
+            var file = Assert.Single(preview.Files);
+            Assert.Equal("guide.txt", file.Path);
+            Assert.Equal(3, file.Additions);
+            Assert.Equal(2, file.Deletions);
+            Assert.Equal(3, preview.TotalAdditions);
+            Assert.Equal(2, preview.TotalDeletions);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     private sealed class StubOpenFilePicker : IOpenFilePicker
     {
         public bool Invoked { get; private set; }

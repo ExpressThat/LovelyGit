@@ -9,6 +9,20 @@ internal readonly record struct DirectoryIdentity(char Kind, ulong First, ulong 
 {
     internal const int Width = 49;
 
+    internal const int CheckoutWidth = 3 * DirectoryIdentity.Width;
+
+    internal static int CaptureCheckout(GitRepositoryPaths paths, Span<char> buffer)
+    {
+        if (DirectoryIdentity.Read(paths.WorkTreeDirectory) is not { } root ||
+            DirectoryIdentity.Read(paths.WorktreeGitDirectory) is not { } admin) return 0;
+        root.Write(buffer);
+        admin.Write(buffer[DirectoryIdentity.Width..]);
+        if (paths.GitDirectory == paths.WorktreeGitDirectory) return 2 * DirectoryIdentity.Width;
+        if (DirectoryIdentity.Read(paths.GitDirectory) is not { } common) return 0;
+        common.Write(buffer[(2 * DirectoryIdentity.Width)..]);
+        return CheckoutWidth;
+    }
+
     internal void Write(Span<char> destination)
     {
         if (!destination.TryWrite($"{Kind}{First:X16}{Second:X16}{Third:X16}", out var written) || written != Width)

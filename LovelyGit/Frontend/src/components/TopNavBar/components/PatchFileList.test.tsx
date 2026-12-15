@@ -23,6 +23,32 @@ describe("PatchFileList", () => {
 		expect(screen.getByText("src/file-0002.ts")).toBeInTheDocument();
 	});
 
+	it.each([
+		3, 5000,
+	])("shows inverse counts for %i files without changing the source", (count) => {
+		const files = createFiles(count);
+		render(<PatchFileList files={files} reverse />);
+		const first = within(screen.getAllByRole("listitem")[0]);
+		expect(first.getByText("+0")).toBeVisible();
+		expect(first.getByText("−1")).toBeVisible();
+		expect(files[0].additions).toBe(1);
+	});
+	it("exposes a keyboard scroll target only for long lists and marks invisible path characters", () => {
+		const { rerender } = render(
+			<PatchFileList
+				files={[{ path: "a\u202E.txt", additions: 0, deletions: 0 }]}
+			/>,
+		);
+		expect(screen.getByText(/U\+202E/)).toBeInTheDocument();
+		expect(screen.getByRole("region")).not.toHaveAttribute("tabindex");
+		for (const count of [9, 5000]) {
+			rerender(<PatchFileList files={createFiles(count)} />);
+			expect(
+				screen.getByRole("region", { name: "Changed files" }),
+			).toHaveAttribute("tabindex", "0");
+		}
+	});
+
 	it("bounds maximum previews while retaining their complete scroll range", () => {
 		render(<PatchFileList files={createFiles(5_000)} />);
 

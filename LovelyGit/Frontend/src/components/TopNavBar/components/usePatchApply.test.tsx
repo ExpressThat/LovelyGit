@@ -30,7 +30,10 @@ describe("usePatchApply", () => {
 		await act(() => result.current.choosePatch());
 
 		expect(sendRequestWithResponse).toHaveBeenCalledWith(
-			{ commandType: "ChoosePatchFile" },
+			{
+				commandType: "ChoosePatchFile",
+				arguments: { repositoryId: "repository-id" },
+			},
 			{ timeoutMs: nativeDialogTimeoutMs },
 		);
 		expect(result.current.preview).toEqual(preview);
@@ -56,6 +59,7 @@ describe("usePatchApply", () => {
 			{
 				arguments: {
 					patchPath: preview.path,
+					reviewId: preview.reviewId,
 					repositoryId: "repository-id",
 					reverse: true,
 					stageChanges: true,
@@ -123,6 +127,7 @@ describe("usePatchApply", () => {
 
 	it("does not open a preview when file selection is cancelled", async () => {
 		vi.mocked(sendRequestWithResponse).mockResolvedValue({
+			reviewId: null,
 			fileName: null,
 			files: [],
 			isTruncated: false,
@@ -142,6 +147,7 @@ describe("usePatchApply", () => {
 });
 
 const preview = {
+	reviewId: "a".repeat(64),
 	fileName: "change.patch",
 	files: [{ additions: 2, deletions: 1, path: "src/file.ts" }],
 	isTruncated: false,

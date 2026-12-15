@@ -72,23 +72,82 @@ internal static class PatchPreviewParser
     {
         private PatchFilePreview? _current;
         private string? _oldPath;
+        private int _oldRemaining;
+        private int _newRemaining;
+        private bool _hasHunks;
 
         public void ProcessLine(ReadOnlySpan<char> line)
         {
+            if (line.IsEmpty) return;
+            if (_oldRemaining > 0 || _newRemaining > 0)
+            {
+                // File headers are ordinary text inside a hunk. A context line
+                // consumes a line on both sides, a no-newline marker consumes neither.
+                switch (line[0])
+                {
+                    case ' ':
+                        _oldRemaining--;
+                        _newRemaining--;
+                        return;
+                    case '+':
+                        _newRemaining--;
+                        AddLine(true);
+                        return;
+                    case '-':
+                        _oldRemaining--;
+                        AddLine(false);
+                        return;
+                    case '\\':
+                        return;
+                }
+                _oldRemaining = _newRemaining = 0;
+            }
+
             if (line.StartsWith("--- "))
             {
                 _oldPath = ParseHeaderPath(line[4..]);
+                _current = null;
             }
             else if (line.StartsWith("+++ "))
             {
                 _current = StartFile(ParseHeaderPath(line[4..]) ?? _oldPath);
+                _hasHunks = false;
             }
-            else if (_current != null && !line.IsEmpty && line[0] == '+')
+            else if (line.StartsWith("@@ -"))
+            {
+                var ranges = line[4..];
+                var split = ranges.IndexOf(" +");
+                if (split < 0) return;
+                var next = ranges[(split + 2)..];
+                var end = next.IndexOf(" @@");
+                if (end < 0) return;
+                _oldRemaining = Count(ranges[..split]);
+                _newRemaining = Count(next[..end]);
+                _hasHunks = true;
+            }
+            else if (!_hasHunks && line[0] is '+' or '-')
+            {
+                // Preserve previews of header-only snippets with no range line.
+                AddLine(line[0] == '+');
+            }
+        }
+
+        private static int Count(ReadOnlySpan<char> range)
+        {
+            var comma = range.IndexOf(',');
+            if (comma < 0) return 1;
+            return int.TryParse(range[(comma + 1)..], out var count) && count >= 0 ? count : 0;
+        }
+
+        private void AddLine(bool addition)
+        {
+            if (_current == null) return;
+            if (addition)
             {
                 _current.Additions++;
                 response.TotalAdditions++;
             }
-            else if (_current != null && !line.IsEmpty && line[0] == '-')
+            else
             {
                 _current.Deletions++;
                 response.TotalDeletions++;

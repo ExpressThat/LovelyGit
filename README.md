@@ -35,6 +35,14 @@ In **Working Changes**, select the files you want to stage or unstage. If a file
 
 If another process changed the index or HEAD during the check, review the refreshed list before retrying. If the checkout disappeared while Git was running, reconnect the original checkout and inspect **Working Changes** first. Git may already have applied the selection.
 
+### Apply a patch
+
+Choose **Apply patch** on the toolbar and select a unified diff or patch up to 20 MiB. Check the file list and line counts. **Reverse patch** shows the inverse additions and deletions. **Stage applied changes** updates both the index and the working tree. Leave it off to edit the working tree alone.
+
+The preview summarizes text changes. Read the original patch before applying unfamiliar changes, especially binary changes or file operations. Large previews list up to 5,000 files. Press Tab to reach the scrolling list and use the arrow keys or Page Down to review it.
+
+Switching tabs clears the review. If the file, checkout, branch or commit changes, cancel the preview and choose the patch again. If a command times out or the drive disconnects during application, inspect the files and index before retrying.
+
 ### Stage part of a file
 
 Open a file in **Working Changes** and choose a changed line or hunk. You can stage a later insertion while leaving earlier edits unstaged. In the combined view, the replacement button moves the old and new lines together.

@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
-using ExpressThat.LovelyGit.Services.Data.Models;
 using ExpressThat.LovelyGit.Services.Data.Repositorys;
 using ExpressThat.LovelyGit.Services.Git.Patches;
 using ExpressThat.LovelyGit.Services.NativeMessaging.Commands;
@@ -34,22 +33,17 @@ internal sealed class ApplyPatchCommandResolver : CommandResponder<ApplyPatchCom
             return Failure(command, "RepositoryId is required.");
         }
 
-        KnownGitRepository repository = await _knownRepositories
-            .FindByIdAsync(command.Arguments.RepositoryId);
-        if (repository == null || string.IsNullOrWhiteSpace(repository.Path))
-        {
-            return Failure(command, "Known repository not found.");
-        }
-
+        var args = command.Arguments;
         try
         {
-            await _applyService.ApplyAsync(
-                    repository.Path,
-                    command.Arguments.PatchPath,
-                    command.Arguments.StageChanges,
-                    command.Arguments.Reverse,
-                    CancellationToken.None)
-                .ConfigureAwait(false);
+            await _knownRepositories.WithVerifiedCheckoutAsync(args.RepositoryId, resolve =>
+                _applyService.ApplyAsync(
+                    resolve,
+                    args.PatchPath,
+                    args.ReviewId,
+                    args.StageChanges,
+                    args.Reverse,
+                    CancellationToken.None)).ConfigureAwait(false);
             return new CommandResponseBase
             {
                 CommandUniqueId = command.CommandUniqueId,

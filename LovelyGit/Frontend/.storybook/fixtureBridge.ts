@@ -14,6 +14,7 @@ import { bisectRequest } from "./bisectFixture";
 import { searchHistory } from "./commitSearchFixture";
 import { diffRequest } from "./diffFixture";
 import { operationRequest } from "./operationFixture";
+import { patchRequest } from "./patchFixture";
 import { inspectionDetails, manageStash, stashRefs } from "./stashFixture";
 import { checkoutTag, reviewTag } from "./tagCheckoutFixture";
 import { discardFiles, workingTreeRequest } from "./workingTreeFixture";
@@ -41,7 +42,7 @@ export async function requestNativeMessage(
 	command: NativeMessageTypesWithRequest,
 	body: unknown,
 ) {
-	const comparison = diffRequest(command, body);
+	const comparison = patchRequest(command, body) ?? diffRequest(command, body);
 	if (comparison) return comparison;
 	switch (command) {
 		case "CheckoutTag":

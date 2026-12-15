@@ -20,20 +20,24 @@ export function PatchApplyPreview({
 }) {
 	return (
 		<>
-			<div className="grid grid-cols-3 gap-2">
+			<div
+				aria-live="polite"
+				aria-atomic="true"
+				className="grid grid-cols-3 gap-2"
+			>
 				<Metric label="Files" value={preview.files.length} />
 				<Metric
-					className="text-emerald-500"
+					className="text-emerald-800 dark:text-emerald-300"
 					label="Additions"
-					value={`+${preview.totalAdditions}`}
+					value={`+${reverse ? preview.totalDeletions : preview.totalAdditions}`}
 				/>
 				<Metric
-					className="text-rose-500"
+					className="text-rose-800 dark:text-rose-300"
 					label="Deletions"
-					value={`−${preview.totalDeletions}`}
+					value={`−${reverse ? preview.totalAdditions : preview.totalDeletions}`}
 				/>
 			</div>
-			<PatchFileList files={preview.files} />
+			<PatchFileList files={preview.files} reverse={reverse} />
 			{preview.isTruncated ? (
 				<p className="text-muted-foreground text-xs">
 					Preview limited to the first {preview.files.length.toLocaleString()}{" "}
@@ -70,7 +74,7 @@ function Metric({
 	value: number | string;
 }) {
 	return (
-		<div className="rounded-lg border bg-card p-3">
+		<div className="min-w-0 rounded-lg border bg-card p-2 [overflow-wrap:anywhere] sm:p-3">
 			<div className={`font-semibold text-lg ${className}`}>{value}</div>
 			<div className="text-muted-foreground text-xs">{label}</div>
 		</div>
@@ -94,16 +98,20 @@ function Option({
 	return (
 		<div className="flex items-start gap-3">
 			<Checkbox
-				aria-label={label}
+				aria-describedby={`${id}-help`}
 				checked={checked}
 				disabled={disabled}
 				id={id}
 				onCheckedChange={(value) => onChange(value === true)}
 			/>
-			<label htmlFor={id}>
-				<span className="block font-medium text-sm">{label}</span>
-				<span className="text-muted-foreground text-xs">{description}</span>
-			</label>
+			<div>
+				<label className="block font-medium text-sm" htmlFor={id}>
+					{label}
+				</label>
+				<span id={`${id}-help`} className="text-muted-foreground text-xs">
+					{description}
+				</span>
+			</div>
 		</div>
 	);
 }
