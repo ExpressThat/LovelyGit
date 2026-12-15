@@ -6,6 +6,7 @@ import type {
 } from "@/lib/nativeMessaging/types";
 import { status as syncStatus } from "@/test/remoteSync";
 import { commit, repositoryRefs } from "../stories/fixtures/commit";
+import { graphResponse } from "../stories/fixtures/graph";
 
 export const slowCommitRepositoryId = "39c07fab-a19f-4c16-964c-355a5fe828aa";
 
@@ -99,6 +100,8 @@ export async function requestNativeMessage(
 				);
 			return {};
 		}
+		case "CommitGraph":
+			return graphResponse();
 		case "GetCommitDetails":
 			return commit;
 		case "GetRemoteSyncStatus":

@@ -35,16 +35,5 @@ function parsedDate(seconds: number) {
 }
 
 export function messagePrefix(row: CommitGraphRow) {
-	const branch = row.commit.refs.find(
-		(reference) => reference.kind === "Local",
-	);
-	if (row.isMergeCommit && branch) {
-		return `Merge branch '${refLabel(branch.name)}' into seen`;
-	}
-
-	if (row.isMergeCommit) {
-		return "Merge branch into seen";
-	}
-
 	return row.commit.message || "(no commit message)";
 }

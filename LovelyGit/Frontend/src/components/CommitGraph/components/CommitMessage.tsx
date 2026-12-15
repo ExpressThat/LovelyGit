@@ -1,28 +1,29 @@
 import { CommitSignatureBadge } from "@/components/CommitSignatureBadge";
+import { GitMerge } from "@/components/icons/lovelyIcons";
 import type { CommitGraphRow } from "@/generated/types";
 import { messagePrefix } from "../utils/format";
 
 export function CommitMessage({ row }: { row: CommitGraphRow }) {
-	const prefix = messagePrefix(row);
-	const details =
-		row.isMergeCommit && row.commit.message && row.commit.message !== prefix
-			? row.commit.message
-			: "";
-
+	const subject = messagePrefix(row);
 	return (
 		<div
-			className="flex min-w-0 overflow-hidden whitespace-nowrap"
-			title={row.commit.message}
+			className="flex min-w-0 items-center overflow-hidden whitespace-nowrap"
+			title={subject}
 		>
 			<CommitSignatureBadge compact kind={row.commit.signatureKind} />
-			<span className="mr-2 shrink-0 font-semibold text-foreground">
-				{prefix}
-			</span>
-			{details ? (
-				<span className="min-w-0 flex-1 truncate text-muted-foreground">
-					{details}
+			{row.isMergeCommit ? (
+				<span
+					role="img"
+					aria-label="Merge commit"
+					title="Merge commit"
+					className="mr-1 shrink-0 text-muted-foreground"
+				>
+					<GitMerge aria-hidden="true" className="size-3" />
 				</span>
 			) : null}
+			<span className="min-w-0 truncate font-semibold text-foreground">
+				{subject}
+			</span>
 		</div>
 	);
 }

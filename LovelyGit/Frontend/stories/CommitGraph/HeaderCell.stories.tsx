@@ -9,7 +9,7 @@ const meta = {
 		docs: {
 			description: {
 				component:
-					"Identifies a graph column and optionally provides a resize handle. The handle passes the column key and pointer event back to the grid.",
+					"Identifies a graph column and optionally provides a resize handle. Drag or press the arrow keys to move the divider. Shift adjusts one pixel at a time. Home and End reach the limits. Enter, Space and double-click restore automatic sizing.",
 			},
 		},
 	},
@@ -17,6 +17,9 @@ const meta = {
 		keyName: "author",
 		label: "Author",
 		onResizeStart: fn(),
+		onResizeBy: fn(),
+		onReset: fn(),
+		width: 160,
 		showHandle: true,
 	},
 } satisfies Meta<typeof HeaderCell>;
@@ -25,9 +28,13 @@ type Story = StoryObj<typeof meta>;
 
 export const Resizable: Story = {
 	play: async ({ canvas, userEvent, args }) => {
-		await userEvent.click(
-			canvas.getByRole("button", { name: "Resize Author column" }),
-		);
+		const handle = canvas.getByRole("button", { name: "Resize Author column" });
+		await userEvent.click(handle);
+		handle.focus();
+		await userEvent.keyboard("{ArrowLeft}{Shift>}{ArrowRight}{/Shift}{Enter}");
+		await expect(args.onResizeBy).toHaveBeenNthCalledWith(1, "author", -12);
+		await expect(args.onResizeBy).toHaveBeenNthCalledWith(2, "author", 1);
+		await expect(args.onReset).toHaveBeenCalledTimes(1);
 		await expect(args.onResizeStart).toHaveBeenCalledTimes(1);
 		await expect(args.onResizeStart.mock.calls[0][0]).toBe("author");
 	},

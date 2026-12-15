@@ -2,15 +2,13 @@ import type { CommitGraphRow } from "@/generated/types";
 import { formatDate } from "../utils/format";
 
 export function AuthorCell({ row }: { row: CommitGraphRow }) {
+	const date = formatDate(row.commit.date);
 	return (
 		<div
-			className="truncate text-muted-foreground"
-			title={`${row.commit.author} <${row.commit.email || "unknown"}>`}
+			className="truncate text-foreground"
+			title={`${row.commit.author} <${row.commit.email || "unknown"}> · ${date}`}
 		>
-			{row.commit.author}{" "}
-			<span className="text-muted-foreground/75">
-				{formatDate(row.commit.date)}
-			</span>
+			{row.commit.author} <span className="text-muted-foreground">{date}</span>
 		</div>
 	);
 }

@@ -28,7 +28,7 @@ export function RefGroupPill({
 	const icons = uniqueKinds(group.refs);
 	const pill = (
 		<span
-			className={`inline-flex h-[14px] shrink-0 cursor-pointer items-center gap-1 overflow-hidden whitespace-nowrap rounded-[3px] border border-border bg-secondary px-1 text-[10px] text-secondary-foreground shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${wide ? "w-full max-w-full" : "max-w-[132px]"}`}
+			className={`inline-flex h-[14px] min-w-0 cursor-pointer items-center gap-1 overflow-hidden whitespace-nowrap rounded-[3px] border border-border bg-secondary px-1 text-[10px] text-secondary-foreground shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${wide ? "w-full max-w-full" : "max-w-[132px]"}`}
 			title={group.primary.name}
 		>
 			<span className="inline-flex shrink-0 items-center gap-0.5">

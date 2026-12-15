@@ -53,3 +53,9 @@ export async function expectOverlayCleanup(canvasElement: HTMLElement) {
 		).toBeNull();
 	});
 }
+
+export function parentOf(element: HTMLElement) {
+	const parent = element.parentElement;
+	if (!parent) throw new Error("Expected a mounted element with a parent");
+	return parent;
+}

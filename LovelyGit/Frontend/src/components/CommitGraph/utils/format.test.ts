@@ -25,23 +25,25 @@ describe("commit date formatting", () => {
 });
 
 describe("messagePrefix", () => {
-	it("uses the typed local ref for merge labels", () => {
+	it("keeps the recorded merge subject even when a local branch points at it", () => {
 		const value = row();
 		value.commit.refs = [
 			{ kind: "Remote", name: "origin/topic", remoteUrl: null },
 			{ kind: "Local", name: "topic", remoteUrl: null },
 		];
 
-		expect(messagePrefix(value)).toBe("Merge branch 'topic' into seen");
+		expect(messagePrefix(value)).toBe("Merge subject");
 	});
 
-	it("uses the generic merge label without a local ref", () => {
+	it("does not infer a merge destination from remote tips", () => {
 		const value = row();
 		value.commit.refs = [
 			{ kind: "Remote", name: "origin/topic", remoteUrl: null },
 		];
 
-		expect(messagePrefix(value)).toBe("Merge branch into seen");
+		expect(messagePrefix(value)).toBe("Merge subject");
+		value.commit.message = "";
+		expect(messagePrefix(value)).toBe("(no commit message)");
 	});
 });
 

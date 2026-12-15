@@ -32,6 +32,9 @@ describe("useCommitGraphViewport", () => {
 		);
 		const verticalScroller = document.createElement("div");
 		const horizontalScroller = document.createElement("div");
+		const tableScroller = document.createElement("div");
+		tableScroller.scrollLeft = 115;
+		result.current.viewportRef.current = tableScroller;
 		verticalScroller.scrollTop = 440;
 		horizontalScroller.scrollLeft = 120;
 		result.current.scrollRef.current = verticalScroller;
@@ -42,6 +45,7 @@ describe("useCommitGraphViewport", () => {
 		});
 		rerender({ repositoryId: "second" });
 
+		expect(tableScroller.scrollLeft).toBe(0);
 		expect(verticalScroller.scrollTop).toBe(0);
 		expect(horizontalScroller.scrollLeft).toBe(0);
 		expect(result.current.graphScrollLeft).toBe(0);

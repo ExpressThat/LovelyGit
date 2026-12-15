@@ -6,6 +6,16 @@ import type { CommitGraphRow } from "@/generated/types";
 import { CommitMessage } from "./CommitMessage";
 
 describe("CommitMessage signature metadata", () => {
+	it("identifies a merge without inventing history or repeating the subject", () => {
+		const merge = { ...row("None"), isMergeCommit: true };
+		merge.commit.message = "Integrate upstream changes";
+		render(<CommitMessage row={merge} />);
+		expect(screen.getByLabelText("Merge commit")).toBeVisible();
+		expect(screen.getAllByText("Integrate upstream changes")).toHaveLength(1);
+		expect(screen.queryByText(/into seen/)).toBeNull();
+		expect(screen.getByTitle(merge.commit.message)).toBeVisible();
+	});
+
 	it("shows signature presence beside the graph subject", () => {
 		render(<CommitMessage row={row("Ssh")} />);
 

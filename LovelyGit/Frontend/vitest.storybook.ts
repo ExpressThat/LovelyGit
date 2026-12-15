@@ -11,7 +11,14 @@ export default defineConfig({
 		projects: [
 			{
 				extends: true,
-				optimizeDeps: { include: ["@base-ui/react/alert-dialog", "react-dom"] },
+				optimizeDeps: {
+					include: [
+						"@base-ui/react/alert-dialog",
+						"@base-ui/react/menu",
+						"@base-ui/react/preview-card",
+						"react-dom",
+					],
+				},
 				plugins: [
 					tailwindcss(),
 					storybookTest({

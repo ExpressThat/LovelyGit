@@ -63,7 +63,7 @@ export function RefCell({
 	};
 
 	return (
-		<div className="flex h-full min-w-0 items-center gap-1 leading-none">
+		<div className="grid h-full min-w-0 grid-cols-[minmax(0,auto)_auto] items-center justify-start gap-1 leading-none">
 			{groupView.hiddenCount > 0 ? (
 				<RefGroupPreview
 					groups={groups}
@@ -101,7 +101,7 @@ function RefGroupPreview({
 					}}
 					render={
 						<motion.div
-							className="min-w-0 shrink-0 cursor-pointer rounded-[3px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+							className="flex min-w-0 shrink-0 cursor-pointer rounded-[3px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
 							whileHover={{ scale: reduceMotion ? 1 : 1.02 }}
 						/>
 					}

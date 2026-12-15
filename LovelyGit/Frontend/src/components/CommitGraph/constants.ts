@@ -35,17 +35,9 @@ export const COL_ORDER: ColKey[] = [
 ];
 
 export const COL_MIN: Record<ColKey, number> = {
-	author: 170,
-	branch: 140,
-	graph: 220,
+	author: 96,
+	branch: 104,
+	graph: 64,
 	hash: 88,
-	message: 260,
-};
-
-export const COL_DEFAULT: Record<ColKey, number> = {
-	author: 240,
-	branch: 280,
-	graph: 380,
-	hash: 110,
-	message: 520,
+	message: 144,
 };

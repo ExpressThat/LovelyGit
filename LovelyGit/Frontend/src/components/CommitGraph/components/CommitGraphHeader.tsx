@@ -1,7 +1,6 @@
-import type React from "react";
 import type { ColKey } from "../constants";
 import { COL_ORDER } from "../constants";
-import { HeaderCell } from "./HeaderCell";
+import { HeaderCell, type ResizeHandlers } from "./HeaderCell";
 
 const headerLabels: Record<ColKey, string> = {
 	author: "Author",
@@ -13,19 +12,17 @@ const headerLabels: Record<ColKey, string> = {
 
 export function CommitGraphHeader({
 	isInitialLoading,
-	onResizeStart,
+	widths,
 	templateColumns,
-}: {
+	...handlers
+}: ResizeHandlers & {
 	isInitialLoading: boolean;
-	onResizeStart: (
-		leftKey: ColKey,
-		event: React.PointerEvent<HTMLButtonElement>,
-	) => void;
+	widths: Record<ColKey, number>;
 	templateColumns: string;
 }) {
 	return (
 		<div
-			className="grid h-[22px] border-b bg-card text-[10px] font-bold uppercase leading-[21px] text-muted-foreground"
+			className="grid h-[22px] shrink-0 border-b bg-card text-[10px] font-bold uppercase leading-[21px] text-muted-foreground"
 			style={{ gridTemplateColumns: templateColumns }}
 		>
 			{COL_ORDER.map((keyName, index) => (
@@ -37,7 +34,8 @@ export function CommitGraphHeader({
 							? "Loading"
 							: headerLabels[keyName]
 					}
-					onResizeStart={onResizeStart}
+					{...handlers}
+					width={widths[keyName]}
 					showHandle={index < COL_ORDER.length - 1}
 				/>
 			))}

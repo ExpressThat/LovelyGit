@@ -20,6 +20,7 @@ import { useCommitMultiSelection } from "./hooks/useCommitMultiSelection";
 import { useCommitPatchActions } from "./hooks/useCommitPatchActions";
 import { useRepositoryRefs } from "./hooks/useRepositoryRefs";
 import { createSelectedCommitActions } from "./hooks/useSelectedCommitActions";
+import { graphTableMinimum } from "./utils/columns";
 import { buildCommitGraphRefView } from "./utils/commitGraphRefView";
 export function CommitGraphView({
 	onCurrentBranchNameChange,
@@ -86,19 +87,7 @@ export function CommitGraphView({
 	});
 	const branchCreation = useBranchCreation();
 	useNotifyCurrentBranch(currentBranchName, onCurrentBranchNameChange);
-	const {
-		contentHeight,
-		graphContentWidth,
-		graphScrollerRef,
-		graphScrollLeft,
-		graphViewportWidth,
-		handleResizeStart,
-		scrollRef,
-		setGraphScrollLeft,
-		templateColumns,
-		virtualItems,
-		viewportRef,
-	} = useCommitGraphViewport({
+	const viewport = useCommitGraphViewport({
 		ensureRangeLoaded,
 		laneCount,
 		repositoryId,
@@ -126,82 +115,89 @@ export function CommitGraphView({
 						worktreeController={worktreeController}
 					/>
 					<div
-						ref={viewportRef}
-						className="flex h-full min-w-0 flex-1 flex-col"
+						ref={viewport.viewportRef}
+						className="custom-scrollbar h-full min-w-0 flex-1 overflow-x-auto overflow-y-hidden"
 					>
-						<CommitGraphHeader
-							isInitialLoading={isInitialLoading}
-							onResizeStart={handleResizeStart}
-							templateColumns={templateColumns}
-						/>
-						<CommitMultiSelectionBar
-							cherryPickDisabled={
-								currentBranchName === null ||
-								Boolean(
-									currentHeadHash &&
-										commitSelection.hashes.has(currentHeadHash),
-								)
-							}
-							count={commitSelection.count}
-							onCherryPick={() => selectedActions.openOperation("cherry-pick")}
-							onClear={commitSelection.clear}
-							onCompare={selectedActions.openComparison}
-							onCopyPatchSeries={() => selectedActions.runPatchSeries("copy")}
-							onRevert={() => selectedActions.openOperation("revert")}
-							onSavePatchSeries={() => selectedActions.runPatchSeries("save")}
-							revertDisabled={currentBranchName === null}
-							seriesBusyAction={patchActions.seriesBusyAction}
-						/>
-						{error ? (
-							<div className="h-7 border-b border-destructive/40 bg-destructive/10 px-[10px] leading-[27px] text-destructive">
-								{error}
-							</div>
-						) : null}
-
 						<div
-							id="commit-graph-history"
-							ref={scrollRef}
-							className="custom-scrollbar relative min-h-0 w-full flex-1 overflow-x-hidden overflow-y-auto bg-[repeating-linear-gradient(to_bottom,var(--background)_0,var(--background)_21px,var(--card)_21px,var(--card)_22px)]"
+							className="flex h-full flex-col"
+							style={{ minWidth: graphTableMinimum }}
 						>
+							<CommitGraphHeader
+								isInitialLoading={isInitialLoading}
+								{...viewport.headerProps}
+								templateColumns={viewport.templateColumns}
+							/>
+							<CommitMultiSelectionBar
+								cherryPickDisabled={
+									currentBranchName === null ||
+									Boolean(
+										currentHeadHash &&
+											commitSelection.hashes.has(currentHeadHash),
+									)
+								}
+								count={commitSelection.count}
+								onCherryPick={() =>
+									selectedActions.openOperation("cherry-pick")
+								}
+								onClear={commitSelection.clear}
+								onCompare={selectedActions.openComparison}
+								onCopyPatchSeries={() => selectedActions.runPatchSeries("copy")}
+								onRevert={() => selectedActions.openOperation("revert")}
+								onSavePatchSeries={() => selectedActions.runPatchSeries("save")}
+								revertDisabled={currentBranchName === null}
+								seriesBusyAction={patchActions.seriesBusyAction}
+							/>
+							{error ? (
+								<div className="h-7 border-b border-destructive/40 bg-destructive/10 px-[10px] leading-[27px] text-destructive">
+									{error}
+								</div>
+							) : null}
+
 							<div
-								className="relative h-full w-full"
-								style={{ height: `${contentHeight}px` }}
+								id="commit-graph-history"
+								ref={viewport.scrollRef}
+								className="custom-scrollbar relative min-h-0 w-full flex-1 overflow-x-hidden overflow-y-auto bg-[repeating-linear-gradient(to_bottom,var(--background)_0,var(--background)_21px,var(--card)_21px,var(--card)_22px)]"
 							>
-								<CommitGraphRows
-									actions={{
-										branchController,
-										branchCreation,
-										dialogs,
-										manageBranch,
-										onSelectCommit,
-										patchActions,
-										tagController,
-										virtualItems,
-									}}
-									rows={rows}
-									selection={commitSelection}
-									view={{
-										currentBranchName,
-										currentHeadHash,
-										graphContentWidth,
-										graphScrollLeft,
-										remotePrefixes,
-										repositoryId,
-										selectedCommitHash,
-										tagRemoteName,
-										templateColumns,
-									}}
-								/>
+								<div
+									className="relative h-full w-full"
+									style={{ height: `${viewport.contentHeight}px` }}
+								>
+									<CommitGraphRows
+										actions={{
+											branchController,
+											branchCreation,
+											dialogs,
+											manageBranch,
+											onSelectCommit,
+											patchActions,
+											tagController,
+											virtualItems: viewport.virtualItems,
+										}}
+										rows={rows}
+										selection={commitSelection}
+										view={{
+											currentBranchName,
+											currentHeadHash,
+											graphContentWidth: viewport.graphContentWidth,
+											graphScrollLeft: viewport.graphScrollLeft,
+											remotePrefixes,
+											repositoryId,
+											selectedCommitHash,
+											tagRemoteName,
+											templateColumns: viewport.templateColumns,
+										}}
+									/>
+								</div>
 							</div>
+							<CommitGraphHorizontalScrollbar
+								contentWidth={viewport.graphContentWidth}
+								onScrollLeftChange={viewport.setGraphScrollLeft}
+								scrollerRef={viewport.graphScrollerRef}
+								scrollLeft={viewport.graphScrollLeft}
+								templateColumns={viewport.templateColumns}
+								viewportWidth={viewport.graphViewportWidth}
+							/>
 						</div>
-						<CommitGraphHorizontalScrollbar
-							contentWidth={graphContentWidth}
-							onScrollLeftChange={setGraphScrollLeft}
-							scrollerRef={graphScrollerRef}
-							scrollLeft={graphScrollLeft}
-							templateColumns={templateColumns}
-							viewportWidth={graphViewportWidth}
-						/>
 					</div>
 				</div>
 			</section>

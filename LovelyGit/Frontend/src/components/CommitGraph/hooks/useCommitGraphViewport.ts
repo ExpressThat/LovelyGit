@@ -2,16 +2,8 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useWindowPointerDrag } from "@/components/layout/useWindowPointerDrag";
 import type { ColKey } from "../constants";
-import {
-	COL_DEFAULT,
-	COL_MIN,
-	COL_ORDER,
-	GRAPH_PADDING_LEFT,
-	LANE_GAP,
-	OVERSCAN,
-	ROW_HEIGHT,
-} from "../constants";
-import { resolveWidths } from "../utils/columns";
+import { OVERSCAN, ROW_HEIGHT } from "../constants";
+import { laneWidth, resizePair, resolveWidths } from "../utils/columns";
 
 export function useCommitGraphViewport({
 	ensureRangeLoaded,
@@ -29,8 +21,10 @@ export function useCommitGraphViewport({
 	const graphScrollerRef = useRef<HTMLDivElement | null>(null);
 	const [containerWidth, setContainerWidth] = useState(0);
 	const [graphScrollLeft, setGraphScrollLeft] = useState(0);
-	const [preferredWidths, setPreferredWidths] =
-		useState<Record<ColKey, number>>(COL_DEFAULT);
+	const [preferredWidths, setPreferredWidths] = useState<Record<
+		ColKey,
+		number
+	> | null>(null);
 	const startPointerDrag = useWindowPointerDrag();
 
 	useEffect(() => {
@@ -48,17 +42,16 @@ export function useCommitGraphViewport({
 	}, []);
 
 	const widths = useMemo(
-		() => resolveWidths(containerWidth, preferredWidths),
-		[containerWidth, preferredWidths],
+		() => resolveWidths(containerWidth, preferredWidths, laneCount),
+		[containerWidth, preferredWidths, laneCount],
 	);
 	const templateColumns = useMemo(
 		() =>
-			`${widths.branch}px ${widths.graph}px ${widths.message}px ${widths.hash}px ${widths.author}px`,
+			`${widths.branch}px ${widths.graph}px ${widths.message}px ${widths.hash}px minmax(0, 1fr)`,
 		[widths],
 	);
 	const graphContentWidth = useMemo(
-		() =>
-			Math.max(widths.graph, GRAPH_PADDING_LEFT + (laneCount + 2) * LANE_GAP),
+		() => Math.max(widths.graph, laneWidth(laneCount)),
 		[laneCount, widths.graph],
 	);
 
@@ -79,6 +72,7 @@ export function useCommitGraphViewport({
 		previousRepositoryId.current = repositoryId;
 		virtualizer.scrollToOffset(0);
 		if (scrollRef.current) scrollRef.current.scrollTop = 0;
+		if (viewportRef.current) viewportRef.current.scrollLeft = 0;
 		if (graphScrollerRef.current) graphScrollerRef.current.scrollLeft = 0;
 		setGraphScrollLeft(0);
 	}, [repositoryId, virtualizer]);
@@ -95,27 +89,16 @@ export function useCommitGraphViewport({
 		leftKey: ColKey,
 		event: React.PointerEvent<HTMLButtonElement>,
 	) => {
-		const leftIndex = COL_ORDER.indexOf(leftKey);
-		if (leftIndex < 0 || leftIndex >= COL_ORDER.length - 1) return;
-
+		if (event.button !== 0) return;
 		event.preventDefault();
-		const rightKey = COL_ORDER[leftIndex + 1];
 		const startX = event.clientX;
-		const startLeft = widths[leftKey];
-		const startRight = widths[rightKey];
-		const onMove = (moveEvent: PointerEvent) => {
-			const pair = startLeft + startRight;
-			const nextLeft = Math.min(
-				Math.max(startLeft + moveEvent.clientX - startX, COL_MIN[leftKey]),
-				pair - COL_MIN[rightKey],
-			);
-			setPreferredWidths((current) => ({
-				...current,
-				[leftKey]: nextLeft,
-				[rightKey]: pair - nextLeft,
-			}));
-		};
-		startPointerDrag({ onMove });
+		startPointerDrag({
+			onMove: (moveEvent) => {
+				const next = resizePair(widths, leftKey, moveEvent.clientX - startX);
+				setPreferredWidths(next === widths ? preferredWidths : next);
+			},
+			onCancel: () => setPreferredWidths(preferredWidths),
+		});
 	};
 
 	return {
@@ -124,7 +107,15 @@ export function useCommitGraphViewport({
 		graphScrollerRef,
 		graphScrollLeft,
 		graphViewportWidth: widths.graph,
-		handleResizeStart,
+		headerProps: {
+			onResizeStart: handleResizeStart,
+			onResizeBy: (key: ColKey, delta: number) => {
+				const next = resizePair(widths, key, delta);
+				if (next !== widths) setPreferredWidths(next);
+			},
+			onReset: () => setPreferredWidths(null),
+			widths,
+		},
 		scrollRef,
 		setGraphScrollLeft,
 		templateColumns,
