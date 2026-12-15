@@ -4,6 +4,16 @@ import type { NativeRequestBodies } from "@/lib/nativeMessaging/types";
 const workingCount = 1001;
 let expireNextPage = false;
 
+export function discardFiles(body: unknown, repositoryId: string) {
+	const args = body as NativeRequestBodies["DiscardWorkingTreeChanges"];
+	if (
+		args.expectedReview !== "fixture-review" ||
+		args.repositoryId !== repositoryId
+	)
+		throw new Error("Review the files again.");
+	return {};
+}
+
 export function expirePage() {
 	expireNextPage = true;
 	return () => {

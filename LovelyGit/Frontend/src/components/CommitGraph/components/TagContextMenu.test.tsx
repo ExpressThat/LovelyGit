@@ -25,7 +25,14 @@ describe("TagContextMenu", () => {
 		fireEvent.contextMenu(screen.getByRole("button", { name: "v2.0.0 tag" }));
 		await user.click(await screen.findByText("Checkout v2.0.0 detached…"));
 
-		expect(onAction).toHaveBeenCalledWith("checkout", "v2.0.0");
+		expect(onAction).toHaveBeenCalledWith(
+			{
+				type: "checkout",
+				commitHash: "1".repeat(40),
+				returnFocus: expect.any(Function),
+			},
+			"v2.0.0",
+		);
 	});
 
 	it("offers remote deletion only when a remote is available", async () => {

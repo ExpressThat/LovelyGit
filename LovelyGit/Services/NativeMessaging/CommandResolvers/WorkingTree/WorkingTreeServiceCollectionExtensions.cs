@@ -88,6 +88,7 @@ internal static class WorkingTreeServiceCollectionExtensions
         services.AddSingleton<ICommandResponder, CheckoutBranchCommandResolver>();
         services.AddSingleton<ICommandResponder, CheckoutCommitCommandResolver>();
         services.AddSingleton<ICommandResponder, CheckoutTagCommandResolver>();
+        services.AddSingleton<ICommandResponder, ReviewTagCheckoutCommandResolver>();
         services.AddSingleton<ICommandResponder, CheckoutRemoteBranchCommandResolver>();
         services.AddSingleton<ICommandResponder, CreateBranchCommandResolver>();
         services.AddSingleton<ICommandResponder, RenameBranchCommandResolver>();

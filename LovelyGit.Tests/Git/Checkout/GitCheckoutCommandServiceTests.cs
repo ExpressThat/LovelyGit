@@ -4,7 +4,7 @@ using ExpressThat.LovelyGit.Services.Git.Cli;
 
 namespace LovelyGit.Tests.Git.Checkout;
 
-public sealed class GitCheckoutCommandServiceTests
+public sealed partial class GitCheckoutCommandServiceTests
 {
     [Fact]
     public async Task CheckoutCommitDetachedAsync_DetachesHeadAtCommit()
@@ -45,6 +45,7 @@ public sealed class GitCheckoutCommandServiceTests
         await checkoutService.CheckoutTagAsync(
             TestCheckout.At(repository.Path),
             "v-test",
+            repository.FirstCommitHash,
             CancellationToken.None);
 
         Assert.Equal(repository.FirstCommitHash, repository.Head);
@@ -63,6 +64,7 @@ public sealed class GitCheckoutCommandServiceTests
             checkoutService.CheckoutTagAsync(
                 TestCheckout.At(repository.Path),
                 "v-test",
+                repository.FirstCommitHash,
                 CancellationToken.None));
 
         Assert.Contains("working", exception.Message, StringComparison.OrdinalIgnoreCase);
@@ -83,6 +85,7 @@ public sealed class GitCheckoutCommandServiceTests
             checkoutService.CheckoutTagAsync(
                 TestCheckout.At(missingPath),
                 "v-test",
+                new string('a', 40),
                 cancellation.Token));
 
         Assert.False(Directory.Exists(missingPath));
@@ -101,6 +104,7 @@ public sealed class GitCheckoutCommandServiceTests
                 new GitCheckoutCommandService(new GitCliService()).CheckoutTagAsync(
                     TestCheckout.At(directory.FullName),
                     "not a tag",
+                    new string('a', 40),
                     CancellationToken.None));
 
             Assert.Contains("tag", error.Message, StringComparison.OrdinalIgnoreCase);

@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using ExpressThat.LovelyGit.Services.Git.Checkout;
 using ExpressThat.LovelyGit.Services.Git.Cli;
+using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
+using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser.Refs;
 using ExpressThat.LovelyGit.Services.Git.Tags;
 using Xunit.Abstractions;
 
@@ -41,6 +43,49 @@ public sealed class GitCommitExistencePerformanceTests(ITestOutputHelper output)
         finally
         {
             DeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
+    public async Task ReviewingOneTagReadsOnlyTheSelectedTargetAndReturnsItsCommit()
+    {
+        var directory = Directory.CreateTempSubdirectory("lovelygit-review-tag-");
+        try
+        {
+            var head = InitializedRepositoryTemplate.CopyInto(directory);
+            PackedRefFixture.AddBranchRemoteTagSets(directory.FullName, head, 10_000);
+            var resolve = TestCheckout.At(directory.FullName);
+            var git = Path.Combine(directory.FullName, ".git");
+            var loose = await GitCheckoutCommandService.ReviewTagAsync(resolve, "tag-0", head, default);
+            var packed = await GitCheckoutCommandService.ReviewTagAsync(resolve, "tag-9999", head, default);
+            Assert.Equal(head, loose.CommitHash);
+            Assert.Equal("Initial", loose.Subject);
+            Assert.Equal(loose, packed);
+
+            var before = GC.GetTotalAllocatedBytes(true);
+            var start = Stopwatch.GetTimestamp();
+            for (var i = 0; i < 10; i++)
+            {
+                var review = await GitCheckoutCommandService.ReviewTagAsync(resolve, "tag-9999", head, default);
+                Assert.Equal(packed, review);
+            }
+            var elapsed = Stopwatch.GetElapsedTime(start);
+            var allocated = GC.GetTotalAllocatedBytes(true) - before;
+            output.WriteLine($"Ten packed reviews: {elapsed.TotalMilliseconds:F2} ms, {allocated:N0} bytes");
+            Assert.True(allocated < 1_000_000, $"Ten tag reviews allocated {allocated:N0} bytes.");
+
+            before = GC.GetTotalAllocatedBytes(true);
+            start = Stopwatch.GetTimestamp();
+            var summary = await GitRefSummaryReader.ReadAsync(git, GitObjectFormat.Sha1, 10_000, default);
+            elapsed = Stopwatch.GetElapsedTime(start);
+            allocated = GC.GetTotalAllocatedBytes(true) - before;
+            output.WriteLine($"One summary: {elapsed.TotalMilliseconds:F2} ms, {allocated:N0} bytes");
+            Assert.Equal(30_001, summary.Refs.Count);
+            Assert.Equal(head, Assert.Single(summary.Refs, item => item.Name == "tag-9999").Target.Value);
+        }
+        finally
+        {
+            RepositoryTemplateLifetime.DeleteDirectory(directory);
         }
     }
 

@@ -35,7 +35,7 @@ matrix above.
 | Refs sidebar and worktrees | Complete | Complete | Complete | Complete | Audited |
 | Commit graph and grouped refs | Complete | Complete | Complete | Complete | Audited |
 | Commit context menus | Pending | Pending | Pending | Pending | Not started |
-| Branch and tag context menus | Pending | Pending | Pending | Pending | Not started |
+| Branch and tag context menus | Tag checkout | Tag checkout | Partial | Tag checkout | [In progress](docs/audits/review-tag-checkout.md) |
 | Commit details panel | Complete | Complete | Complete | Complete | Audited |
 | Working changes panel | Complete | Complete | Complete | Complete | Audited |
 | Commit file diffs | Complete | Complete | Complete | Complete | Audited |

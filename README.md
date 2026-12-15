@@ -23,6 +23,10 @@ Choose a local branch to switch to it. To create a local tracking branch, choose
 
 If the selected branch or tag disappears, refresh the repository and choose again. LovelyGit keeps the current checkout in place even if another branch or tag has the same short name. While a commit or remote operation is running, wait before switching or editing branches in that checkout.
 
+To inspect a release, right-click its tag in **Tags** or the graph and choose **Checkout … detached**. Review the commit subject and full ID. An annotated tag has its own object ID, so the dialog follows it to the commit you’ll actually open. Press Escape to cancel, or Tab from **Cancel** to **Checkout detached** and press Enter.
+
+**Retry review** only reads the tag. If the tag moves before checkout, close the dialog and select the tag again to review its new commit. After a successful checkout, create a branch before committing work you want to keep.
+
 ### Stage part of a file
 
 Open a file in **Working Changes** and choose a changed line or hunk. You can stage a later insertion while leaving earlier edits unstaged. In the combined view, the replacement button moves the old and new lines together.

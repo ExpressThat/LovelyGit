@@ -189,7 +189,7 @@ public sealed class SavedSwitchTests
                 new NativeCommand<CheckoutTagCommandArguments>
                 {
                     CommandUniqueId = action, CommandType = NativeMessageType.CheckoutTag,
-                    Arguments = new() { RepositoryId = id, TagName = "topic" },
+                    Arguments = new() { RepositoryId = id, TagName = "topic", ExpectedCommitHash = repo.Head(repo.ClonePath) },
                 }),
             "commit" => new CheckoutCommitCommandResolver(checkout, store).Resolve(
                 new NativeCommand<CheckoutCommitCommandArguments>

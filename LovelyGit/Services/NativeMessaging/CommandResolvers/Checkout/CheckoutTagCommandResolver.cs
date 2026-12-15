@@ -20,5 +20,5 @@ internal sealed class CheckoutTagCommandResolver(
         command.CommandType == NativeMessageType.CheckoutTag;
 
     protected override Task RunAsync(ResolveSavedCheckout resolve, CheckoutTagCommandArguments args) =>
-        checkout.CheckoutTagAsync(resolve, args.TagName, CancellationToken.None);
+        checkout.CheckoutTagAsync(resolve, args.TagName, args.ExpectedCommitHash, CancellationToken.None);
 }

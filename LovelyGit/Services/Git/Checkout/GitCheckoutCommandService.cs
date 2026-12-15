@@ -5,7 +5,7 @@ using ExpressThat.LovelyGit.Services.Git.Tags;
 
 namespace ExpressThat.LovelyGit.Services.Git.Checkout;
 
-internal sealed class GitCheckoutCommandService
+internal sealed partial class GitCheckoutCommandService
 {
     private readonly GitOperationService _operations;
 
@@ -39,16 +39,6 @@ internal sealed class GitCheckoutCommandService
             resolve,
             "Check out branch",
             ["switch", "--quiet", "--no-guess", "--", NormalizeBranchName(branchName)],
-            cancellationToken);
-
-    public Task CheckoutTagAsync(
-        ResolveSavedCheckout resolve,
-        string tagName,
-        CancellationToken cancellationToken) =>
-        RunAsync(
-            resolve,
-            "Check out tag",
-            ["switch", "--quiet", "--detach", "refs/tags/" + NormalizeTagName(tagName)],
             cancellationToken);
 
     public Task CheckoutRemoteBranchAsync(

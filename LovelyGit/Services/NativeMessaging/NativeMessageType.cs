@@ -278,6 +278,9 @@ namespace ExpressThat.LovelyGit.Services.NativeMessaging
         [NativeMessageContract(ResponseType = typeof(RepositoryLocationNotification))]
         RepositoryLocationChanged,
         [NativeMessageContract(ResponseType = typeof(WorktreesChangedNotification))]
-        WorktreesChanged
+        WorktreesChanged,
+
+        [NativeMessageContract(typeof(ReviewTagCheckoutCommandArguments), typeof(TagCheckoutReview))]
+        ReviewTagCheckout
     }
 }

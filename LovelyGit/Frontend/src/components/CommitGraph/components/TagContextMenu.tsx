@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 import {
 	Cloud,
 	CloudUpload,
@@ -18,7 +18,15 @@ import {
 } from "@/components/ui/context-menu";
 import { copyToClipboard } from "../utils/clipboard";
 
-export type TagAction = "checkout" | "delete" | "deleteRemote" | "push";
+export type TagAction =
+	| {
+			type: "checkout";
+			commitHash: string;
+			returnFocus?: () => HTMLElement | null;
+	  }
+	| "delete"
+	| "deleteRemote"
+	| "push";
 
 export function TagContextMenu({
 	children,
@@ -41,9 +49,14 @@ export function TagContextMenu({
 	remoteName: string | null;
 	tagName: string;
 }) {
+	const trigger = useRef<HTMLDivElement>(null);
+	const returnFocus = () =>
+		trigger.current?.querySelector("button") ?? trigger.current;
 	return (
 		<ContextMenu onOpenChange={onMenuOpenChange}>
 			<ContextMenuTrigger
+				ref={trigger}
+				tabIndex={-1}
 				className={inline ? "inline-flex min-w-0" : "w-full"}
 				onContextMenu={(event) => event.stopPropagation()}
 				render={inline ? <span /> : undefined}
@@ -82,7 +95,9 @@ export function TagContextMenu({
 				</ContextMenuItem>
 				<ContextMenuItem
 					disabled={disabled}
-					onClick={() => onAction("checkout", tagName)}
+					onClick={() =>
+						onAction({ type: "checkout", commitHash, returnFocus }, tagName)
+					}
 				>
 					<GitCommitHorizontal aria-hidden="true" />
 					Checkout {tagName} detached…

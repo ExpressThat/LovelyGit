@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { sendRequestWithResponse } from "@/lib/commands";
 import { gitMutationTimeoutMs } from "@/lib/gitMutationTimeout";
 import { toast } from "@/lib/toast";
+import type { TagAction } from "../components/TagContextMenu";
 
 export function useTagMutations({
 	onRepositoryChanged,
@@ -13,7 +14,16 @@ export function useTagMutations({
 	repositoryId: string | null;
 }) {
 	const [busyTag, setBusyTag] = useState<string | null>(null);
-	const [checkoutTagName, setCheckoutTagName] = useState<string | null>(null);
+	const [checkoutTag, setCheckoutTag] = useState<{
+		tagName: string;
+		commitHash: string;
+		returnFocus?: () => HTMLElement | null;
+		repositoryId: string;
+	} | null>(null);
+	useEffect(() => {
+		if (checkoutTag && checkoutTag.repositoryId !== repositoryId)
+			setCheckoutTag(null);
+	}, [repositoryId, checkoutTag]);
 	const [deleteTagName, setDeleteTagName] = useState<string | null>(null);
 	const [deleteRemoteTagName, setDeleteRemoteTagName] = useState<string | null>(
 		null,
@@ -91,25 +101,29 @@ export function useTagMutations({
 			setBusyTag(null);
 		}
 	};
-	const manageTag = (
-		action: "checkout" | "delete" | "deleteRemote" | "push",
-		tagName: string,
-	) => {
+	const manageTag = (action: TagAction, tagName: string) => {
 		if (action === "push") void pushTag(tagName);
-		else if (action === "checkout") setCheckoutTagName(tagName);
-		else if (action === "deleteRemote") setDeleteRemoteTagName(tagName);
+		else if (typeof action === "object") {
+			if (repositoryId)
+				setCheckoutTag({
+					tagName,
+					repositoryId,
+					commitHash: action.commitHash,
+					returnFocus: action.returnFocus,
+				});
+		} else if (action === "deleteRemote") setDeleteRemoteTagName(tagName);
 		else setDeleteTagName(tagName);
 	};
 
 	return {
 		busyTag,
-		checkoutTagName,
+		checkoutTag,
 		deleteTag,
 		deleteRemoteTag,
 		deleteRemoteTagName,
 		deleteTagName,
 		manageTag,
-		setCheckoutTagName,
+		setCheckoutTag,
 		setDeleteTagName,
 		setDeleteRemoteTagName,
 	};

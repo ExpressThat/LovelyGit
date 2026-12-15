@@ -96,6 +96,7 @@ describe("LazyGraphManagementDialogs", () => {
 	it("reveals checkout after selecting a tag", async () => {
 		render(
 			<LazyCheckoutTagDialog
+				commitHash={"a".repeat(40)}
 				onClose={vi.fn()}
 				onRepositoryChanged={vi.fn()}
 				repositoryId="repo"

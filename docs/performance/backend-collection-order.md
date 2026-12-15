@@ -64,3 +64,18 @@ The checkout service tests now prepare two commits with fast-import and reset, w
 The 103 tests in the saved-checkout collection run sequentially and share the existing worker pool. They finished 17.68 and 19.50 s into VSTest. The separate Git shell collection finished at 37.58 and 38.30 s. The exclusive performance collection still runs after parallel work. Tests that change process settings remain isolated. Concurrent work can make individual tests slower. Machine load varied during these samples, and the full gate is still above the 60 s goal.
 
 Local branch tests copy one checkout with a tracked file, local config and remote-tracking refs. Push and remote deletion retain the bare repository and updater. Together these changes reduced the sum of the 16 branch and switch tests from 7.68–7.76 s to 5.58–6.06 s. The smaller template costs one initial fast import and reset per testhost, and its files live under the normal owned template root. There are no new application caches or extra test hosts.
+
+## Tag checkout review
+
+**Review and pin the commit before checking out a tag** follows `5c39e467`.
+
+Previously the dialog showed a tag name and Git resolved it during the switch. A moved tag could silently change the destination. The new dialog makes one extra bridge request to show the commit subject and full ID. The native reader accepts the annotation ID from the sidebar or the commit ID from the graph. It checks the target again on confirmation and passes the reviewed commit ID to Git for the switch.
+
+`ReviewingOneTagReadsOnlyTheSelectedTargetAndReturnsItsCommit` uses an exclusive copy with 10,000 local branches, 10,000 remote refs, 10,000 tags and the original branch. It warms a loose and a packed lookup, then reviews `tag-9999` ten times. A full native ref summary on the same checkout provides a control. The previous dialog performed no review, so these figures measure the new work and the cost of an alternative implementation.
+
+| Debug gate | Ten packed reviews | Allocated bytes | One full summary | Allocated bytes |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 25.65 ms | 160,472 | 44.38 ms | 11,746,848 |
+| 2 | 25.31 ms | 160,552 | 44.00 ms | 11,713,496 |
+
+The service uses `GitHeadReader` for the exact ref and opens a short-lived object store per read. This avoids materializing unrelated refs, retaining a new cache or starting a Git process for review. The packed search can still scan the file. Measurements exclude the saved repository database, bridge, rendering and Git switch. The regression test caps allocation at 1,000,000 bytes for ten reviews and verifies the returned commit. See the [desktop checks](../audits/review-tag-checkout.md) for moved tags and keyboard focus.

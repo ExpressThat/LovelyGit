@@ -15,7 +15,8 @@ import { searchHistory } from "./commitSearchFixture";
 import { diffRequest } from "./diffFixture";
 import { operationRequest } from "./operationFixture";
 import { inspectionDetails, manageStash, stashRefs } from "./stashFixture";
-import { workingTreeRequest } from "./workingTreeFixture";
+import { checkoutTag, reviewTag } from "./tagCheckoutFixture";
+import { discardFiles, workingTreeRequest } from "./workingTreeFixture";
 export const slowCommitRepositoryId = "39c07fab-a19f-4c16-964c-355a5fe828aa";
 
 export const sampleRepository: KnownGitRepository = {
@@ -43,6 +44,10 @@ export async function requestNativeMessage(
 	const comparison = diffRequest(command, body);
 	if (comparison) return comparison;
 	switch (command) {
+		case "CheckoutTag":
+			return checkoutTag(body);
+		case "ReviewTagCheckout":
+			return reviewTag(body);
 		case "GetWorkingTreeChangeSummary":
 		case "GetWorkingTreeChangesPage":
 			return workingTreeRequest(command, body);
@@ -51,15 +56,8 @@ export async function requestNativeMessage(
 			return bisectRequest(command, body);
 		case "ReviewWorkingTreeDiscard":
 			return { review: "fixture-review" };
-		case "DiscardWorkingTreeChanges": {
-			const args = body as NativeRequestBodies["DiscardWorkingTreeChanges"];
-			if (
-				args.expectedReview !== "fixture-review" ||
-				args.repositoryId !== sampleRepository.id
-			)
-				throw new Error("Review the files again.");
-			return {};
-		}
+		case "DiscardWorkingTreeChanges":
+			return discardFiles(body, sampleRepository.id);
 		case "ManageWorktree": {
 			const args = body as NativeRequestBodies["ManageWorktree"];
 			if (

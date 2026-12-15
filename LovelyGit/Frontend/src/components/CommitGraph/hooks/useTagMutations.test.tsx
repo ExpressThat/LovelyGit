@@ -89,11 +89,20 @@ describe("useTagMutations", () => {
 			}),
 		);
 
-		act(() => result.current.manageTag("checkout", "v1"));
-		expect(result.current.checkoutTagName).toBe("v1");
+		act(() =>
+			result.current.manageTag(
+				{ type: "checkout", commitHash: "a".repeat(40) },
+				"v1",
+			),
+		);
+		expect(result.current.checkoutTag).toEqual({
+			repositoryId: "repo",
+			tagName: "v1",
+			commitHash: "a".repeat(40),
+		});
 
-		act(() => result.current.setCheckoutTagName(null));
-		expect(result.current.checkoutTagName).toBeNull();
+		act(() => result.current.setCheckoutTag(null));
+		expect(result.current.checkoutTag).toBeNull();
 		expect(send).not.toHaveBeenCalled();
 	});
 

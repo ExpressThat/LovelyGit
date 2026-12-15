@@ -4,7 +4,7 @@ internal sealed partial class LovelyGitRepository
 {
     private const int MaximumTagPeelDepth = 16;
 
-    private static async Task<GitObjectId?> ResolveTagCommitTargetAsync(
+    internal static async Task<GitObjectId?> ResolveTagCommitTargetAsync(
         GitObjectStore objectStore,
         GitObjectFormat objectFormat,
         GitObjectId target,

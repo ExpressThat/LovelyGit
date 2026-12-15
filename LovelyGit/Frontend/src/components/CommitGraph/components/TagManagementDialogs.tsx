@@ -26,7 +26,7 @@ export function TagManagementDialogs({
 }) {
 	const {
 		busyTag,
-		checkoutTagName,
+		checkoutTag,
 		deleteRemoteTag,
 		deleteRemoteTagName,
 		deleteTag,
@@ -34,12 +34,19 @@ export function TagManagementDialogs({
 	} = controller;
 	return (
 		<>
-			{checkoutTagName ? (
+			{checkoutTag && checkoutTag.repositoryId === repositoryId ? (
 				<LazyCheckoutTagDialog
-					onClose={() => controller.setCheckoutTagName(null)}
+					key={JSON.stringify([
+						repositoryId,
+						checkoutTag.tagName,
+						checkoutTag.commitHash,
+					])}
+					commitHash={checkoutTag.commitHash}
+					returnFocus={checkoutTag.returnFocus}
+					onClose={() => controller.setCheckoutTag(null)}
 					onRepositoryChanged={onRepositoryChanged}
 					repositoryId={repositoryId}
-					tagName={checkoutTagName}
+					tagName={checkoutTag.tagName}
 				/>
 			) : null}
 			{tagCommit ? (
