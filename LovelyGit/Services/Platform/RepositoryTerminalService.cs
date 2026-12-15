@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using ExpressThat.LovelyGit.Services.Git.Cli;
 
 namespace ExpressThat.LovelyGit.Services.Platform;
 
@@ -77,6 +78,7 @@ internal sealed class RepositoryTerminalService
         startInfo.UseShellExecute = false;
         startInfo.CreateNoWindow = false;
         startInfo.WorkingDirectory = repositoryPath;
+        GitRepositoryEnvironment.ClearInheritedPaths(startInfo.Environment);
         AddPlatformArguments(startInfo, repositoryPath, platform);
         return startInfo;
     }

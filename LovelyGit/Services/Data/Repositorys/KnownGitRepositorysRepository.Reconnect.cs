@@ -17,7 +17,7 @@ public partial class KnownGitRepositorysRepository
         try
         {
             var current = await TryFindByIdAsync(id)
-                ?? throw new InvalidOperationException("This repository is no longer in your saved list.");
+                ?? throw MissingRepositoryException();
             if (current.Path == null || CreatePathKey(current.Path) != oldKey)
             {
                 throw new InvalidOperationException("The saved path changed. Reopen the tab before reconnecting.");

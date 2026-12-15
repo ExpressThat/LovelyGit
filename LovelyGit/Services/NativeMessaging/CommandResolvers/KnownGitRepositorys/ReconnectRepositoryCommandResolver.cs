@@ -47,7 +47,7 @@ internal sealed class ReconnectRepositoryCommandResolver(
         try
         {
             var current = await repositories.TryFindByIdAsync(args.KnownRepositoryId).ConfigureAwait(false);
-            if (current == null) return Failure("This repository is no longer in your saved list.");
+            if (current == null) return Failure(KnownGitRepositorysRepository.MissingRepositoryMessage);
             if (!string.Equals(current.Path, args.ExpectedPath, StringComparison.Ordinal))
             {
                 return Failure("The saved path changed. Reopen the tab before reconnecting.");

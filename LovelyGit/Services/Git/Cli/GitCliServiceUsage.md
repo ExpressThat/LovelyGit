@@ -62,4 +62,8 @@ The service automatically:
 - Chooses the packaged Git binary for Windows, Linux, or macOS.
 - Prepends packaged Git helper directories to `PATH`.
 - Sets `GIT_TERMINAL_PROMPT=0` so background commands do not block waiting for credentials.
+- Clears inherited repository paths before applying explicit operation settings. This keeps a shell’s `GIT_DIR`, `GIT_WORK_TREE` or `GIT_INDEX_FILE` from redirecting actions into a different checkout.
+- Limits upward repository discovery to the selected folder. Pass the root of the working tree as the working directory for repository commands. A nested checkout can disappear between a UI check and the command.
 - Falls back to PATH only for development if packaged Git is unavailable.
+
+The [Git hooks documentation](https://git-scm.com/docs/githooks#_description) explains why a child process can inherit settings for another repository. `GitRepositoryEnvironment` handles the path overrides for both Git commands and terminal launchers. Normal author identity, credential helpers and global configuration remain available. Only provide trusted overrides for the operation being run, such as the sequence editor for interactive rebase.

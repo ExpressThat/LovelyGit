@@ -68,6 +68,7 @@ internal sealed partial class GitCliService
         string? workingDirectory,
         IReadOnlyDictionary<string, string?>? additionalVariables)
     {
+        GitRepositoryEnvironment.ClearInheritedPaths(environment);
         environment.Set("GIT_TERMINAL_PROMPT", "0");
         environment.Set("PATH", BuildPathValue(installation.PathDirectories));
         // A vanished nested worktree must never redirect a command into its parent.

@@ -5,6 +5,7 @@ namespace ExpressThat.LovelyGit.Services.Data.Repositorys
 {
     public partial class KnownGitRepositorysRepository
     {
+        internal const string MissingRepositoryMessage = "This repository is no longer in your saved list.";
         private readonly AppDbContext _appDbContext;
         private readonly KnownGitRepositoryOrderRepository _orderRepository;
         private readonly SemaphoreSlim _registrationGate = new(1, 1);
@@ -125,7 +126,7 @@ namespace ExpressThat.LovelyGit.Services.Data.Repositorys
             await lookup.ConfigureAwait(false) ?? throw MissingRepositoryException();
 
         private static InvalidOperationException MissingRepositoryException() =>
-            new("Sequence contains no elements.");
+            new(MissingRepositoryMessage);
 
     }
 }

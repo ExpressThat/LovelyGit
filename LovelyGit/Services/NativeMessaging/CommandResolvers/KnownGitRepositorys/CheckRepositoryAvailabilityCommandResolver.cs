@@ -35,7 +35,7 @@ internal sealed class CheckRepositoryAvailabilityCommandResolver(
         var repository = await repositories.TryFindByIdAsync(id).ConfigureAwait(false);
         if (repository == null)
         {
-            return Failure("This repository is no longer in your saved list.");
+            return Failure(KnownGitRepositorysRepository.MissingRepositoryMessage);
         }
 
         var error = await RepositoryRootCheck.GetErrorAsync(repository.Path).ConfigureAwait(false);

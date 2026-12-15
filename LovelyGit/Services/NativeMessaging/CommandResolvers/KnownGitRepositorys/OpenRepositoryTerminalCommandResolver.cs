@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using ExpressThat.LovelyGit.Services.Data.Models;
 using ExpressThat.LovelyGit.Services.Data.Repositorys;
+using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 using ExpressThat.LovelyGit.Services.NativeMessaging.Commands;
 using ExpressThat.LovelyGit.Services.Platform;
 using ExpressThat.LovelyGit.Services.TypeGeneration;
@@ -53,6 +54,9 @@ internal sealed class OpenRepositoryTerminalCommandResolver
             {
                 return Failure(command, "Known repository path is missing.");
             }
+
+            var error = await RepositoryRootCheck.GetErrorAsync(repository.Path, validateHead: true);
+            if (error != null) return Failure(command, error);
 
             await _terminalService.OpenAsync(repository.Path);
             return Success(command);

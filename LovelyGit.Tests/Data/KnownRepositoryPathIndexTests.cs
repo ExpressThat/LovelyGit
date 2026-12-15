@@ -23,7 +23,7 @@ public sealed class KnownRepositoryPathIndexTests
     }
 
     [Fact]
-    public async Task FindById_PreservesExistingAndMissingContracts()
+    public async Task FindById_ReturnsSavedEntriesAndExplainsMissingOnesWithoutChangingTheList()
     {
         using var fixture = new KnownRepositoryFixture();
         var expected = await fixture.Repositories.AddAsync(Repository(fixture.RepositoryPath));
@@ -33,7 +33,8 @@ public sealed class KnownRepositoryPathIndexTests
             await fixture.Repositories.FindByIdAsync(Guid.NewGuid()));
 
         Assert.Equal(expected, found);
-        Assert.Equal("Sequence contains no elements.", error.Message);
+        Assert.Equal("This repository is no longer in your saved list.", error.Message);
+        Assert.Equal(expected, Assert.Single(await fixture.Repositories.GetAllAsync()));
     }
 
     [Fact]
