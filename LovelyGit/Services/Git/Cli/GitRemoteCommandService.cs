@@ -3,24 +3,31 @@ using ExpressThat.LovelyGit.Services.NativeMessaging.CommandResolvers.WorkingTre
 
 namespace ExpressThat.LovelyGit.Services.Git.Cli;
 
+internal delegate ValueTask<GitRepositoryPaths> ResolveRemoteCheckout(CancellationToken cancellationToken);
+
 internal sealed partial class GitRemoteCommandService
 {
     private const string PullCheckoutWorkerCount = "checkout.workers=8";
-    private readonly GitCliService _gitCliService;
+    internal delegate Task RunGit(
+        string directory, IReadOnlyList<string> arguments, CancellationToken cancellationToken);
+
+    private readonly RunGit _runGit;
 
     public GitRemoteCommandService(GitCliService gitCliService)
     {
-        _gitCliService = gitCliService;
+        _runGit = (directory, arguments, token) => ExecuteAsync(gitCliService, directory, arguments, token);
     }
 
+    internal GitRemoteCommandService(RunGit runGit) => _runGit = runGit;
+
     public Task FetchAsync(
-        string repositoryPath,
+        ResolveRemoteCheckout resolve,
         string? remoteName,
         bool prune,
         CancellationToken cancellationToken)
     {
         return RunRemoteCommandAsync(
-            repositoryPath,
+            resolve,
             BuildFetchArguments(remoteName, prune),
             cancellationToken);
     }
@@ -38,13 +45,13 @@ internal sealed partial class GitRemoteCommandService
     }
 
     public Task PullAsync(
-        string repositoryPath,
+        ResolveRemoteCheckout resolve,
         GitPullMode mode,
         string? remoteName,
         CancellationToken cancellationToken)
     {
         return RunRemoteCommandAsync(
-            repositoryPath,
+            resolve,
             BuildPullArguments(mode, remoteName),
             cancellationToken);
     }
@@ -63,7 +70,7 @@ internal sealed partial class GitRemoteCommandService
     }
 
     public Task PushAsync(
-        string repositoryPath,
+        ResolveRemoteCheckout resolve,
         GitPushMode mode,
         string? remoteName,
         CancellationToken cancellationToken)
@@ -72,7 +79,7 @@ internal sealed partial class GitRemoteCommandService
             ? ["push", "--force-with-lease"]
             : ["push"];
         return RunRemoteCommandAsync(
-            repositoryPath,
+            resolve,
             AddRemote(arguments, remoteName),
             cancellationToken);
     }
@@ -95,23 +102,31 @@ internal sealed partial class GitRemoteCommandService
     }
 
     private async Task RunRemoteCommandAsync(
-        string repositoryPath,
+        ResolveRemoteCheckout resolve,
         IReadOnlyList<string> arguments,
         CancellationToken cancellationToken)
     {
-        var repositoryPaths = await GitRepositoryDiscovery
-            .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
-            .ConfigureAwait(false);
+        var repositoryPaths = await resolve(cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
 
-        var result = await _gitCliService
+        await _runGit(repositoryPaths.WorkTreeDirectory, arguments, cancellationToken).ConfigureAwait(false);
+    }
+
+    internal static async Task ExecuteAsync(
+        GitCliService git,
+        string directory,
+        IReadOnlyList<string> arguments,
+        CancellationToken cancellationToken)
+    {
+        var result = await git
             .ExecuteBufferedAsync(
                 arguments,
-                repositoryPaths.WorkTreeDirectory,
+                directory,
                 validateExitCode: false,
                 cancellationToken)
             .ConfigureAwait(false);
 
-        if (result.ExitCode == 0)
+        if (result.ExitCode == 0 || (result.ExitCode == 5 && arguments is ["config", "--unset-all", _]))
         {
             return;
         }

@@ -33,6 +33,12 @@ If you have an unsent message, **Keep repository** preserves it. **Discard draft
 
 Drafts live in memory. Copy any text you need before quitting LovelyGit.
 
+### Recover an interrupted remote edit
+
+While fetch, pull, push or a remote edit is running, LovelyGit keeps that checkout reserved. Wait for the operation to finish before closing its tab, reconnecting the folder, removing the worktree or committing there. You can switch to another repository while you wait.
+
+If the checkout disappears or another checkout takes its place between steps, LovelyGit stops the edit. A rename or URL change may already have succeeded. Restore the original folder, reopen **Manage remotes** and check the name, fetch URL and push URL before retrying. If setting a separate push URL failed during an add, LovelyGit tries to remove only the new configuration section and leaves existing tracking refs in place.
+
 ### Switch between worktrees
 
 In **Refs → Worktrees**, the highlighted row is the active checkout. **Primary** marks the original checkout even if its branch has a different name or HEAD is detached. Filter for `primary` to find it from a linked checkout. Double-click a row or focus it and press Enter or Space. Opening a saved worktree returns to its tab. Your branch and local edits stay in place.

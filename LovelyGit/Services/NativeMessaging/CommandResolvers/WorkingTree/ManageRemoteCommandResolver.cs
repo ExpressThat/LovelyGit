@@ -33,15 +33,10 @@ internal sealed class ManageRemoteCommandResolver : CommandResponder<ManageRemot
             return Failure(command, "RepositoryId is required.");
         }
 
-        var repository = await _repositories.FindByIdAsync(arguments.RepositoryId);
-        if (repository == null || string.IsNullOrWhiteSpace(repository.Path))
-        {
-            return Failure(command, "Known repository not found.");
-        }
-
         try
         {
-            await RunAsync(repository.Path, arguments).ConfigureAwait(false);
+            await _repositories.RunRemoteAsync(arguments.RepositoryId, resolve => RunAsync(resolve, arguments))
+                .ConfigureAwait(false);
             return new CommandResponseBase
             {
                 CommandUniqueId = command.CommandUniqueId,
@@ -55,20 +50,20 @@ internal sealed class ManageRemoteCommandResolver : CommandResponder<ManageRemot
         }
     }
 
-    private Task RunAsync(string path, ManageRemoteCommandArguments arguments) =>
+    private Task RunAsync(ResolveRemoteCheckout resolve, ManageRemoteCommandArguments arguments) =>
         arguments.Action switch
         {
             RemoteMutationAction.Add => _commands.AddAsync(
-                path, arguments.Name, arguments.Url ?? string.Empty, arguments.PushUrl, CancellationToken.None),
+                resolve, arguments.Name, arguments.Url ?? string.Empty, arguments.PushUrl, CancellationToken.None),
             RemoteMutationAction.Update => _commands.UpdateAsync(
-                path,
+                resolve,
                 arguments.Name,
                 arguments.NewName ?? arguments.Name,
                 arguments.Url ?? string.Empty,
                 arguments.PushUrl,
                 CancellationToken.None),
             RemoteMutationAction.Remove => _commands.RemoveAsync(
-                path, arguments.Name, CancellationToken.None),
+                resolve, arguments.Name, CancellationToken.None),
             _ => throw new ArgumentOutOfRangeException(nameof(arguments), "Remote action is not supported."),
         };
 

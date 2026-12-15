@@ -23,12 +23,12 @@ internal sealed class FetchRepositoryCommandResolver : GitRemoteCommandResolver
     }
 
     protected override Task RunAsync(
-        string repositoryPath,
+        ResolveRemoteCheckout resolve,
         GitRemoteCommandArguments arguments,
         CancellationToken cancellationToken)
     {
         return _gitRemoteCommandService.FetchAsync(
-            repositoryPath,
+            resolve,
             arguments.RemoteName,
             arguments.Prune,
             cancellationToken);

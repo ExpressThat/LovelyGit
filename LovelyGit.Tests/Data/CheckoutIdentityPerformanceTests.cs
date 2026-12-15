@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 using Xunit.Abstractions;
 
 namespace LovelyGit.Tests.Data;
@@ -6,6 +7,56 @@ namespace LovelyGit.Tests.Data;
 [Collection(PerformanceTestCollection.Name)]
 public sealed class CheckoutIdentityPerformanceTests(ITestOutputHelper output)
 {
+    [Fact]
+    public async Task RemotePreflightStaysBoundedAndChecksLaterSteps()
+    {
+        using var fixture = new KnownRepositoryFixture();
+        var root = fixture.RepositoryPath;
+        var metadata = Directory.CreateDirectory(Path.Combine(root, ".git"));
+        metadata.CreateSubdirectory("objects");
+        var head = Path.Combine(metadata.FullName, "HEAD");
+        File.WriteAllText(head, "ref: refs/heads/main\n");
+        var store = fixture.Repositories;
+        var saved = await store.RegisterAsync(root);
+        const int count = 100;
+        GitRepositoryPaths? selected = null;
+
+        async Task PreviousAsync()
+        {
+            var tab = await store.FindByIdAsync(saved.Id);
+            selected = await GitRepositoryDiscovery.ResolveRepositoryPathsAsync(tab.Path!, default);
+        }
+
+        Task ReservedAsync() => store.RunRemoteAsync(saved.Id, async resolve =>
+        {
+            selected = await resolve(default);
+        });
+
+        await PreviousAsync();
+        await ReservedAsync();
+        foreach (var sample in new (string Name, Func<Task> Check)[] { ("previous", PreviousAsync), ("reserved", ReservedAsync) })
+        {
+            selected = null;
+            var start = Stopwatch.GetTimestamp();
+            var before = GC.GetTotalAllocatedBytes(true);
+            for (var i = 0; i < count; i++) await sample.Check();
+            var bytes = GC.GetTotalAllocatedBytes(true) - before;
+            var elapsed = Stopwatch.GetElapsedTime(start);
+            output.WriteLine($"{sample.Name} x{count} {elapsed.TotalMilliseconds:F2}ms/{bytes:N0}B");
+            Assert.Equal(root, selected?.WorkTreeDirectory);
+            Assert.True(bytes < 2_000_000, $"Remote checks allocated {bytes:N0} bytes.");
+        }
+
+        await store.RunRemoteAsync(saved.Id, async resolve =>
+        {
+            Assert.Equal(root, (await resolve(default)).WorkTreeDirectory);
+            File.WriteAllText(head, "invalid");
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(async () => await resolve(default));
+            Assert.Contains("HEAD", error.Message);
+        });
+        Assert.Equal("invalid", File.ReadAllText(head));
+    }
+
     [Fact]
     public async Task RepeatedCommandLookupsCheckOnlyTheSelectedCheckout()
     {

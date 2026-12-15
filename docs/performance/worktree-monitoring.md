@@ -90,3 +90,18 @@ Commit **Keep saved repository commands off replacement checkouts**, based on `e
 `CheckoutIdentityPerformanceTests` measures 200 lookups of one warmed saved tab with a regular local checkout. In a focused Windows Debug run, raw database reads took 0.37 ms and allocated 92,800 bytes. The initial protected implementation took 32.46 ms and allocated 710,400 bytes. Formatting into a fixed stack buffer for comparison took 31.75 ms and allocated 585,600 bytes. That adds about 0.16 ms per lookup locally. Network storage may cost more. The fixture checks that swapping the directory immediately after the loop still blocks the next command.
 
 The OS layouts follow the [Windows file information definitions](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/ns-fileapi-by_handle_file_information), [Linux statx header](https://github.com/torvalds/linux/blob/master/include/uapi/linux/stat.h) and [Darwin stat header](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/sys/stat.h).
+
+## Remote operations on saved checkouts
+
+Commit **Reserve remote operations and recheck the saved checkout before each Git command**, based on `8c9bef83`.
+
+`CheckoutIdentityPerformanceTests.RemotePreflightStaysBoundedAndChecksLaterSteps` compares the previous saved-ID lookup plus native discovery with the reserved path, including an availability and identity check. Both use the same disposable local Windows checkout with an unborn symbolic HEAD. The measurement excludes the Git process, hooks, network and WebView.
+
+| Release, 100 warmed checks | Elapsed | Managed allocations |
+| --- | ---: | ---: |
+| Previous lookup and discovery | 26.19 ms | 279,200 B |
+| Reservation, metadata and identity verification | 30.03 ms | 339,904 B |
+
+The added safety cost averaged about 0.04 ms and 607 bytes per command in this sample. Slow or disconnected filesystems can cost more. The test limits allocation and verifies a damaged HEAD is detected between steps. It imposes no single-run timing threshold.
+
+The reservation holds one normalized path key through fetch, pull, push or editing a remote. The global registration lock is released before filesystem checks and Git execution. Every subsequent Git command rechecks the original checkout, including cleanup after a failed add. This closes a gap between commands without starting another Git process for verification. External changes can still occur after verification or during a running Git process.

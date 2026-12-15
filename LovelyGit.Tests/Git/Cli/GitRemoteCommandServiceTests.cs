@@ -1,4 +1,5 @@
 using ExpressThat.LovelyGit.Services.Git.Cli;
+using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 using ExpressThat.LovelyGit.Services.NativeMessaging.CommandResolvers.WorkingTree;
 
 namespace LovelyGit.Tests.Git.Cli;
@@ -34,7 +35,7 @@ public sealed class GitRemoteCommandServiceTests
         repository.WriteRemoteTrackingRef("origin", "obsolete");
 
         await service.FetchAsync(
-            repository.ClonePath,
+            Checkout(repository.ClonePath),
             remoteName: null,
             prune: true,
             CancellationToken.None);
@@ -80,7 +81,7 @@ public sealed class GitRemoteCommandServiceTests
         var service = new GitRemoteCommandService(repository.GitCliService);
 
         await service.PullAsync(
-            repository.ClonePath,
+            Checkout(repository.ClonePath),
             GitPullMode.Rebase,
             remoteName: null,
             CancellationToken.None);
@@ -104,7 +105,7 @@ public sealed class GitRemoteCommandServiceTests
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             service.PullAsync(
-                repository.ClonePath,
+                Checkout(repository.ClonePath),
                 GitPullMode.FastForwardOnly,
                 remoteName: null,
                 CancellationToken.None));
@@ -119,7 +120,7 @@ public sealed class GitRemoteCommandServiceTests
         var service = new GitRemoteCommandService(repository.GitCliService);
         repository.Commit(repository.ClonePath, "first.txt", "first local change");
         await service.PushAsync(
-            repository.ClonePath,
+            Checkout(repository.ClonePath),
             GitPushMode.Normal,
             remoteName: null,
             CancellationToken.None);
@@ -127,12 +128,12 @@ public sealed class GitRemoteCommandServiceTests
         repository.Commit(repository.ClonePath, "replacement.txt", "replacement history");
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.PushAsync(
-            repository.ClonePath,
+            Checkout(repository.ClonePath),
             GitPushMode.Normal,
             remoteName: null,
             CancellationToken.None));
         await service.PushAsync(
-            repository.ClonePath,
+            Checkout(repository.ClonePath),
             GitPushMode.ForceWithLease,
             remoteName: null,
             CancellationToken.None);
@@ -148,7 +149,7 @@ public sealed class GitRemoteCommandServiceTests
         var remoteHead = repository.Head(repository.BarePath);
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => service.PushAsync(
-            repository.ClonePath,
+            Checkout(repository.ClonePath),
             GitPushMode.ForceWithLease,
             remoteName: null,
             CancellationToken.None));
@@ -168,7 +169,7 @@ public sealed class GitRemoteCommandServiceTests
         cancellation.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.PushAsync(
-            repository.ClonePath,
+            Checkout(repository.ClonePath),
             GitPushMode.Normal,
             remoteName: null,
             cancellation.Token));
@@ -183,7 +184,7 @@ public sealed class GitRemoteCommandServiceTests
         var pushPath = Path.Combine(Path.GetDirectoryName(repository.BarePath)!, "push.git");
 
         await service.AddAsync(
-            repository.ClonePath,
+            Checkout(repository.ClonePath),
             "backup",
             repository.BarePath,
             pushPath,
@@ -192,7 +193,7 @@ public sealed class GitRemoteCommandServiceTests
         Assert.Equal(pushPath, repository.RemoteUrl("backup", push: true));
 
         await service.UpdateAsync(
-            repository.ClonePath,
+            Checkout(repository.ClonePath),
             "backup",
             "mirror",
             pushPath,
@@ -202,7 +203,7 @@ public sealed class GitRemoteCommandServiceTests
         Assert.Equal(pushPath, repository.RemoteUrl("mirror", push: true));
         Assert.DoesNotContain("backup", repository.RemoteNames());
 
-        await service.RemoveAsync(repository.ClonePath, "mirror", CancellationToken.None);
+        await service.RemoveAsync(Checkout(repository.ClonePath), "mirror", CancellationToken.None);
         Assert.DoesNotContain("mirror", repository.RemoteNames());
     }
 
@@ -220,7 +221,7 @@ public sealed class GitRemoteCommandServiceTests
         {
             await Assert.ThrowsAsync<ArgumentException>(() =>
                 new GitRemoteCommandService(new GitCliService()).AddAsync(
-                    directory.FullName,
+                    Checkout(directory.FullName),
                     name,
                     url,
                     null,
@@ -234,4 +235,6 @@ public sealed class GitRemoteCommandServiceTests
         }
     }
 
+    private static ResolveRemoteCheckout Checkout(string path) =>
+        token => new ValueTask<GitRepositoryPaths>(GitRepositoryDiscovery.ResolveRepositoryPathsAsync(path, token));
 }

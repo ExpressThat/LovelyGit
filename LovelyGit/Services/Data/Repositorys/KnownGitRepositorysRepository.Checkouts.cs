@@ -1,4 +1,6 @@
 using ExpressThat.LovelyGit.Services.Data.Models;
+using ExpressThat.LovelyGit.Services.Git.Cli;
+using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 
 namespace ExpressThat.LovelyGit.Services.Data.Repositorys;
 
@@ -13,22 +15,43 @@ public partial class KnownGitRepositorysRepository
         if (_busyCheckouts.Contains(key))
         {
             throw new InvalidOperationException(
-                "A commit or worktree removal is already running in this folder. Wait for it to finish.");
+                "Another Git operation is already running in this folder. Wait for it to finish.");
         }
     }
 
-    internal async Task CommitAsync(Guid id, Func<string, Task> commit)
+    internal Task CommitAsync(Guid id, Func<string, Task> commit) =>
+        WithCheckoutAsync(id, async saved =>
+        {
+            await VerifyCheckoutAsync(saved).ConfigureAwait(false);
+            await commit(saved.Path!).ConfigureAwait(false);
+        });
+
+    internal Task RunRemoteAsync(Guid id, Func<ResolveRemoteCheckout, Task> operation) =>
+        WithCheckoutAsync(id, saved => operation(token => ResolveRemoteAsync(saved, token)));
+
+    // Git can run several times for one remote edit. Resolve the original saved
+    // checkout immediately before each step, including any compensating command.
+    private async ValueTask<GitRepositoryPaths> ResolveRemoteAsync(KnownGitRepository saved, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var (error, paths) = await RepositoryRootCheck.InspectAsync(saved.Path).ConfigureAwait(false);
+        if (paths == null) throw new InvalidOperationException(error);
+        var mismatch = await BindOrCompareAsync(saved, paths).ConfigureAwait(false);
+        if (mismatch != null) throw new InvalidOperationException(mismatch);
+        token.ThrowIfCancellationRequested();
+        return paths;
+    }
+
+    private async Task WithCheckoutAsync(Guid id, Func<KnownGitRepository, Task> operation)
     {
         string key;
-        string path;
         KnownGitRepository saved;
         await _registrationGate.WaitAsync();
         try
         {
             saved = await FindSavedEntryAsync(id) ?? throw MissingRepositoryException();
             if (string.IsNullOrWhiteSpace(saved.Path)) throw MissingRepositoryException();
-            path = saved.Path;
-            key = CreatePathKey(path);
+            key = CreatePathKey(saved.Path);
             RequireIdle(key);
             _busyCheckouts.Add(key);
         }
@@ -39,8 +62,7 @@ public partial class KnownGitRepositorysRepository
 
         try
         {
-            await VerifyCheckoutAsync(saved).ConfigureAwait(false);
-            await commit(path);
+            await operation(saved).ConfigureAwait(false);
         }
         finally
         {

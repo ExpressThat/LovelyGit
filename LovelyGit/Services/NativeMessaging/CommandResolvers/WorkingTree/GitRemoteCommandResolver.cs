@@ -1,6 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
-using ExpressThat.LovelyGit.Services.Data.Models;
+using ExpressThat.LovelyGit.Services.Git.Cli;
 using ExpressThat.LovelyGit.Services.Data.Repositorys;
 using ExpressThat.LovelyGit.Services.NativeMessaging.Commands;
 
@@ -28,16 +28,10 @@ internal abstract class GitRemoteCommandResolver : CommandResponder<GitRemoteCom
             return Failure(command, "RepositoryId is required.");
         }
 
-        KnownGitRepository foundRepo = await _knownGitRepositorysRepository
-            .FindByIdAsync(arguments.RepositoryId);
-        if (foundRepo == null || string.IsNullOrWhiteSpace(foundRepo.Path))
-        {
-            return Failure(command, "Known repository not found.");
-        }
-
         try
         {
-            await RunAsync(foundRepo.Path, arguments, CancellationToken.None)
+            await _knownGitRepositorysRepository.RunRemoteAsync(
+                arguments.RepositoryId, resolve => RunAsync(resolve, arguments, CancellationToken.None))
                 .ConfigureAwait(false);
             return Success(command);
         }
@@ -48,7 +42,7 @@ internal abstract class GitRemoteCommandResolver : CommandResponder<GitRemoteCom
     }
 
     protected abstract Task RunAsync(
-        string repositoryPath,
+        ResolveRemoteCheckout resolve,
         GitRemoteCommandArguments arguments,
         CancellationToken cancellationToken);
 

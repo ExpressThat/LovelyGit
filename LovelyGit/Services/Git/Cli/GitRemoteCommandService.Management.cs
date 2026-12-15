@@ -1,4 +1,3 @@
-using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser.Remotes;
 
 namespace ExpressThat.LovelyGit.Services.Git.Cli;
@@ -6,7 +5,7 @@ namespace ExpressThat.LovelyGit.Services.Git.Cli;
 internal sealed partial class GitRemoteCommandService
 {
     public async Task AddAsync(
-        string repositoryPath,
+        ResolveRemoteCheckout resolve,
         string name,
         string url,
         string? pushUrl,
@@ -16,25 +15,34 @@ internal sealed partial class GitRemoteCommandService
         var fetch = NormalizeUrl(url, nameof(url));
         var push = NormalizeOptionalUrl(pushUrl, nameof(pushUrl));
         await RunRemoteCommandAsync(
-            repositoryPath,
+            resolve,
             ["remote", "add", remote, fetch],
             cancellationToken).ConfigureAwait(false);
         try
         {
             if (push != null && !push.Equals(fetch, StringComparison.Ordinal))
             {
-                await SetPushUrlAsync(repositoryPath, remote, push, cancellationToken).ConfigureAwait(false);
+                await SetPushUrlAsync(resolve, remote, push, cancellationToken).ConfigureAwait(false);
             }
         }
-        catch
+        catch (Exception error)
         {
-            await TryRemoveAsync(repositoryPath, remote, cancellationToken).ConfigureAwait(false);
+            // A failed push URL should leave the user able to retry the add.
+            // Never delete refs or roll back a remote another writer has changed.
+            try
+            {
+                await UndoAddAsync(resolve, remote, fetch).ConfigureAwait(false);
+            }
+            catch (Exception rollback)
+            {
+                throw PartialChange(remote, error, rollback);
+            }
             throw;
         }
     }
 
     public async Task UpdateAsync(
-        string repositoryPath,
+        ResolveRemoteCheckout resolve,
         string name,
         string newName,
         string url,
@@ -45,9 +53,7 @@ internal sealed partial class GitRemoteCommandService
         var next = NormalizeName(newName);
         var fetch = NormalizeUrl(url, nameof(url));
         var push = NormalizeOptionalUrl(pushUrl, nameof(pushUrl));
-        var paths = await GitRepositoryDiscovery
-            .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
-            .ConfigureAwait(false);
+        var paths = await resolve(cancellationToken).ConfigureAwait(false);
         var existing = await GitRemoteConfigReader
             .ReadRemoteAsync(paths.GitDirectory, current, cancellationToken)
             .ConfigureAwait(false);
@@ -55,87 +61,82 @@ internal sealed partial class GitRemoteCommandService
         {
             throw new InvalidOperationException($"Remote '{current}' was not found.");
         }
-        if (!current.Equals(next, StringComparison.Ordinal))
+        var changed = false;
+        try
         {
-            await RunRemoteCommandAsync(
-                repositoryPath,
-                ["remote", "rename", current, next],
-                cancellationToken).ConfigureAwait(false);
-        }
+            if (!current.Equals(next, StringComparison.Ordinal))
+            {
+                await RunRemoteCommandAsync(
+                    resolve, ["remote", "rename", current, next], cancellationToken).ConfigureAwait(false);
+                changed = true;
+            }
 
-        if (!existing.Url.Equals(fetch, StringComparison.Ordinal))
-        {
-            await RunRemoteCommandAsync(
-                repositoryPath,
-                ["remote", "set-url", next, fetch],
-                cancellationToken).ConfigureAwait(false);
-        }
+            if (!existing.Url.Equals(fetch, StringComparison.Ordinal))
+            {
+                await RunRemoteCommandAsync(
+                    resolve, ["remote", "set-url", next, fetch], cancellationToken).ConfigureAwait(false);
+                changed = true;
+            }
 
-        var desiredPush = push == null || push.Equals(fetch, StringComparison.Ordinal) ? null : push;
-        if (!string.Equals(existing.PushUrl, desiredPush, StringComparison.Ordinal))
-        {
+            var desiredPush = push == null || push.Equals(fetch, StringComparison.Ordinal) ? null : push;
+            if (string.Equals(existing.PushUrl, desiredPush, StringComparison.Ordinal)) return;
             if (desiredPush == null)
-            {
-                await ClearPushUrlAsync(repositoryPath, next, cancellationToken).ConfigureAwait(false);
-            }
+                await ClearPushUrlAsync(resolve, next, cancellationToken).ConfigureAwait(false);
             else
-            {
-                await SetPushUrlAsync(repositoryPath, next, desiredPush, cancellationToken).ConfigureAwait(false);
-            }
+                await SetPushUrlAsync(resolve, next, desiredPush, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception error) when (changed)
+        {
+            throw PartialChange(next, error);
         }
     }
 
     public Task RemoveAsync(
-        string repositoryPath,
+        ResolveRemoteCheckout resolve,
         string name,
         CancellationToken cancellationToken) =>
         RunRemoteCommandAsync(
-            repositoryPath,
+            resolve,
             ["remote", "remove", NormalizeName(name)],
             cancellationToken);
 
     private Task SetPushUrlAsync(
-        string repositoryPath,
+        ResolveRemoteCheckout resolve,
         string name,
         string pushUrl,
         CancellationToken cancellationToken) =>
         RunRemoteCommandAsync(
-            repositoryPath,
+            resolve,
             ["remote", "set-url", "--push", name, pushUrl],
             cancellationToken);
 
-    private async Task ClearPushUrlAsync(
-        string repositoryPath,
+    private Task ClearPushUrlAsync(
+        ResolveRemoteCheckout resolve,
         string name,
-        CancellationToken cancellationToken)
-    {
-        var paths = await GitRepositoryDiscovery
-            .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
-            .ConfigureAwait(false);
-        var result = await _gitCliService.ExecuteBufferedAsync(
+        CancellationToken cancellationToken) =>
+        RunRemoteCommandAsync(
+            resolve,
             ["config", "--unset-all", $"remote.{name}.pushurl"],
-            paths.WorkTreeDirectory,
-            validateExitCode: false,
-            cancellationToken).ConfigureAwait(false);
-        if (result.ExitCode is not (0 or 5))
-        {
-            throw new InvalidOperationException("Git could not clear the remote push URL.");
-        }
+            cancellationToken);
+
+    private async Task UndoAddAsync(ResolveRemoteCheckout resolve, string name, string fetch)
+    {
+        var paths = await resolve(CancellationToken.None).ConfigureAwait(false);
+        if (!await GitRemoteAddCheck.IsUnchangedAsync(paths.GitDirectory, name, fetch).ConfigureAwait(false))
+            throw new InvalidOperationException("The remote configuration changed. Cleanup was skipped.");
+
+        await RunRemoteCommandAsync(
+            resolve, ["config", "--local", "--remove-section", $"remote.{name}"], CancellationToken.None)
+            .ConfigureAwait(false);
     }
 
-    private async Task TryRemoveAsync(
-        string repositoryPath,
-        string name,
-        CancellationToken cancellationToken)
+    private static Exception PartialChange(string name, Exception error, Exception? rollback = null)
     {
-        try
-        {
-            await RemoveAsync(repositoryPath, name, cancellationToken).ConfigureAwait(false);
-        }
-        catch
-        {
-            // Preserve the original add failure.
-        }
+        var message = $"Remote '{name}' was partly changed. Reopen Manage remotes and review it before retrying. {error.Message}";
+        if (rollback != null) message += $" Cleanup failed. {rollback.Message}";
+        return error is OperationCanceledException cancelled
+            ? new OperationCanceledException(message, cancelled, cancelled.CancellationToken)
+            : new InvalidOperationException(message, error);
     }
 
     private static string NormalizeName(string name) =>
