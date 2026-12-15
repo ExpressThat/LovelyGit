@@ -1,3 +1,4 @@
+using ExpressThat.LovelyGit.Services.Git.Cli;
 using ExpressThat.LovelyGit.Services.Git.Reset;
 using ExpressThat.LovelyGit.Services.Git.WorkingTree.Models;
 
@@ -17,12 +18,13 @@ internal sealed class UndoLastCommitService
     }
 
     public async Task<HeadCommitMessageResponse> UndoAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         string expectedHeadHash,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var head = await _headMessages.GetAsync(repositoryPath, cancellationToken)
+        var paths = await resolve(cancellationToken).ConfigureAwait(false);
+        var head = await _headMessages.GetAsync(paths, cancellationToken)
             .ConfigureAwait(false);
         if (!string.Equals(head.Hash, expectedHeadHash.Trim(), StringComparison.OrdinalIgnoreCase))
         {
@@ -37,7 +39,8 @@ internal sealed class UndoLastCommitService
         }
 
         await _reset.UndoLastCommitAsync(
-                repositoryPath,
+                resolve,
+                paths,
                 head.Hash,
                 head.FirstParentHash,
                 cancellationToken)

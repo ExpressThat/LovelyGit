@@ -21,8 +21,8 @@ public sealed class WorkingTreeIndexDiscardTests
             CreateFile("tracked.txt", WorkingTreeChangeGroup.Unstaged),
             CreateFile("new.txt", WorkingTreeChangeGroup.Untracked),
         ];
-        var review = await WorkingTreeIndexService.ReviewDiscardAsync(repository.Path, files, CancellationToken.None);
-        await service.DiscardChangesAsync(repository.Path, files, CancellationToken.None, review);
+        var review = await WorkingTreeIndexService.ReviewDiscardAsync(TestCheckout.At(repository.Path), files, CancellationToken.None);
+        await service.DiscardChangesAsync(TestCheckout.At(repository.Path), files, CancellationToken.None, review);
 
         var status = await repository.GitCliService.ExecuteBufferedAsync(
             ["status", "--short"],
@@ -42,7 +42,7 @@ public sealed class WorkingTreeIndexDiscardTests
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             service.DiscardChangesAsync(
-                repository.Path,
+                TestCheckout.At(repository.Path),
                 [CreateFile("tracked.txt", WorkingTreeChangeGroup.Staged)],
                 CancellationToken.None));
 

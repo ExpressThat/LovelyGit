@@ -29,6 +29,9 @@ public partial class KnownGitRepositorysRepository
     internal Task WithVerifiedCheckoutAsync(Guid id, Func<ResolveSavedCheckout, Task> operation) =>
         WithCheckoutAsync(id, saved => operation(token => ResolveSavedAsync(saved, token)));
 
+    internal Task<T> WithVerifiedCheckoutAsync<T>(Guid id, Func<ResolveSavedCheckout, Task<T>> operation) =>
+        WithCheckoutAsync(id, saved => operation(token => ResolveSavedAsync(saved, token)));
+
     // Git can run several times for one edit. Resolve the original saved
     // checkout immediately before each step, including any compensating command.
     private async ValueTask<GitRepositoryPaths> ResolveSavedAsync(KnownGitRepository saved, CancellationToken token)
@@ -42,7 +45,14 @@ public partial class KnownGitRepositorysRepository
         return paths;
     }
 
-    private async Task WithCheckoutAsync(Guid id, Func<KnownGitRepository, Task> operation)
+    private Task WithCheckoutAsync(Guid id, Func<KnownGitRepository, Task> operation) =>
+        WithCheckoutAsync(id, async saved =>
+        {
+            await operation(saved).ConfigureAwait(false);
+            return true;
+        });
+
+    private async Task<T> WithCheckoutAsync<T>(Guid id, Func<KnownGitRepository, Task<T>> operation)
     {
         string key;
         KnownGitRepository saved;
@@ -62,7 +72,7 @@ public partial class KnownGitRepositorysRepository
 
         try
         {
-            await operation(saved).ConfigureAwait(false);
+            return await operation(saved).ConfigureAwait(false);
         }
         finally
         {

@@ -4,7 +4,7 @@ using ExpressThat.LovelyGit.Services.Git.WorkingTree.Models;
 
 namespace LovelyGit.Tests.Git.Reset;
 
-public sealed class GitResetCommandServiceTests
+public sealed partial class GitResetCommandServiceTests
 {
     [Theory]
     [InlineData(GitResetMode.Soft, "--soft", false)]
@@ -39,7 +39,7 @@ public sealed class GitResetCommandServiceTests
         using var repository = TemporaryGitRepository.Create();
 
         await repository.Service.ResetCurrentBranchToCommitAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             repository.FirstCommitHash,
             mode,
             CancellationToken.None);
@@ -58,7 +58,7 @@ public sealed class GitResetCommandServiceTests
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             repository.Service.ResetCurrentBranchToCommitAsync(
-                repository.Path,
+                TestCheckout.At(repository.Path),
                 repository.FirstCommitHash,
                 GitResetMode.Mixed,
                 CancellationToken.None));
@@ -80,7 +80,7 @@ public sealed class GitResetCommandServiceTests
                 new GitOperationService(new GitCliService()));
             await Assert.ThrowsAsync<ArgumentException>(() =>
                 service.ResetCurrentBranchToCommitAsync(
-                    directory.FullName,
+                    TestCheckout.At(directory.FullName),
                     "not-a-hash",
                     GitResetMode.Mixed,
                     CancellationToken.None));
@@ -103,7 +103,7 @@ public sealed class GitResetCommandServiceTests
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             repository.Service.ResetCurrentBranchToCommitAsync(
-                repository.Path,
+                TestCheckout.At(repository.Path),
                 repository.FirstCommitHash,
                 GitResetMode.Hard,
                 CancellationToken.None));
@@ -120,7 +120,7 @@ public sealed class GitResetCommandServiceTests
 
         await Assert.ThrowsAsync<GitOperationException>(() =>
             repository.Service.ResetCurrentBranchToCommitAsync(
-                repository.Path,
+                TestCheckout.At(repository.Path),
                 new string('f', 40),
                 GitResetMode.Mixed,
                 CancellationToken.None));
@@ -140,7 +140,7 @@ public sealed class GitResetCommandServiceTests
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             service.ResetCurrentBranchToCommitAsync(
-                missingPath,
+                TestCheckout.At(missingPath),
                 new string('0', 40),
                 GitResetMode.Hard,
                 cancellation.Token));
@@ -154,9 +154,12 @@ public sealed class GitResetCommandServiceTests
         using var repository = TemporaryGitRepository.Create();
         var index = File.ReadAllBytes(Path.Combine(repository.Path, ".git", "index"));
 
+        var resolve = TestCheckout.At(repository.Path);
+        var paths = await resolve(default);
         await Assert.ThrowsAsync<GitOperationException>(() =>
             repository.Service.UndoLastCommitAsync(
-                repository.Path,
+                resolve,
+                paths,
                 repository.FirstCommitHash,
                 repository.FirstCommitHash,
                 CancellationToken.None));
@@ -165,85 +168,4 @@ public sealed class GitResetCommandServiceTests
         Assert.Equal(index, File.ReadAllBytes(Path.Combine(repository.Path, ".git", "index")));
         Assert.Equal("after", File.ReadAllText(Path.Combine(repository.Path, "file.txt")));
     }
-
-    private sealed class TemporaryGitRepository : IDisposable
-    {
-        private static readonly RepositoryTemplate<ResetHashes> Template = new(
-            "lovelygit-reset-template-",
-            InitializeTemplate);
-        private readonly DirectoryInfo _directory;
-        private readonly GitCliService _git;
-
-        private TemporaryGitRepository(
-            DirectoryInfo directory,
-            GitCliService git,
-            ResetHashes hashes)
-        {
-            _directory = directory;
-            _git = git;
-            Path = directory.FullName;
-            FirstCommitHash = hashes.First;
-            SecondCommitHash = hashes.Second;
-            Service = new GitResetCommandService(new GitOperationService(git));
-        }
-
-        public string FirstCommitHash { get; }
-        public string HeadHash => ReadHeadHash(Path);
-        public string Path { get; }
-        public GitResetCommandService Service { get; }
-        public string SecondCommitHash { get; }
-
-        public static TemporaryGitRepository Create()
-        {
-            var (directory, hashes) = Template.CreateCopy("lovelygit-reset-");
-            var git = new GitCliService();
-            return new TemporaryGitRepository(directory, git, hashes);
-        }
-
-        private static ResetHashes InitializeTemplate(DirectoryInfo directory)
-        {
-            var git = new GitCliService();
-            InitializedRepositoryTemplate.CopyInto(directory);
-            File.WriteAllText(System.IO.Path.Combine(directory.FullName, "file.txt"), "before");
-            RunGit(git, directory.FullName, ["add", "file.txt"]);
-            RunGit(git, directory.FullName, ["commit", "-m", "Before"]);
-            var first = ReadHeadHash(directory.FullName);
-            File.WriteAllText(System.IO.Path.Combine(directory.FullName, "file.txt"), "after");
-            RunGit(git, directory.FullName, ["commit", "-am", "After"]);
-            return new ResetHashes(first, ReadHeadHash(directory.FullName));
-        }
-
-        private static string ReadHeadHash(string repositoryPath)
-        {
-            var gitDirectory = System.IO.Path.Combine(repositoryPath, ".git");
-            var head = File.ReadAllText(System.IO.Path.Combine(gitDirectory, "HEAD")).Trim();
-            if (!head.StartsWith("ref:", StringComparison.Ordinal)) return head;
-            var reference = head[4..].Trim().Replace('/', System.IO.Path.DirectorySeparatorChar);
-            return File.ReadAllText(System.IO.Path.Combine(gitDirectory, reference)).Trim();
-        }
-
-        public void Dispose()
-        {
-            foreach (var file in _directory.EnumerateFiles("*", SearchOption.AllDirectories))
-            {
-                file.Attributes = FileAttributes.Normal;
-            }
-
-            _directory.Delete(recursive: true);
-        }
-
-        public string RunGit(IReadOnlyList<string> arguments)
-        {
-            var result = _git.ExecuteBufferedAsync(arguments, Path).GetAwaiter().GetResult();
-            return result.ExitCode == 0 ? result.StandardOutput.Trim() : result.StandardError.Trim();
-        }
-
-        private static void RunGit(
-            GitCliService git,
-            string workingDirectory,
-            IReadOnlyList<string> arguments) =>
-            git.ExecuteBufferedAsync(arguments, workingDirectory).GetAwaiter().GetResult();
-    }
-
-    private readonly record struct ResetHashes(string First, string Second);
 }

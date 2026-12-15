@@ -38,13 +38,13 @@ public sealed class WorkingTreeDiscardReviewTests(ITestOutputHelper output)
         var files = Selection();
         var service = new WorkingTreeIndexService(new GitCliService());
         var target = Path.Combine(root, changed);
-        var review = await WorkingTreeIndexService.ReviewDiscardAsync(root, files, CancellationToken.None);
+        var review = await WorkingTreeIndexService.ReviewDiscardAsync(TestCheckout.At(root), files, CancellationToken.None);
         var stamp = File.GetLastWriteTimeUtc(target);
         File.WriteAllText(target, "late");
         File.SetLastWriteTimeUtc(target, stamp);
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            service.DiscardChangesAsync(root, files, CancellationToken.None, review));
+            service.DiscardChangesAsync(TestCheckout.At(root), files, CancellationToken.None, review));
 
         Assert.Contains("changed", error.Message);
         Assert.Equal("late", File.ReadAllText(target));
@@ -66,7 +66,7 @@ public sealed class WorkingTreeDiscardReviewTests(ITestOutputHelper output)
         Setup(root);
         var files = Selection();
         var service = new WorkingTreeIndexService(new GitCliService());
-        var review = await WorkingTreeIndexService.ReviewDiscardAsync(root, files, CancellationToken.None);
+        var review = await WorkingTreeIndexService.ReviewDiscardAsync(TestCheckout.At(root), files, CancellationToken.None);
         switch (change)
         {
             case "index":
@@ -89,7 +89,7 @@ public sealed class WorkingTreeDiscardReviewTests(ITestOutputHelper output)
         var index = Path.Combine(root, ".git", "index");
         var before = File.ReadAllBytes(index);
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            service.DiscardChangesAsync(root, files, CancellationToken.None, review));
+            service.DiscardChangesAsync(TestCheckout.At(root), files, CancellationToken.None, review));
 
         Assert.Contains("review", error.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(before, File.ReadAllBytes(index));
@@ -107,18 +107,18 @@ public sealed class WorkingTreeDiscardReviewTests(ITestOutputHelper output)
         File.Delete(target);
         var files = Selection();
         var service = new WorkingTreeIndexService(new GitCliService());
-        var review = await WorkingTreeIndexService.ReviewDiscardAsync(root, files, CancellationToken.None);
+        var review = await WorkingTreeIndexService.ReviewDiscardAsync(TestCheckout.At(root), files, CancellationToken.None);
         File.WriteAllText(target, "restored");
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            service.DiscardChangesAsync(root, files, CancellationToken.None, review));
+            service.DiscardChangesAsync(TestCheckout.At(root), files, CancellationToken.None, review));
         Assert.Contains("changed", error.Message);
         Assert.Equal("restored", File.ReadAllText(target));
         Assert.Equal("edit", File.ReadAllText(Path.Combine(root, "extra.txt")));
 
         File.Delete(target);
-        var next = await WorkingTreeIndexService.ReviewDiscardAsync(root, files, CancellationToken.None);
-        await service.DiscardChangesAsync(root, files, CancellationToken.None, next);
+        var next = await WorkingTreeIndexService.ReviewDiscardAsync(TestCheckout.At(root), files, CancellationToken.None);
+        await service.DiscardChangesAsync(TestCheckout.At(root), files, CancellationToken.None, next);
         Assert.Equal("base", File.ReadAllText(target));
         Assert.False(File.Exists(Path.Combine(root, "extra.txt")));
     }
@@ -148,10 +148,10 @@ public sealed class WorkingTreeDiscardReviewTests(ITestOutputHelper output)
         Setup(root);
         var files = Selection();
         var service = new WorkingTreeIndexService(new GitCliService());
-        var review = await WorkingTreeIndexService.ReviewDiscardAsync(root, files, CancellationToken.None);
+        var review = await WorkingTreeIndexService.ReviewDiscardAsync(TestCheckout.At(root), files, CancellationToken.None);
         File.WriteAllText(Path.Combine(root, ".gitignore"), "extra.txt\n");
         var failure = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            service.DiscardChangesAsync(root, files, CancellationToken.None, review));
+            service.DiscardChangesAsync(TestCheckout.At(root), files, CancellationToken.None, review));
         Assert.Contains("Tracked files were restored", failure.Message);
         Assert.Contains("Git left selected files in place", failure.Message);
         Assert.Equal("base", File.ReadAllText(Path.Combine(root, "tracked.txt")));
@@ -166,7 +166,7 @@ public sealed class WorkingTreeDiscardReviewTests(ITestOutputHelper output)
         Setup(root);
         Directory.Move(Path.Combine(root, ".git", "objects"), Path.Combine(root, "offline"));
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            WorkingTreeIndexService.ReviewDiscardAsync(root, Selection(), CancellationToken.None));
+            WorkingTreeIndexService.ReviewDiscardAsync(TestCheckout.At(root), Selection(), CancellationToken.None));
         Assert.Contains("unavailable", error.Message);
         Assert.Equal("edit", File.ReadAllText(Path.Combine(root, "tracked.txt")));
         Assert.Equal("edit", File.ReadAllText(Path.Combine(root, "extra.txt")));
@@ -183,7 +183,7 @@ public sealed class WorkingTreeDiscardReviewTests(ITestOutputHelper output)
         using (var stream = File.Create(file)) stream.SetLength(size);
         var files = Selection();
         var start = Stopwatch.GetTimestamp();
-        var review = await WorkingTreeIndexService.ReviewDiscardAsync(root, files, CancellationToken.None);
+        var review = await WorkingTreeIndexService.ReviewDiscardAsync(TestCheckout.At(root), files, CancellationToken.None);
         output.WriteLine($"Discard review of {size} bytes plus tracked edit: {Stopwatch.GetElapsedTime(start).TotalMilliseconds:F2} ms");
         using (var stream = File.OpenWrite(file))
         {
@@ -192,7 +192,7 @@ public sealed class WorkingTreeDiscardReviewTests(ITestOutputHelper output)
         }
         var service = new WorkingTreeIndexService(new GitCliService());
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            service.DiscardChangesAsync(root, files, CancellationToken.None, review));
+            service.DiscardChangesAsync(TestCheckout.At(root), files, CancellationToken.None, review));
         Assert.Contains("changed", error.Message);
         Assert.Equal("edit", File.ReadAllText(Path.Combine(root, "tracked.txt")));
         using var saved = File.OpenRead(file);

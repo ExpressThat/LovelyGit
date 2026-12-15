@@ -39,17 +39,8 @@ internal sealed class UndoLastCommitCommandResolver
                 throw new InvalidOperationException("RepositoryId is required.");
             }
 
-            var repository = await _repositories.FindByIdAsync(arguments.RepositoryId)
-                .ConfigureAwait(false);
-            if (string.IsNullOrWhiteSpace(repository?.Path))
-            {
-                throw new InvalidOperationException("Known repository not found.");
-            }
-
-            var result = await _undo.UndoAsync(
-                    repository.Path,
-                    arguments.ExpectedHeadHash,
-                    CancellationToken.None)
+            var result = await _repositories.WithVerifiedCheckoutAsync(arguments.RepositoryId, resolve =>
+                    _undo.UndoAsync(resolve, arguments.ExpectedHeadHash, CancellationToken.None))
                 .ConfigureAwait(false);
             return new CommandResponse<HeadCommitMessageResponse>
             {

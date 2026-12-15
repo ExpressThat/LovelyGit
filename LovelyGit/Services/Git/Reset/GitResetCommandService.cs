@@ -16,19 +16,18 @@ internal sealed class GitResetCommandService
     }
 
     public async Task ResetCurrentBranchToCommitAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         string commitHash,
         GitResetMode mode,
         CancellationToken cancellationToken)
     {
         var normalizedCommitHash = NormalizeCommitHash(commitHash);
         cancellationToken.ThrowIfCancellationRequested();
-        var paths = await GitRepositoryDiscovery
-            .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
-            .ConfigureAwait(false);
+        var paths = await resolve(cancellationToken).ConfigureAwait(false);
         var branchName = await EnsureResetAllowedAsync(paths, cancellationToken)
             .ConfigureAwait(false);
 
+        await resolve.RecheckAsync(paths, cancellationToken).ConfigureAwait(false);
         await _operations.ExecuteRequiredBufferedAsync(
             $"{FormatMode(mode)} reset {branchName}",
             BuildResetArguments(mode, normalizedCommitHash),
@@ -38,16 +37,15 @@ internal sealed class GitResetCommandService
     }
 
     public async Task UndoLastCommitAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
+        GitRepositoryPaths paths,
         string currentCommitHash,
         string parentCommitHash,
         CancellationToken cancellationToken)
     {
-        var paths = await GitRepositoryDiscovery
-            .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
-            .ConfigureAwait(false);
         var branchName = await EnsureResetAllowedAsync(paths, cancellationToken)
             .ConfigureAwait(false);
+        await resolve.RecheckAsync(paths, cancellationToken).ConfigureAwait(false);
         await _operations.ExecuteRequiredBufferedAsync(
             $"Undo last commit on {branchName}",
             [

@@ -35,8 +35,8 @@ public sealed class WorkingTreeSelectionTests
         WritePair(root, "edited");
         var group = tracked ? WorkingTreeChangeGroup.Unstaged : WorkingTreeChangeGroup.Untracked;
         var files = new[] { FileChange(Selected, group) };
-        var review = await WorkingTreeIndexService.ReviewDiscardAsync(root, files, CancellationToken.None);
-        await new WorkingTreeIndexService(_git).DiscardChangesAsync(root, files, CancellationToken.None, review);
+        var review = await WorkingTreeIndexService.ReviewDiscardAsync(TestCheckout.At(root), files, CancellationToken.None);
+        await new WorkingTreeIndexService(_git).DiscardChangesAsync(TestCheckout.At(root), files, CancellationToken.None, review);
 
         Assert.Equal("edited", File.ReadAllText(Path.Combine(root, Neighbor)));
         if (tracked) Assert.Equal("base", File.ReadAllText(Path.Combine(root, Selected)));
@@ -104,7 +104,7 @@ public sealed class WorkingTreeSelectionTests
             File.WriteAllText(Path.Combine(root, directory, "note"), "keep child");
         }
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            new WorkingTreeIndexService(_git).DiscardChangesAsync(root,
+            new WorkingTreeIndexService(_git).DiscardChangesAsync(TestCheckout.At(root),
                 [
                     FileChange(Neighbor, WorkingTreeChangeGroup.Unstaged),
                     FileChange(path, WorkingTreeChangeGroup.Untracked),
@@ -190,7 +190,7 @@ public sealed class WorkingTreeSelectionTests
         cancellation.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            new WorkingTreeIndexService(_git).DiscardChangesAsync(root,
+            new WorkingTreeIndexService(_git).DiscardChangesAsync(TestCheckout.At(root),
                 [
                     FileChange(Selected, WorkingTreeChangeGroup.Unstaged),
                     FileChange("extra.txt", WorkingTreeChangeGroup.Untracked),

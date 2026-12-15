@@ -18,7 +18,7 @@ public sealed class UndoLastCommitServiceTests
         await File.WriteAllTextAsync(Path.Combine(repository.Path, "undo.txt"), "unstaged later");
 
         var result = await CreateService(repository).UndoAsync(
-            repository.Path, undoneHash, CancellationToken.None);
+            TestCheckout.At(repository.Path), undoneHash, CancellationToken.None);
 
         Assert.Equal(repository.HeadCommitHash, await HeadAsync(repository));
         Assert.Equal("Undo me", result.Title);
@@ -38,7 +38,7 @@ public sealed class UndoLastCommitServiceTests
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             CreateService(repository).UndoAsync(
-                repository.Path, repository.HeadCommitHash, CancellationToken.None));
+                TestCheckout.At(repository.Path), repository.HeadCommitHash, CancellationToken.None));
 
         Assert.Contains("initial commit", error.Message, StringComparison.OrdinalIgnoreCase);
         await AssertUnchangedAsync(repository, state);
@@ -53,7 +53,7 @@ public sealed class UndoLastCommitServiceTests
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             CreateService(repository).UndoAsync(
-                repository.Path, repository.HeadCommitHash, CancellationToken.None));
+                TestCheckout.At(repository.Path), repository.HeadCommitHash, CancellationToken.None));
 
         Assert.Contains("HEAD changed", error.Message, StringComparison.Ordinal);
         await AssertUnchangedAsync(repository, state);
@@ -69,7 +69,7 @@ public sealed class UndoLastCommitServiceTests
         var detached = await CaptureAsync(repository);
 
         var detachedError = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            CreateService(repository).UndoAsync(repository.Path, head, CancellationToken.None));
+            CreateService(repository).UndoAsync(TestCheckout.At(repository.Path), head, CancellationToken.None));
         Assert.Contains("local branch", detachedError.Message, StringComparison.OrdinalIgnoreCase);
         await AssertUnchangedAsync(repository, detached);
 
@@ -77,7 +77,7 @@ public sealed class UndoLastCommitServiceTests
         await File.WriteAllTextAsync(Path.Combine(repository.Path, ".git", "MERGE_HEAD"), repository.HeadCommitHash);
         var operation = await CaptureAsync(repository);
         var operationError = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            CreateService(repository).UndoAsync(repository.Path, head, CancellationToken.None));
+            CreateService(repository).UndoAsync(TestCheckout.At(repository.Path), head, CancellationToken.None));
         Assert.Contains("active merge", operationError.Message, StringComparison.OrdinalIgnoreCase);
         await AssertUnchangedAsync(repository, operation);
     }
@@ -93,7 +93,7 @@ public sealed class UndoLastCommitServiceTests
             new GitResetCommandService(new GitOperationService(new GitCliService())));
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            service.UndoAsync(missingPath, new string('0', 40), cancellation.Token));
+            service.UndoAsync(TestCheckout.At(missingPath), new string('0', 40), cancellation.Token));
 
         Assert.False(Directory.Exists(missingPath));
     }

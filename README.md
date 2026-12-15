@@ -25,7 +25,9 @@ After each selection, the diff reloads from the index. A partly staged file cont
 
 LovelyGit checks the selected text, positions and line endings against a fresh comparison. If the selection no longer matches, use **Retry** to reload the diff, then select the lines again. An invalid line stops the entire hunk. Include the adjacent final newline change if the two lines would otherwise run together. Use whole-file staging for binary files, non-UTF-8 text and symbolic links.
 
-While a commit or remote operation is running, wait for it to finish before staging or unstaging in the same checkout. You can keep working in another repository.
+While a commit or remote operation is running, wait for it to finish before staging, unstaging, discarding files, resetting the branch or undoing the last commit in the same checkout. You can keep working in another repository.
+
+When discarding a mix of tracked and untracked files, LovelyGit restores the tracked files first. If the folder disappears or a different checkout takes its place, LovelyGit stops before the next Git command. Reconnect the original folder and review the remaining changes before retrying.
 
 ### Resume a commit draft
 

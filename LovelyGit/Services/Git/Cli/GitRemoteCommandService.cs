@@ -1,9 +1,6 @@
-using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 using ExpressThat.LovelyGit.Services.NativeMessaging.CommandResolvers.WorkingTree;
 
 namespace ExpressThat.LovelyGit.Services.Git.Cli;
-
-internal delegate ValueTask<GitRepositoryPaths> ResolveSavedCheckout(CancellationToken cancellationToken);
 
 internal sealed partial class GitRemoteCommandService
 {

@@ -13,6 +13,13 @@ internal sealed class HeadCommitMessageService
         var paths = await GitRepositoryDiscovery
             .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
             .ConfigureAwait(false);
+        return await GetAsync(paths, cancellationToken).ConfigureAwait(false);
+    }
+
+    internal async Task<HeadCommitMessageResponse> GetAsync(
+        GitRepositoryPaths paths,
+        CancellationToken cancellationToken)
+    {
         var objectFormat = await GitRepositoryDiscovery
             .ReadObjectFormatAsync(paths.GitDirectory, cancellationToken)
             .ConfigureAwait(false);

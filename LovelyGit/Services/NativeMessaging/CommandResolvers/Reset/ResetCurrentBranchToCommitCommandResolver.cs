@@ -35,21 +35,12 @@ internal sealed class ResetCurrentBranchToCommitCommandResolver
             return Respond(command, false, "RepositoryId is required.");
         }
 
-        var repository = await _knownRepositories
-            .FindByIdAsync(arguments.RepositoryId)
-            .ConfigureAwait(false);
-        if (string.IsNullOrWhiteSpace(repository?.Path))
-        {
-            return Respond(command, false, "Known repository not found.");
-        }
-
         try
         {
-            await _resetCommands.ResetCurrentBranchToCommitAsync(
-                repository.Path,
-                arguments.CommitHash,
-                arguments.ResetMode,
-                CancellationToken.None).ConfigureAwait(false);
+            await _knownRepositories.WithVerifiedCheckoutAsync(arguments.RepositoryId, resolve =>
+                _resetCommands.ResetCurrentBranchToCommitAsync(
+                    resolve, arguments.CommitHash, arguments.ResetMode, CancellationToken.None))
+                .ConfigureAwait(false);
             return Respond(command, true);
         }
         catch (Exception exception)

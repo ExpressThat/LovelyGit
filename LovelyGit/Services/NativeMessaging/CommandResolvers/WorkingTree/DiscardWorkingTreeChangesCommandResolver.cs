@@ -38,12 +38,12 @@ internal sealed class DiscardWorkingTreeChangesCommandResolver
 
         try
         {
-            var repository = await _knownRepositories.FindByIdAsync(command.Arguments.RepositoryId);
-            if (string.IsNullOrWhiteSpace(repository.Path)) return Failure(command, "Known repository not found.");
+            var args = command.Arguments;
             if (command.CommandType == NativeMessageType.ReviewWorkingTreeDiscard)
             {
-                var review = await WorkingTreeIndexService.ReviewDiscardAsync(
-                    repository.Path, command.Arguments.Files, CancellationToken.None).ConfigureAwait(false);
+                var review = await _knownRepositories.WithVerifiedCheckoutAsync(args.RepositoryId, resolve =>
+                        WorkingTreeIndexService.ReviewDiscardAsync(resolve, args.Files, CancellationToken.None))
+                    .ConfigureAwait(false);
                 return new CommandResponse<DiscardReviewResponse>
                 {
                     CommandUniqueId = command.CommandUniqueId,
@@ -55,9 +55,9 @@ internal sealed class DiscardWorkingTreeChangesCommandResolver
 
             if (command.CommandType != NativeMessageType.DiscardWorkingTreeChanges)
                 return Failure(command, "Unexpected discard command.");
-            await _workingTreeIndexService
-                .DiscardChangesAsync(repository.Path, command.Arguments.Files, CancellationToken.None,
-                    command.Arguments.ExpectedReview)
+            await _knownRepositories.WithVerifiedCheckoutAsync(args.RepositoryId, resolve =>
+                    _workingTreeIndexService.DiscardChangesAsync(
+                        resolve, args.Files, CancellationToken.None, args.ExpectedReview))
                 .ConfigureAwait(false);
             return Success(command);
         }
