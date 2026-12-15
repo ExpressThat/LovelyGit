@@ -8,7 +8,7 @@ using LovelyGit.Tests.Git.Cli;
 
 namespace LovelyGit.Tests.NativeMessaging;
 
-[Collection(PerformanceTestCollection.Name)]
+[Collection(SavedCheckoutCollection.Name)]
 public sealed class SavedBranchEditTests
 {
     [Theory]
@@ -22,7 +22,7 @@ public sealed class SavedBranchEditTests
     {
         using var fixture = new KnownRepositoryFixture();
         using var repository = action is "push" or "delete remote"
-            ? TemporaryRemoteGitRepository.Create()
+            ? TemporaryRemoteGitRepository.CreateForRefTransfers()
             : TemporaryRemoteGitRepository.CreateForLocalBranches();
         var root = repository.ClonePath;
         var git = Path.Combine(root, ".git");

@@ -1,5 +1,6 @@
 using LovelyGit.Tests.Data;
 using LovelyGit.Tests.Git;
+using LovelyGit.Tests.Git.WorkingTree;
 using Xunit.Abstractions;
 using Xunit.Sdk;
 
@@ -26,15 +27,17 @@ public sealed class BackendCollectionOrdererTests
         var assembly = new TestAssembly(Reflector.Wrap(GetType().Assembly));
         var shell = new TestCollection(assembly, null, GitShellIntegrationCollection.Name);
         var saved = new TestCollection(assembly, null, SavedCheckoutCollection.Name);
+        var watchers = new TestCollection(assembly, null, WorkingTreeLocationTests.CollectionName);
         var ordinary = new TestCollection(assembly, null, "Ordinary");
         var timing = new TestCollection(assembly, null, PerformanceTestCollection.Name);
         var orderer = new BackendCollectionOrderer();
 
-        var ordered = orderer.OrderTestCollections([ordinary, timing, saved, shell]).ToList();
+        var ordered = orderer.OrderTestCollections([ordinary, timing, watchers, saved, shell]).ToList();
 
         Assert.Same(shell, ordered[0]);
         Assert.Same(saved, ordered[1]);
-        Assert.Equal(4, ordered.Count);
+        Assert.Same(watchers, ordered[2]);
+        Assert.Equal(5, ordered.Count);
         Assert.Contains(ordinary, ordered);
         Assert.Contains(timing, ordered);
     }

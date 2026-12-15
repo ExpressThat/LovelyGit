@@ -7,8 +7,11 @@ using LovelyGit.Tests.Git.Cli;
 
 namespace LovelyGit.Tests.Git.WorkingTree;
 
+[Collection(CollectionName)]
 public sealed partial class WorkingTreeLocationTests
 {
+    internal const string CollectionName = "Working tree location notifications";
+
     [Fact]
     public async Task NotificationsCarryTheOwningRepositoryAcrossTabSwitches()
     {

@@ -22,7 +22,7 @@ public sealed class SavedTagEditTests
     public async Task FailedTransferReleasesTheReservationAndPreservesBothTags(NativeMessageType action)
     {
         using var fixture = new KnownRepositoryFixture();
-        using var repo = TemporaryRemoteGitRepository.CreateForTagTransfers();
+        using var repo = TemporaryRemoteGitRepository.CreateForRefTransfers();
         var store = fixture.Repositories;
         var saved = await store.RegisterAsync(repo.ClonePath);
         var git = Path.Combine(repo.ClonePath, ".git");
@@ -68,7 +68,7 @@ public sealed class SavedTagEditTests
     public async Task TagEditsWaitForCommitAndCanRetryWhenCheckoutIsFree(NativeMessageType action)
     {
         using var fixture = new KnownRepositoryFixture();
-        using var repo = TemporaryRemoteGitRepository.CreateForTagTransfers();
+        using var repo = TemporaryRemoteGitRepository.CreateForRefTransfers();
         var root = repo.ClonePath;
         var git = Path.Combine(root, ".git");
         var store = fixture.Repositories;
@@ -111,8 +111,8 @@ public sealed class SavedTagEditTests
     public async Task MissingOrReplacedCheckoutReturnsRecoverableErrorsWithoutChangingEitherCopy()
     {
         using var fixture = new KnownRepositoryFixture();
-        using var repo = TemporaryRemoteGitRepository.CreateForTagTransfers();
-        using var other = TemporaryRemoteGitRepository.CreateForTagTransfers();
+        using var repo = TemporaryRemoteGitRepository.CreateForRefTransfers();
+        using var other = TemporaryRemoteGitRepository.CreateForRefTransfers();
         var root = repo.ClonePath;
         var head = repo.Head(root);
         var store = fixture.Repositories;

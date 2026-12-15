@@ -1,3 +1,4 @@
+using ExpressThat.LovelyGit.Services.Git.WorkingTree;
 using LovelyGit.Tests.Git.Cli;
 
 namespace LovelyGit.Tests.Git;
@@ -5,7 +6,7 @@ namespace LovelyGit.Tests.Git;
 public sealed class RepositoryTemplateTests
 {
     [Fact]
-    public void DivergedCopiesTargetTheirOwnBareRemoteAndPreserveTheCommonSeed()
+    public async Task DivergedCopiesTargetTheirOwnBareRemoteAndPreserveTheCommonSeed()
     {
         using var divergent = TemporaryRemoteGitRepository.CreateDiverged();
         using var clean = TemporaryRemoteGitRepository.Create();
@@ -17,6 +18,12 @@ public sealed class RepositoryTemplateTests
         Assert.NotEqual(clean.Head(clean.BarePath), divergent.Head(divergent.BarePath));
         Assert.Equal("initial", File.ReadAllText(Path.Combine(clean.ClonePath, "local.txt")));
         Assert.Equal("local change", File.ReadAllText(Path.Combine(divergent.ClonePath, "local.txt")));
+        Assert.Equal("initial", File.ReadAllText(Path.Combine(divergent.ClonePath, "remote.txt")));
+        var local = await new HeadCommitMessageService().GetAsync(divergent.ClonePath, default);
+        var tracking = File.ReadAllText(Path.Combine(
+            divergent.ClonePath, ".git", "refs", "remotes", "origin", "master")).Trim();
+        Assert.Equal(local.FirstParentHash, tracking);
+        Assert.NotEqual(divergent.Head(divergent.BarePath), tracking);
     }
 
     [Theory]

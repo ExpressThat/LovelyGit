@@ -98,3 +98,25 @@ These Windows samples used the official Debug gate. The tag columns sum VSTest d
 | Single commit seed, 1,757 tests | 5.49 s | 4.35 s | 57.47 s | 65.09 s |
 
 The tag tests share one immutable testhost seed with a working tree and bare origin. Each test gets an independent copy. Including a second updater checkout and eight extra commits slowed the saved tests without exercising another tag outcome. The smaller fixture retains real transfers, separate destinations, signing and the native object check. Assertions read loose and packed tags directly. The reduced total for tag tests did not materially change the full gate, where Git shell tests still finished last among the parallel collections.
+
+## Remote transfers and watcher scheduling
+
+**Overlap watcher checks and trim Git setup in the backend suite** follows `da72b26a`.
+
+Six branch edits with private databases now run with the saved checkout collection. They had occupied 2.08–2.14 s of the exclusive benchmark phase. Bisect reads, input checks, cancellation and remote configuration can run alongside other tests. The nested shell workflows still run sequentially. Allocation and timing tests keep exclusive access to the process.
+
+The first trial left the working tree location suite in random order. In one run it started at 25.30 s and delayed the exclusive phase until 38.66 s. The orderer now starts those waits early. All watcher timeouts, event assertions and cancellation checks are unchanged.
+
+Simple ref transfers use the single-commit bare remote. The diverged fixture imports two independent commits on top of the same files. It records the tracking ref before divergence and imports the unseen commit directly into the bare repository, saving the updater copy and its setup push. A fixture test checks the local parent, stale tracking ref, distinct remote tip, URLs and working files. The push and pull tests still use real Git for rebase, fast-forward rejection and both outcomes of force-with-lease.
+
+| Windows Debug | Watcher start–end | Five transfers | Shell end | VSTest | Complete gate |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Before 1 | 1.53–15.62 s | 8.40 s | 37.45 s | 56.38 s | 65.84 s |
+| Before 2 | 15.33–28.84 s | 9.69 s | 38.52 s | 57.47 s | 65.09 s |
+| Split collections 1 | 1.92–16.09 s | 9.77 s | 36.85 s | 54.23 s | 83.17 s |
+| Split collections 2 | 25.30–38.66 s | 9.82 s | 36.76 s | 56.13 s | 64.05 s |
+| Final 1 | 1.52–15.83 s | 7.14 s | 35.40 s | 52.98 s | 64.31 s |
+| Final 2 | 1.50–15.48 s | 7.61 s | 34.95 s | 51.90 s | 59.37 s |
+| Final 3 | 1.52–15.62 s | 7.88 s | 35.20 s | 52.70 s | 60.28 s |
+
+Watcher and shell timestamps are relative to VSTest launch. The five transfer times are summed test durations. All 1,757 cases passed. Comparing TRX names and arguments after accounting for the two class splits found zero missing or additional cases. The wrapper includes build and cleanup, which varied by run. The complete gate can still exceed 60 s and the local measurements do not predict hosted runner times. The fixture changes retain one immutable divergent seed per testhost and require no extra workers or application caches.

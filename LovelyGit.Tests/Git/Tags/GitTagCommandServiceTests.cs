@@ -73,7 +73,7 @@ public sealed class GitTagCommandServiceTests
     [Fact]
     public async Task PushTagAsync_PushesTagToRemote()
     {
-        using var repository = TemporaryRemoteGitRepository.CreateForTagTransfers();
+        using var repository = TemporaryRemoteGitRepository.CreateForRefTransfers();
         var tagService = new GitTagCommandService(new GitOperationService(repository.GitCliService));
         var head = repository.Head(repository.ClonePath);
         var checkout = TestCheckout.At(repository.ClonePath);
@@ -101,7 +101,7 @@ public sealed class GitTagCommandServiceTests
     [Fact]
     public async Task DeleteRemoteTagAsync_DeletesRemoteTagAndPreservesLocalTag()
     {
-        using var repository = TemporaryRemoteGitRepository.CreateForTagTransfers();
+        using var repository = TemporaryRemoteGitRepository.CreateForRefTransfers();
         var tagService = new GitTagCommandService(new GitOperationService(repository.GitCliService));
         var head = repository.Head(repository.ClonePath);
         var checkout = TestCheckout.At(repository.ClonePath);
