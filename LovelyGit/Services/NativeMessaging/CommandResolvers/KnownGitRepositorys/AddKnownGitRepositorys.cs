@@ -55,19 +55,7 @@ namespace ExpressThat.LovelyGit.Services.NativeMessaging.CommandResolvers.KnownR
                 };
             }
 
-            var existingRepository = await _knownGitRepositorysRepository.FindByPathAsync(repositoryPath);
-            if (existingRepository != null)
-            {
-                return CreateSuccessResponse(command, existingRepository);
-            }
-
-            var repository = await _knownGitRepositorysRepository.AddAsync(new KnownGitRepository
-            {
-                Id = Guid.NewGuid(),
-                Name = new DirectoryInfo(repositoryPath).Name,
-                Path = repositoryPath,
-            });
-
+            var repository = await _knownGitRepositorysRepository.RegisterAsync(repositoryPath);
             return CreateSuccessResponse(command, repository);
         }
 

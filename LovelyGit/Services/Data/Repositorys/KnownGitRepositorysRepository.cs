@@ -7,6 +7,7 @@ namespace ExpressThat.LovelyGit.Services.Data.Repositorys
     {
         private readonly AppDbContext _appDbContext;
         private readonly KnownGitRepositoryOrderRepository _orderRepository;
+        private readonly SemaphoreSlim _registrationGate = new(1, 1);
 
         public KnownGitRepositorysRepository(
             AppDbContext appDbContext,
@@ -22,10 +23,43 @@ namespace ExpressThat.LovelyGit.Services.Data.Repositorys
             return await _orderRepository.ApplyOrderAsync(repositories);
         }
 
-        public async Task<KnownGitRepository> AddAsync(KnownGitRepository repository)
+        public Task<KnownGitRepository> AddAsync(KnownGitRepository repository) =>
+            RegisterAsync(repository.Path, repository);
+
+        public Task<KnownGitRepository> RegisterAsync(string path) => RegisterAsync(path, null);
+
+        private async Task<KnownGitRepository> RegisterAsync(string? path, KnownGitRepository? requested)
         {
-            var pathKey = CreatePathKey(repository.Path);
-            var existingPath = await _appDbContext.KnownGitRepositoryPaths.FindByIdAsync(pathKey);
+            ArgumentException.ThrowIfNullOrWhiteSpace(path);
+            var pathKey = CreatePathKey(path);
+            // Multiple native commands can finish together. Serialize the lookup,
+            // insert and order update, including removals of that same tab.
+            await _registrationGate.WaitAsync();
+            try
+            {
+                var existing = await FindByPathKeyAsync(pathKey);
+                if (existing != null)
+                {
+                    return existing;
+                }
+
+                var repository = requested ?? new KnownGitRepository
+                {
+                    Id = Guid.NewGuid(),
+                    Name = new DirectoryInfo(path).Name,
+                    Path = path,
+                };
+                await InsertAsync(repository, pathKey);
+                return repository;
+            }
+            finally
+            {
+                _registrationGate.Release();
+            }
+        }
+
+        private async Task InsertAsync(KnownGitRepository repository, string pathKey)
+        {
             using var transaction = _appDbContext.BeginTransaction();
             using var transactionRetention = BLiteTransactionRetention.Track(transaction);
             await _appDbContext.KnownGitRepositorys.InsertAsync(repository, transaction);
@@ -34,21 +68,25 @@ namespace ExpressThat.LovelyGit.Services.Data.Repositorys
                 Id = pathKey,
                 RepositoryId = repository.Id,
             };
-            if (existingPath == null)
-            {
-                await _appDbContext.KnownGitRepositoryPaths.InsertAsync(pathEntry, transaction);
-            }
-            else
-            {
-                await _appDbContext.KnownGitRepositoryPaths.UpdateAsync(pathEntry, transaction);
-            }
+            await _appDbContext.KnownGitRepositoryPaths.InsertAsync(pathEntry, transaction);
             await _appDbContext.SaveChangesAsync(transaction);
             await _orderRepository.AppendRepositoryAsync(repository.Id);
-
-            return repository;
         }
 
         public async Task RemoveAsync(Guid repositoryId)
+        {
+            await _registrationGate.WaitAsync();
+            try
+            {
+                await RemoveCoreAsync(repositoryId);
+            }
+            finally
+            {
+                _registrationGate.Release();
+            }
+        }
+
+        private async Task RemoveCoreAsync(Guid repositoryId)
         {
             var repository = await TryFindByIdAsync(repositoryId);
             var pathKey = repository?.Path is { } path ? CreatePathKey(path) : null;

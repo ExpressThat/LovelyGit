@@ -7,9 +7,11 @@ public partial class KnownGitRepositorysRepository
     private const string CompletePathIndexId = "$complete-v1";
     private readonly SemaphoreSlim _pathIndexGate = new(1, 1);
 
-    public async Task<KnownGitRepository?> FindByPathAsync(string repositoryPath)
+    public Task<KnownGitRepository?> FindByPathAsync(string repositoryPath) =>
+        FindByPathKeyAsync(CreatePathKey(repositoryPath));
+
+    private async Task<KnownGitRepository?> FindByPathKeyAsync(string pathKey)
     {
-        var pathKey = CreatePathKey(repositoryPath);
         var indexed = await FindIndexedByPathAsync(pathKey);
         if (indexed.Repository != null)
         {

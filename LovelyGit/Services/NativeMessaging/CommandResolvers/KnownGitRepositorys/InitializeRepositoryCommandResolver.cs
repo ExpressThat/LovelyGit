@@ -43,12 +43,7 @@ internal sealed class InitializeRepositoryCommandResolver :
                     command.Arguments.InitialBranchName,
                     CancellationToken.None)
                 .ConfigureAwait(false);
-            var repository = await _knownRepositories.AddAsync(new KnownGitRepository
-            {
-                Id = Guid.NewGuid(),
-                Name = new DirectoryInfo(path).Name,
-                Path = path,
-            }).ConfigureAwait(false);
+            var repository = await _knownRepositories.RegisterAsync(path).ConfigureAwait(false);
             return new CommandResponse<KnownGitRepository>
             {
                 CommandUniqueId = command.CommandUniqueId,

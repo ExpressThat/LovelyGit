@@ -74,7 +74,7 @@ internal sealed class ManageWorktreeCommandResolver : CommandResponder<ManageWor
             case WorktreeMutationAction.Open:
                 var openTarget = await ValidateAsync(repositoryPath, arguments, allowCurrent: true)
                     .ConfigureAwait(false);
-                return await RegisterAsync(openTarget).ConfigureAwait(false);
+                return await _repositories.RegisterAsync(openTarget).ConfigureAwait(false);
             case WorktreeMutationAction.Reveal:
                 await _reveal.RevealAsync(
                     await ValidateAsync(repositoryPath, arguments, allowCurrent: true)
@@ -124,22 +124,6 @@ internal sealed class ManageWorktreeCommandResolver : CommandResponder<ManageWor
             arguments.WorktreePath,
             allowCurrent,
             CancellationToken.None);
-
-    private async Task<KnownGitRepository> RegisterAsync(string path)
-    {
-        var existing = await _repositories.FindByPathAsync(path).ConfigureAwait(false);
-        if (existing != null)
-        {
-            return existing;
-        }
-
-        return await _repositories.AddAsync(new KnownGitRepository
-        {
-            Id = Guid.NewGuid(),
-            Name = new DirectoryInfo(path).Name,
-            Path = path,
-        }).ConfigureAwait(false);
-    }
 
     private static CommandResponseBase Failure(
         NativeCommand<ManageWorktreeCommandArguments> command,

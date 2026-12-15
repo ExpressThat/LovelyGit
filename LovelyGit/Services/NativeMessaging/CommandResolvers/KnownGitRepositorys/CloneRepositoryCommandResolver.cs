@@ -50,15 +50,7 @@ internal sealed class CloneRepositoryCommandResolver : CommandResponder<CloneRep
                     progress => SendProgress(arguments.OperationId, progress),
                     CancellationToken.None)
                 .ConfigureAwait(false);
-            var existing = await _knownRepositories.FindByPathAsync(repositoryPath)
-                .ConfigureAwait(false);
-            var repository = existing ?? await _knownRepositories.AddAsync(new KnownGitRepository
-            {
-                Id = Guid.NewGuid(),
-                Name = new DirectoryInfo(repositoryPath).Name,
-                Path = repositoryPath,
-            }).ConfigureAwait(false);
-
+            var repository = await _knownRepositories.RegisterAsync(repositoryPath).ConfigureAwait(false);
             return new CommandResponse<KnownGitRepository>
             {
                 CommandUniqueId = command.CommandUniqueId,
