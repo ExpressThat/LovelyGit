@@ -1,15 +1,65 @@
 // @vitest-environment jsdom
 
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { WorkingTreeChangedFile } from "@/generated/types";
 import {
+	BulkIndexActions,
 	fileKey,
 	selectedStashPaths,
 	WorkingChangesHeader,
+	WorkingChangesSkeleton,
 } from "./WorkingChangesPanelParts";
 
 describe("WorkingChangesHeader", () => {
+	it("announces the count as one phrase while edits arrive and disappear", () => {
+		const counts = (totalCount: number) => (
+			<WorkingChangesHeader
+				totalCount={totalCount}
+				isLoading={false}
+				onRefresh={vi.fn()}
+			/>
+		);
+		const view = render(counts(0));
+		const status = screen.getByRole("status");
+		expect(status).toHaveAttribute("aria-atomic", "true");
+		expect(status).toHaveAttribute("aria-live", "polite");
+		expect(status).toHaveTextContent(/^0 changed files$/);
+		view.rerender(counts(1));
+		expect(status).toHaveTextContent(/^1 changed file$/);
+		view.rerender(counts(2));
+		expect(status).toHaveTextContent(/^2 changed files$/);
+	});
+	it("exposes a loading message without relying on motion", () => {
+		render(<WorkingChangesSkeleton />);
+		expect(screen.getByRole("status")).toHaveTextContent(
+			"Loading working changes",
+		);
+	});
+	it("blocks index changes while busy and allows only the available action on retry", () => {
+		const onStageAll = vi.fn();
+		const onUnstageAll = vi.fn();
+		const controls = (busy: boolean) => (
+			<BulkIndexActions
+				canStage
+				canUnstage={false}
+				isBusy={busy}
+				onStageAll={onStageAll}
+				onUnstageAll={onUnstageAll}
+			/>
+		);
+		const view = render(controls(true));
+		const stage = screen.getByRole("button", { name: "Stage all" });
+		const unstage = screen.getByRole("button", { name: "Unstage all" });
+		fireEvent.click(stage);
+		fireEvent.click(unstage);
+		expect(onStageAll).not.toHaveBeenCalled();
+		expect(onUnstageAll).not.toHaveBeenCalled();
+		view.rerender(controls(false));
+		expect(unstage).toBeDisabled();
+		fireEvent.click(stage);
+		expect(onStageAll).toHaveBeenCalledTimes(1);
+	});
 	it("disables refresh while a working-tree scan is active", () => {
 		render(
 			<WorkingChangesHeader isLoading onRefresh={vi.fn()} totalCount={1_800} />,

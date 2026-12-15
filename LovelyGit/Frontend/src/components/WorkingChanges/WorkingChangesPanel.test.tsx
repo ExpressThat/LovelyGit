@@ -148,7 +148,7 @@ describe("WorkingChangesPanel optimistic index state", () => {
 		view.rerender(<WorkingChangesPanel {...props} changes={emptyResponse()} />);
 		await act(async () => refresh.resolve());
 		view.rerender(<WorkingChangesPanel {...props} changes={response()} />);
-		expect(screen.getByText("1 changed files")).toBeVisible();
+		expect(screen.getByText("1 changed file")).toBeVisible();
 	});
 
 	it("releases a stash preview when authoritative refresh fails", async () => {
@@ -173,10 +173,10 @@ describe("WorkingChangesPanel optimistic index state", () => {
 
 		refresh.reject(new Error("refresh unavailable"));
 		await waitFor(() =>
-			expect(screen.getByText("1 changed files")).toBeVisible(),
+			expect(screen.getByText("1 changed file")).toBeVisible(),
 		);
 		view.rerender(<WorkingChangesPanel {...props} changes={response()} />);
-		expect(screen.getByText("1 changed files")).toBeVisible();
+		expect(screen.getByText("1 changed file")).toBeVisible();
 	});
 });
 

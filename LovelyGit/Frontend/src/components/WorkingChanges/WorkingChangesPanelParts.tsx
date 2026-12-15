@@ -11,10 +11,11 @@ import type {
 
 export function WorkingChangesSkeleton() {
 	return (
-		<div className="space-y-3 p-4">
-			<div className="h-4 w-36 animate-pulse rounded bg-muted" />
-			<div className="h-24 animate-pulse rounded bg-muted" />
-			<div className="h-32 animate-pulse rounded bg-muted" />
+		<div className="space-y-3 p-4" role="status">
+			<span className="sr-only">Loading working changes…</span>
+			<div className="h-4 w-36 animate-pulse motion-reduce:animate-none rounded bg-muted" />
+			<div className="h-24 animate-pulse motion-reduce:animate-none rounded bg-muted" />
+			<div className="h-32 animate-pulse motion-reduce:animate-none rounded bg-muted" />
 		</div>
 	);
 }
@@ -35,8 +36,13 @@ export function WorkingChangesHeader({
 	return (
 		<div className="flex items-center justify-between gap-3">
 			<div>
-				<div className="font-semibold text-foreground">
-					{totalCount} changed files
+				<div
+					className="font-semibold text-foreground"
+					role="status"
+					aria-atomic="true"
+					aria-live="polite"
+				>
+					{totalCount} changed {totalCount === 1 ? "file" : "files"}
 				</div>
 				<div className="text-xs text-muted-foreground">
 					{isStatusComplete
@@ -48,7 +54,7 @@ export function WorkingChangesHeader({
 				{actions}
 				<button
 					aria-label="Refresh working changes"
-					className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50"
+					className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
 					disabled={isLoading}
 					onClick={() => {
 						void Promise.resolve(onRefresh()).catch(() => undefined);
@@ -57,7 +63,9 @@ export function WorkingChangesHeader({
 				>
 					<RefreshCw
 						aria-hidden="true"
-						className={isLoading ? "animate-spin" : ""}
+						className={
+							isLoading ? "animate-spin motion-reduce:animate-none" : ""
+						}
 						size={14}
 					/>
 				</button>
@@ -115,7 +123,7 @@ export function ActionButton({
 	return (
 		<button
 			aria-label={ariaLabel}
-			className="inline-flex h-7 items-center gap-1.5 rounded-md border bg-background px-2 text-xs font-medium text-foreground hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-40"
+			className="inline-flex h-7 items-center gap-1.5 rounded-md border bg-background px-2 text-xs font-medium text-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40"
 			disabled={disabled}
 			onClick={onClick}
 			ref={buttonRef}

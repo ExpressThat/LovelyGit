@@ -75,6 +75,7 @@ matrix above.
 
 ### Working Changes Panel
 
+- [Repository recovery and live counts](docs/audits/recovery-and-working-changes.md) records the December 2026 WebView2 checks and the outstanding reverse keyboard navigation check.
 - Verified 40 staged plus 58 unstaged files at 1440×1000, 1100×760, and
   900×600.
 - Verified merge-in-progress presentation with one conflict, 30 staged files,
