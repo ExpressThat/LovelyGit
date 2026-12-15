@@ -25,3 +25,18 @@ export async function expectFits(element: HTMLElement) {
 		);
 	});
 }
+
+export async function expectFullyVisible(element: HTMLElement) {
+	await waitFor(async () => {
+		await expect(element).toBeVisible();
+		for (
+			let current: HTMLElement | null = element;
+			current;
+			current = current.parentElement
+		) {
+			if (getComputedStyle(current).opacity !== "1") {
+				throw new Error("Waiting for the text transition to finish");
+			}
+		}
+	});
+}

@@ -3,13 +3,11 @@ import type {
 	WorkingTreeChangedFile,
 	WorkingTreeChangesResponse,
 } from "@/generated/types";
-import { useSetting } from "@/lib/settings/settingsStore";
+import { useCommitComposer } from "./useCommitComposer";
 import { discardWorkingChanges } from "./WorkingChangesDiscardCommand";
 import { ignoreWorkingTreePath } from "./WorkingChangesIgnoreCommand";
 import {
-	commitStagedChanges,
 	type IndexCommandType,
-	loadHeadCommitMessage,
 	runIndexCommand,
 } from "./WorkingChangesPanelCommands";
 import { fileKey } from "./WorkingChangesPanelParts";
@@ -31,24 +29,18 @@ export function useWorkingChangesPanelActions({
 	repositoryId: string;
 	setOptimisticChanges: (changes: WorkingTreeChangesResponse | null) => void;
 }) {
-	const signCommitsByDefault = useSetting("SignCommitsByDefault");
 	const [selectedKeys, setSelectedKeys] = useState<Set<string>>(
 		() => new Set(),
 	);
 	const [actionError, setActionError] = useState<string | null>(null);
 	const [isMutating, setIsMutating] = useState(false);
-	const [commitTitle, setCommitTitle] = useState("");
-	const [commitBody, setCommitBody] = useState("");
-	const [isCommitting, setIsCommitting] = useState(false);
-	const [isAmending, setIsAmending] = useState(false);
-	const [isSigningCommit, setIsSigningCommit] = useState(
-		() => signCommitsByDefault,
+	const composer = useCommitComposer(
+		repositoryId,
+		changes,
+		onCommitSuccess,
+		setActionError,
+		setSelectedKeys,
 	);
-	const [isLoadingAmendMessage, setIsLoadingAmendMessage] = useState(false);
-	const [draftBeforeAmend, setDraftBeforeAmend] = useState({
-		body: "",
-		title: "",
-	});
 	const [discardFiles, setDiscardFiles] = useState<WorkingTreeChangedFile[]>(
 		[],
 	);
@@ -73,25 +65,8 @@ export function useWorkingChangesPanelActions({
 	}, [fileKeys]);
 
 	return {
-		actionError,
-		commitBody,
-		commitStagedChanges: () =>
-			commitStagedChanges({
-				amend: isAmending,
-				changes,
-				commitBody,
-				commitTitle,
-				onCommitSuccess,
-				repositoryId,
-				sign: isSigningCommit,
-				setActionError,
-				setCommitBody,
-				setCommitTitle,
-				setIsAmending,
-				setIsCommitting,
-				setSelectedKeys,
-			}),
-		commitTitle,
+		actionError: actionError ?? composer.commitError,
+		...composer,
 		discardFiles,
 		discardWorkingChanges: () =>
 			discardWorkingChanges({
@@ -105,7 +80,8 @@ export function useWorkingChangesPanelActions({
 				setOptimisticChanges,
 				setSelectedKeys,
 			}),
-		isBusy: isMutating || isCommitting || isLoadingAmendMessage,
+		isBusy:
+			isMutating || composer.isCommitting || composer.isLoadingAmendMessage,
 		ignorePath: (path: string, target: "Local" | "Shared") =>
 			ignoreWorkingTreePath({
 				clearOptimisticChanges,
@@ -119,10 +95,6 @@ export function useWorkingChangesPanelActions({
 				setOptimisticChanges,
 				target,
 			}),
-		isAmending,
-		isCommitting,
-		isLoadingAmendMessage,
-		isSigningCommit,
 		isMutating,
 		runIndexCommand: (
 			commandType: IndexCommandType,
@@ -142,16 +114,7 @@ export function useWorkingChangesPanelActions({
 				setSelectedKeys,
 			}),
 		selectedKeys,
-		restoreCommitDraft: (title: string, body: string) => {
-			setCommitTitle(title);
-			setCommitBody(body);
-			setIsAmending(false);
-			setDraftBeforeAmend({ body: "", title: "" });
-		},
-		setCommitBody,
-		setCommitTitle,
 		setDiscardFiles,
-		setIsSigningCommit,
 		toggleSelected: (file: WorkingTreeChangedFile) => {
 			const key = fileKey(file);
 			setSelectedKeys((current) => {
@@ -163,32 +126,6 @@ export function useWorkingChangesPanelActions({
 				}
 				return next;
 			});
-		},
-		toggleAmend: async (enabled: boolean) => {
-			if (!enabled) {
-				setIsAmending(false);
-				setCommitTitle(draftBeforeAmend.title);
-				setCommitBody(draftBeforeAmend.body);
-				return;
-			}
-
-			setIsLoadingAmendMessage(true);
-			setActionError(null);
-			try {
-				const message = await loadHeadCommitMessage(repositoryId);
-				setDraftBeforeAmend({ body: commitBody, title: commitTitle });
-				setCommitTitle(message.title);
-				setCommitBody(message.body);
-				setIsAmending(true);
-			} catch (error) {
-				setActionError(
-					error instanceof Error
-						? error.message
-						: "Failed to load the last commit message.",
-				);
-			} finally {
-				setIsLoadingAmendMessage(false);
-			}
 		},
 	};
 }

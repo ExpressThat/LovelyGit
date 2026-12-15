@@ -40,7 +40,8 @@ public sealed class WorkingTreeCommitTests
             "Rewritten body",
             amend: true,
             sign: false,
-            CancellationToken.None);
+            CancellationToken.None,
+            originalHead);
 
         Assert.NotEqual(originalHead, await ReadHeadHashAsync(repository));
         Assert.Equal("Rewritten title\nRewritten body", await ReadHeadMessageAsync(repository));

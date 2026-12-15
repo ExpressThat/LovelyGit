@@ -2,6 +2,7 @@
 
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { CommitStagedForm } from "./CommitStagedForm";
 
@@ -26,6 +27,43 @@ describe("CommitStagedForm", () => {
 		expect(onExpandedChange).toHaveBeenCalledWith(true);
 	});
 
+	it("shows a draft marker for a body-only draft without exposing its text when collapsed", () => {
+		renderForm({
+			isExpanded: false,
+			commitTitle: "",
+			commitBody: "Private note",
+		});
+		expect(
+			screen.getByRole("button", { name: /Commit staged changes.*Draft/ }),
+		).toBeVisible();
+		expect(screen.queryByText("Private note")).toBeNull();
+	});
+	it("shows no draft marker for a blank message", () => {
+		renderForm({ isExpanded: false, commitTitle: "", commitBody: "" });
+		expect(screen.queryByText("Draft")).toBeNull();
+	});
+	it("moves focus into the title and back to the toggle on keyboard collapse", async () => {
+		const user = userEvent.setup();
+		function Composer() {
+			const [expanded, setExpanded] = useState(false);
+			return (
+				<CommitStagedForm
+					{...formProps()}
+					isExpanded={expanded}
+					onExpandedChange={setExpanded}
+				/>
+			);
+		}
+		render(<Composer />);
+		await user.tab();
+		await user.keyboard("{Enter}");
+		expect(screen.getByRole("textbox", { name: "Commit title" })).toHaveFocus();
+		await user.tab({ shift: true });
+		await user.keyboard("{Enter}");
+		expect(
+			screen.getByRole("button", { name: /Commit staged changes/ }),
+		).toHaveFocus();
+	});
 	it("exposes the expanded composer and every editable field by name", () => {
 		renderForm();
 
@@ -142,24 +180,25 @@ describe("CommitStagedForm", () => {
 function renderForm(
 	overrides: Partial<Parameters<typeof CommitStagedForm>[0]> = {},
 ) {
-	render(
-		<CommitStagedForm
-			canCommit
-			commitBody="Body"
-			commitTitle="Title"
-			isAmending={false}
-			isBusy={false}
-			isCommitting={false}
-			isLoadingAmendMessage={false}
-			isSigningCommit={false}
-			onAmendChange={vi.fn()}
-			onCommit={vi.fn()}
-			onCommitBodyChange={vi.fn()}
-			onCommitTitleChange={vi.fn()}
-			onSigningChange={vi.fn()}
-			onUndo={vi.fn()}
-			repositoryId="repository-1"
-			{...overrides}
-		/>,
-	);
+	render(<CommitStagedForm {...formProps()} {...overrides} />);
+}
+
+function formProps() {
+	return {
+		canCommit: true,
+		commitBody: "Body",
+		commitTitle: "Title",
+		isAmending: false,
+		isBusy: false,
+		isCommitting: false,
+		isLoadingAmendMessage: false,
+		isSigningCommit: false,
+		onAmendChange: vi.fn(),
+		onCommit: vi.fn(),
+		onCommitBodyChange: vi.fn(),
+		onCommitTitleChange: vi.fn(),
+		onSigningChange: vi.fn(),
+		onUndo: vi.fn(),
+		repositoryId: "repository-1",
+	};
 }

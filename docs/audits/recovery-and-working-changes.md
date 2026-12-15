@@ -12,6 +12,22 @@ CMG drove the compiled Windows WebView2 app with an isolated database. The only 
 
 The page-error and error-console checks were clean. The branch hash and both file contents were unchanged after closing the tab. Local evidence includes `artifacts/access-watch-lost.png`, `artifacts/access-watch-metadata-back.png`, `artifacts/access-parts-compact-focus.png` and `artifacts/parts-panel.json`.
 
+## Session drafts and amend safety
+
+A regular commit message is kept in the WebView’s memory for the saved repository ID. No draft text is persisted to a file, Git config or browser storage. Successful removal of the tab releases it. If a folder is reconnected at a new path, verify the selected project before committing a recovered draft.
+
+The last edited amend message is kept separately and associated with the hash from the native HEAD preview. Reopening the panel never enables amend on its own. The backend compares the full preview hash with the current worktree HEAD before invoking Git. A mismatch rejects the operation before staging or committing anything. The comparison is a preflight check. A separate Git process can still move HEAD between this check and Git starting.
+
+CMG exercised this workflow in a separate disposable checkout with a 1240 × 1040 native window.
+
+- Expanding the composer focused the title, Tab moved to the body, and collapsing restored focus. The collapsed button showed **Draft** without displaying message text.
+- Renaming the checkout away and back while the panel was open showed the recovery view, then restored the graph. Both fields matched their previous values after reopening Working Changes.
+- A separate Git commit advanced HEAD after the preview. Submitting the stale amend left the new branch hash and index checksum unchanged. The alert explained the recovery action and the edited text remained.
+- Toggling Amend off restored the regular draft. Toggling it on again loaded the new subject. A successful amend preserved the ordinary draft. Staging a new file and committing that draft cleared both fields and removed the badge. The branch reflog, commit message file and graph agreed.
+- At 554 CSS pixels in a 710 × 708 window the composer fit horizontally. Scrolling revealed the action row. Collapse returned focus and Escape dismissed the panel. CMG requested reduced motion. Screenshots include `artifacts/access-draft-narrow-badge.png` and `artifacts/access-draft-actions.png`.
+- The composer keyboard tests passed in Vitest. In WebView2 the CMG Enter and Space sequences sent key events with empty codes and produced no button click. Pointer activation and focus transfer were verified in WebView2. Physical keyboard activation still needs checking.
+- The final page-error and error-console checks were clean. Local evidence includes `artifacts/access-draft-badge.png`, `artifacts/access-draft-return.png`, `artifacts/access-draft-stale.png`, `artifacts/draft-stale.json` and `artifacts/access-draft-final.png`.
+
 ## Limits
 
 The Chromium story for **BulkIndexActions** verifies forward and backward tab order. In WebView2, CMG’s Shift+Tab produced a Tab keydown with `shiftKey=false` and `defaultPrevented=false`. It moved forward. Verify reverse navigation with a physical keyboard before signing off that behavior.

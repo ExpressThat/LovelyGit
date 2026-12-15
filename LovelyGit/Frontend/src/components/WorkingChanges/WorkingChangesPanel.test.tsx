@@ -8,11 +8,8 @@ import {
 	waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type {
-	WorkingTreeChangedFile,
-	WorkingTreeChangesResponse,
-} from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
+import { emptyResponse, file, response } from "@/test/workingChangesPanel";
 import { WorkingChangesPanel } from "./WorkingChangesPanel";
 
 vi.mock("@/lib/commands", async (importOriginal) => ({
@@ -32,6 +29,20 @@ describe("WorkingChangesPanel optimistic index state", () => {
 		);
 	});
 	afterEach(() => vi.unstubAllGlobals());
+
+	it("announces commit errors in the working changes panel", () => {
+		const props = createProps(() => Promise.resolve());
+		render(
+			<WorkingChangesPanel
+				{...props}
+				changes={response()}
+				error="Check history before retrying."
+			/>,
+		);
+		expect(screen.getByRole("alert")).toHaveTextContent(
+			"Check history before retrying.",
+		);
+	});
 
 	it("starts with the commit composer collapsed and expands on demand", () => {
 		const changes = response();
@@ -191,40 +202,6 @@ function createProps(onRefresh: () => Promise<void>) {
 		onSelectFile: vi.fn(),
 		repositoryId: "repo",
 		totalCount: 1,
-	};
-}
-
-function response(): WorkingTreeChangesResponse {
-	return {
-		isComplete: true,
-		staged: [],
-		totalCount: 1,
-		unmerged: [],
-		unstaged: [file()],
-		untracked: [],
-	};
-}
-
-function emptyResponse(): WorkingTreeChangesResponse {
-	return {
-		isComplete: true,
-		staged: [],
-		totalCount: 0,
-		unmerged: [],
-		unstaged: [],
-		untracked: [],
-	};
-}
-
-function file(group: WorkingTreeChangedFile["group"] = "Unstaged") {
-	return {
-		additions: 1,
-		deletions: 0,
-		group,
-		isBinary: false,
-		oldPath: null,
-		path: "file.ts",
-		status: "Modified",
 	};
 }
 

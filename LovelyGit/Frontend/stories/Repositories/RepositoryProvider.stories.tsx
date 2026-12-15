@@ -4,9 +4,15 @@ import { expect, waitFor } from "storybook/test";
 import { NewTab } from "@/components/NewTab/NewTab";
 import { RepositoryUnavailable } from "@/components/RepositoryUnavailable";
 import {
+	editCommitDraft,
+	forgetCommitDraft,
+	getCommitDraft,
+} from "@/lib/commitDrafts";
+import {
 	RepositoryProvider,
 	useRepositoryContext,
 } from "@/lib/repositoryContext";
+import { sampleRepository } from "../../.storybook/fixtureBridge";
 
 function Recovery() {
 	const { currentRepository, isLoadingRepositories } = useRepositoryContext();
@@ -30,7 +36,7 @@ const meta = {
 		docs: {
 			description: {
 				component:
-					"Owns the saved repository list and current selection. Opening a different folder leaves offline entries available. Locating the same repository updates its path in place. Confirming removal forgets only the saved path. These examples simulate an offline drive in memory.",
+					"Owns the saved repository list and current selection. Opening a different folder leaves offline entries available. Locating the same repository updates its path in place. Removing a tab clears its in-memory commit draft after the saved path is removed. Files on disk stay in place. These examples simulate an offline drive in memory.",
 			},
 		},
 	},
@@ -84,6 +90,13 @@ export const ChooseAnother: Story = {
 	},
 };
 export const ForgetEntry: Story = {
+	beforeEach: () => {
+		editCommitDraft(sampleRepository.id, {
+			title: "Check tide marks",
+			body: "",
+		});
+		return () => forgetCommitDraft(sampleRepository.id);
+	},
 	globals: { theme: "Midnight" },
 	play: async ({ canvas, userEvent }) => {
 		await userEvent.click(
@@ -93,6 +106,9 @@ export const ForgetEntry: Story = {
 			"All files on disk",
 		);
 		await userEvent.click(canvas.getByRole("button", { name: "Cancel" }));
+		await expect(getCommitDraft(sampleRepository.id).normal.title).toBe(
+			"Check tide marks",
+		);
 		await expect(canvas.getByText("Z:/Work/Harbor")).toBeVisible();
 		await userEvent.click(canvas.getByRole("button", { name: "Remove entry" }));
 		await userEvent.click(
@@ -106,6 +122,7 @@ export const ForgetEntry: Story = {
 		await expect(
 			canvas.queryByRole("button", { name: /Harbor/ }),
 		).not.toBeInTheDocument();
+		await expect(getCommitDraft(sampleRepository.id).normal.title).toBe("");
 		await expect(
 			canvas.queryByRole("region", { name: "Recent repositories" }),
 		).not.toBeInTheDocument();

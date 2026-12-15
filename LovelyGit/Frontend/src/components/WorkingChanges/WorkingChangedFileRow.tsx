@@ -115,10 +115,10 @@ export function ChangedFileRow({
 					</div>
 					{file.additions > 0 || file.deletions > 0 ? (
 						<div aria-hidden="true" className="shrink-0 font-mono text-xs">
-							<span className="text-emerald-600 dark:text-emerald-400">
+							<span className="text-emerald-800 dark:text-emerald-400">
 								+{file.additions.toLocaleString()}
 							</span>{" "}
-							<span className="text-red-600 dark:text-red-400">
+							<span className="text-red-800 dark:text-red-400">
 								-{file.deletions.toLocaleString()}
 							</span>
 						</div>
@@ -182,18 +182,18 @@ function statusColor(status: string, group: string) {
 	}
 	switch (status) {
 		case "Added":
-			return "shrink-0 text-emerald-600 dark:text-emerald-400";
+			return "shrink-0 text-emerald-800 dark:text-emerald-400";
 		case "Deleted":
-			return "shrink-0 text-red-600 dark:text-red-400";
+			return "shrink-0 text-red-800 dark:text-red-400";
 		default:
-			return "shrink-0 text-amber-600 dark:text-amber-400";
+			return "shrink-0 text-amber-800 dark:text-amber-400";
 	}
 }
 
 function rowActionColor(action: string) {
 	return action === "Stage"
-		? "text-emerald-600 dark:text-emerald-400"
-		: "text-amber-600 dark:text-amber-400";
+		? "text-emerald-800 dark:text-emerald-400"
+		: "text-amber-800 dark:text-amber-400";
 }
 
 function workingFileAccessibleName(
@@ -201,5 +201,5 @@ function workingFileAccessibleName(
 	displayPath: string,
 ) {
 	const binary = file.isBinary ? ", binary" : "";
-	return `${displayPath}, ${file.status}${binary}, ${file.additions.toLocaleString()} additions, ${file.deletions.toLocaleString()} deletions`;
+	return `${displayPath}, ${file.status}${binary}, ${file.additions.toLocaleString()} ${file.additions === 1 ? "addition" : "additions"}, ${file.deletions.toLocaleString()} ${file.deletions === 1 ? "deletion" : "deletions"}`;
 }

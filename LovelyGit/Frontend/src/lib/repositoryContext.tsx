@@ -10,6 +10,7 @@ import {
 } from "react";
 import type { KnownGitRepository } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
+import { forgetCommitDraft } from "@/lib/commitDrafts";
 import { invalidateRepositoryView } from "@/lib/invalidateRepositoryView";
 import { expandKnownRepositories } from "@/lib/knownRepositoriesPayload";
 import {
@@ -85,6 +86,7 @@ export function RepositoryProvider({ children }: { children: ReactNode }) {
 	}, []);
 
 	const reconcileRepositoryRemoval = useCallback((repositoryId: string) => {
+		forgetCommitDraft(repositoryId);
 		invalidateRepositoryView(repositoryId);
 		pendingChanges.current?.set(repositoryId, null);
 		setRepositories((current) =>

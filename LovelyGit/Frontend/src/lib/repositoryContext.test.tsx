@@ -3,6 +3,7 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { KnownGitRepository } from "@/generated/types";
+import { editCommitDraft, getCommitDraft } from "@/lib/commitDrafts";
 import {
 	RepositoryProvider,
 	resolveCurrentRepositoryId,
@@ -125,9 +126,11 @@ describe("RepositoryProvider", () => {
 		renderProvider();
 		await screen.findByText("repository-1,repository-2");
 
+		editCommitDraft("repository-2", { title: "Keep until closed", body: "" });
 		act(() => screen.getByRole("button", { name: "Remove second" }).click());
 		act(() => screen.getByRole("button", { name: "Add third" }).click());
 		await act(async () => pending.resolve());
+		expect(getCommitDraft("repository-2").normal.title).toBe("");
 
 		await screen.findByText("repository-1,repository-3");
 		expect(state.sendRequestWithResponse).toHaveBeenCalledTimes(2);
@@ -150,9 +153,13 @@ describe("RepositoryProvider", () => {
 		renderProvider();
 		await screen.findByText("repository-1,repository-2");
 
+		editCommitDraft("repository-2", { title: "Keep until closed", body: "" });
 		act(() => screen.getByRole("button", { name: "Remove second" }).click());
 
 		await waitFor(() => expect(state.closeError).toHaveBeenCalled());
+		expect(getCommitDraft("repository-2").normal.title).toBe(
+			"Keep until closed",
+		);
 		expect(screen.getByTestId("repositories")).toHaveTextContent(
 			"repository-1,repository-2",
 		);

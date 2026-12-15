@@ -28,19 +28,21 @@ describe("working changes commit commands", () => {
 
 		await commitStagedChanges(harness);
 
-		expect(sendRequestWithResponse).toHaveBeenCalledWith({
-			arguments: {
-				amend: true,
-				body: "Updated body",
-				repositoryId: "repo",
-				sign: true,
-				title: "Updated title",
+		expect(sendRequestWithResponse).toHaveBeenCalledWith(
+			{
+				arguments: {
+					amend: true,
+					expectedHeadHash: "a".repeat(40),
+					body: "Updated body",
+					repositoryId: "repo",
+					sign: true,
+					title: "Updated title",
+				},
+				commandType: "CommitStagedChanges",
 			},
-			commandType: "CommitStagedChanges",
-		});
-		expect(harness.setCommitTitle).toHaveBeenCalledWith("");
-		expect(harness.setCommitBody).toHaveBeenCalledWith("");
-		expect(harness.setIsAmending).toHaveBeenCalledWith(false);
+			{ timeoutMs: 120_000 },
+		);
+		expect(harness.onCommitted).toHaveBeenCalledOnce();
 		expect(harness.onCommitSuccess).toHaveBeenCalledOnce();
 	});
 
@@ -53,8 +55,18 @@ describe("working changes commit commands", () => {
 		await commitStagedChanges(harness);
 
 		expect(harness.setActionError).toHaveBeenLastCalledWith("signing failed");
-		expect(harness.setCommitTitle).not.toHaveBeenCalled();
+		expect(harness.onCommitted).not.toHaveBeenCalled();
 		expect(harness.setIsCommitting).toHaveBeenLastCalledWith(false);
+	});
+
+	it("requires a preview hash before submitting an amend", async () => {
+		const harness = createCommitHarness({ amend: true });
+		await commitStagedChanges({ ...harness, expectedHeadHash: null });
+		expect(harness.setActionError).toHaveBeenCalledWith(
+			"Load a valid commit preview before amending.",
+		);
+		expect(sendRequestWithResponse).not.toHaveBeenCalled();
+		expect(harness.onCommitted).not.toHaveBeenCalled();
 	});
 
 	it("loads the HEAD message through the dedicated native read", async () => {
@@ -77,6 +89,7 @@ describe("working changes commit commands", () => {
 function createCommitHarness({ amend }: { amend: boolean }) {
 	return {
 		amend,
+		expectedHeadHash: amend ? "a".repeat(40) : null,
 		changes: emptyChanges(),
 		commitBody: "Updated body",
 		commitTitle: "Updated title",
@@ -84,11 +97,8 @@ function createCommitHarness({ amend }: { amend: boolean }) {
 		repositoryId: "repo",
 		sign: true,
 		setActionError: vi.fn(),
-		setCommitBody: vi.fn(),
-		setCommitTitle: vi.fn(),
-		setIsAmending: vi.fn(),
+		onCommitted: vi.fn(),
 		setIsCommitting: vi.fn(),
-		setSelectedKeys: vi.fn(),
 	};
 }
 

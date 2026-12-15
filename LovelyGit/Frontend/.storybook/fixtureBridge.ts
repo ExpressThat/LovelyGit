@@ -7,6 +7,8 @@ import type {
 import { status as syncStatus } from "@/test/remoteSync";
 import { commit, repositoryRefs } from "../stories/fixtures/commit";
 
+export const slowCommitRepositoryId = "39c07fab-a19f-4c16-964c-355a5fe828aa";
+
 export const sampleRepository: KnownGitRepository = {
 	id: "e44a3bd7-b2ee-48d9-8cbb-90d2219bfe31",
 	name: "Harbor",
@@ -52,6 +54,38 @@ export async function requestNativeMessage(
 				name: directoryName,
 				path: `${parentPath}/${directoryName}`,
 			} satisfies KnownGitRepository;
+		}
+		case "GetRepositoryOperationState":
+			return { operation: null };
+		case "GetCommitIdentity":
+			return {
+				name: "Quinn Ellis",
+				email: "quinn@example.invalid",
+				nameSource: "Repository",
+				emailSource: "Repository",
+				isComplete: true,
+				hasRepositoryOverride: true,
+			};
+		case "GetHeadCommitMessage":
+			return {
+				hash: "a".repeat(40),
+				firstParentHash: "b".repeat(40),
+				parentCount: 1,
+				title: "Update harbor map",
+				body: "Add the west pier.",
+			};
+		case "CommitStagedChanges": {
+			const { amend, expectedHeadHash, repositoryId } =
+				body as NativeRequestBodies["CommitStagedChanges"];
+			if (repositoryId === slowCommitRepositoryId)
+				throw new Error(
+					"Timed out waiting for 'CommitStagedChanges' response.",
+				);
+			if (amend && expectedHeadHash !== "b".repeat(40))
+				throw new Error(
+					"HEAD changed since you opened the preview. Turn Amend off and on to review the latest commit.",
+				);
+			return {};
 		}
 		case "GetCommitDetails":
 			return commit;

@@ -11,6 +11,14 @@ LovelyGit is a desktop Git client for Windows, macOS and Linux. Start with the c
 - Stage files, hunks or individual lines. Commit, amend, stash, compare branches and resolve conflicts in the same workspace.
 - Manage worktrees, interactive rebases, remotes, tags, submodules, sparse checkout and Git LFS.
 
+### Resume a commit draft
+
+Open **Working Changes** and expand **Commit staged changes**. Your title and body stay in memory for that repository when you collapse the composer, close the panel, switch tabs, or temporarily lose the folder. Look for **Draft** when you return. A failed commit keeps the text for retry. A successful commit clears the submitted draft, even if refreshing the graph fails.
+
+Enable **Amend last commit** to review HEAD. Switching it off restores your regular draft. Reopening the panel starts in normal mode. Enable Amend again to resume edits for the same commit. LovelyGit checks the previewed hash immediately before starting Git and asks you to review again if HEAD has changed.
+
+If a commit times out, Git may still be running a hook or waiting for a signature. Check the commit history before retrying. Removing the repository tab or quitting LovelyGit clears its drafts. Copy any text you want to keep before doing either.
+
 ### Recover a missing repository
 
 If the open repository folder disappears, the tab shows **Repository unavailable**. When the folder returns to its saved path, LovelyGit rechecks it and reloads the graph, file changes and sync counts. If the whole drive or parent folder was offline, reconnect it and switch back to LovelyGit or select **Try again**.

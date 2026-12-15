@@ -36,10 +36,10 @@ internal sealed class CommitStagedChangesCommandResolver : CommandResponder<Comm
             return Failure(command, "RepositoryId is required.");
         }
 
-        KnownGitRepository foundRepo = await _knownGitRepositorysRepository.FindByIdAsync(command.Arguments.RepositoryId);
+        KnownGitRepository? foundRepo = await _knownGitRepositorysRepository.TryFindByIdAsync(command.Arguments.RepositoryId);
         if (foundRepo == null || string.IsNullOrWhiteSpace(foundRepo.Path))
         {
-            return Failure(command, "Known repository not found.");
+            return Failure(command, KnownGitRepositorysRepository.MissingRepositoryMessage);
         }
 
         try
@@ -51,7 +51,8 @@ internal sealed class CommitStagedChangesCommandResolver : CommandResponder<Comm
                     command.Arguments.Body,
                     command.Arguments.Amend,
                     command.Arguments.Sign,
-                    CancellationToken.None)
+                    CancellationToken.None,
+                    command.Arguments.ExpectedHeadHash)
                 .ConfigureAwait(false);
             return Success(command);
         }

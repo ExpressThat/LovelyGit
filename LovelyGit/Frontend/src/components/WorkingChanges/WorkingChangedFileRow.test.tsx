@@ -68,6 +68,22 @@ it("names file changes semantically and omits zero-value visual clutter", () => 
 	expect(screen.queryByText("-0")).toBeNull();
 });
 
+it("announces singular additions and deletions correctly", () => {
+	render(
+		<ChangedFileRow
+			file={file({ additions: 1, deletions: 1 })}
+			onOpenBlame={vi.fn()}
+			onOpenHistory={vi.fn()}
+			onSelect={vi.fn()}
+		/>,
+	);
+	expect(
+		screen.getByRole("button", {
+			name: "src/file.txt, Modified, 1 addition, 1 deletion",
+		}),
+	).toBeVisible();
+});
+
 it("keeps exact non-zero figures visible while exposing a binary summary", () => {
 	render(
 		<ChangedFileRow

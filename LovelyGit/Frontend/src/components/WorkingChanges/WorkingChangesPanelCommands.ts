@@ -4,6 +4,7 @@ import type {
 	WorkingTreeChangesResponse,
 } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
+import { gitMutationTimeoutMs } from "@/lib/gitMutationTimeout";
 import { toast } from "@/lib/toast";
 import { applyOptimisticIndexMutation } from "./OptimisticWorkingTreeIndex";
 import { uniquePaths } from "./WorkingChangesPanelParts";
@@ -100,6 +101,7 @@ function indexSuccessMessage(
 
 export async function commitStagedChanges({
 	amend,
+	expectedHeadHash,
 	changes,
 	commitBody,
 	commitTitle,
@@ -107,13 +109,11 @@ export async function commitStagedChanges({
 	repositoryId,
 	sign,
 	setActionError,
-	setCommitBody,
-	setCommitTitle,
-	setIsAmending,
+	onCommitted,
 	setIsCommitting,
-	setSelectedKeys,
 }: {
 	amend: boolean;
+	expectedHeadHash: string | null;
 	changes: WorkingTreeChangesResponse | null;
 	commitBody: string;
 	commitTitle: string;
@@ -121,11 +121,8 @@ export async function commitStagedChanges({
 	repositoryId: string;
 	sign: boolean;
 	setActionError: (message: string | null) => void;
-	setCommitBody: (body: string) => void;
-	setCommitTitle: (title: string) => void;
-	setIsAmending: (isAmending: boolean) => void;
-	setIsCommitting: (isCommitting: boolean) => void;
-	setSelectedKeys: (keys: Set<string>) => void;
+	onCommitted: () => void;
+	setIsCommitting: (busy: boolean) => void;
 }) {
 	if (
 		!changes ||
@@ -135,29 +132,46 @@ export async function commitStagedChanges({
 		return;
 	}
 
+	if (amend && !expectedHeadHash) {
+		setActionError("Load a valid commit preview before amending.");
+		return;
+	}
+	let committed = false;
 	setIsCommitting(true);
 	setActionError(null);
 	try {
-		await sendRequestWithResponse({
-			commandType: "CommitStagedChanges",
-			arguments: {
-				amend,
-				body: commitBody,
-				repositoryId,
-				sign,
-				title: commitTitle,
+		await sendRequestWithResponse(
+			{
+				commandType: "CommitStagedChanges",
+				arguments: {
+					amend,
+					expectedHeadHash,
+					body: commitBody,
+					repositoryId,
+					sign,
+					title: commitTitle,
+				},
 			},
-		});
-		setCommitTitle("");
-		setCommitBody("");
-		setIsAmending(false);
-		setSelectedKeys(new Set());
+			{ timeoutMs: gitMutationTimeoutMs },
+		);
+		committed = true;
+		onCommitted();
 		await onCommitSuccess();
 	} catch (error) {
+		const reason = error instanceof Error ? error.message : "";
+		if (
+			!committed &&
+			reason.startsWith("Timed out waiting for 'CommitStagedChanges'")
+		) {
+			setActionError(
+				"Git may still be committing. Check the commit history before retrying.",
+			);
+			return;
+		}
 		setActionError(
-			error instanceof Error
-				? error.message
-				: "Failed to commit staged changes.",
+			committed
+				? `Changes committed, but refresh failed. ${reason}`.trim()
+				: reason || "Failed to commit staged changes.",
 		);
 	} finally {
 		setIsCommitting(false);

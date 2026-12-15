@@ -11,6 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { AnimatePresence, motion, useReducedMotion } from "@/lib/motion";
 import { CommitIdentityControl } from "./CommitIdentityControl";
 import { COMMIT_TITLE_LIMIT, commitTitleGuidance } from "./commitTitleGuidance";
+import { useComposerFocus } from "./useComposerFocus";
 import { ActionButton } from "./WorkingChangesPanelParts";
 
 export function CommitStagedForm({
@@ -54,6 +55,7 @@ export function CommitStagedForm({
 	stagedCount?: number;
 	undoButtonRef?: Ref<HTMLButtonElement>;
 }) {
+	const focus = useComposerFocus(isExpanded, onExpandedChange);
 	const reduceMotion = useReducedMotion();
 	const formId = useId();
 	const amendDescriptionId = `${formId}-amend-description`;
@@ -69,14 +71,23 @@ export function CommitStagedForm({
 			>
 				<button
 					aria-expanded="false"
-					className="flex w-full items-center gap-2 text-left text-xs font-semibold text-foreground"
-					onClick={() => onExpandedChange(true)}
+					ref={focus.toggle}
+					className="flex w-full items-center gap-2 rounded-sm text-left text-xs font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+					onClick={() => focus.change(true)}
 					type="button"
 				>
 					<GitCommitHorizontal aria-hidden="true" size={15} />
 					<span className="flex-1" id={headingId}>
-						Commit staged changes
+						{isAmending ? "Amend last commit" : "Commit staged changes"}
 					</span>
+					{!isAmending && (commitTitle || commitBody) && (
+						<span
+							className="rounded border border-border bg-background px-1.5 py-0.5 font-medium text-foreground"
+							title="Kept in this tab until you commit or close it"
+						>
+							Draft
+						</span>
+					)}
 					<span className="rounded-full bg-muted px-2 py-0.5 font-normal text-muted-foreground">
 						{stagedCount} staged
 					</span>
@@ -100,15 +111,16 @@ export function CommitStagedForm({
 					{isAmending ? "Amend last commit" : "Commit staged changes"}
 				</h2>
 				<button
+					ref={focus.collapse}
 					aria-label="Collapse commit composer"
 					className="ml-auto rounded p-1 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-					onClick={() => onExpandedChange(false)}
+					onClick={() => focus.change(false)}
 					type="button"
 				>
 					<ChevronUp aria-hidden="true" className="size-3.5" />
 				</button>
 			</div>
-			<div className="relative min-h-36 rounded-md border bg-background px-3 py-2 focus-within:border-sky-500">
+			<div className="relative min-h-36 rounded-md border bg-background px-3 py-2 focus-within:border-ring">
 				<div
 					aria-hidden="true"
 					className={`absolute right-3 top-2 font-mono text-xs ${
@@ -121,6 +133,7 @@ export function CommitStagedForm({
 					<span className="sr-only">Commit title</span>
 					<input
 						aria-describedby={titleGuidanceId}
+						ref={focus.title}
 						aria-label="Commit title"
 						autoComplete="new-password"
 						className="h-8 w-full border-0 bg-transparent p-0 text-lg text-foreground outline-none placeholder:text-muted-foreground"
@@ -161,7 +174,7 @@ export function CommitStagedForm({
 				{isLoadingAmendMessage ? (
 					<LoaderCircle
 						aria-label="Loading last commit"
-						className="animate-spin"
+						className="animate-spin motion-reduce:animate-none"
 						size={16}
 					/>
 				) : (
@@ -178,7 +191,8 @@ export function CommitStagedForm({
 				{isAmending ? (
 					<motion.p
 						animate={{ opacity: 1, y: 0 }}
-						className="text-amber-600 text-xs dark:text-amber-400"
+						role="status"
+						className="text-foreground text-xs font-medium"
 						exit={{ opacity: 0, y: reduceMotion ? 0 : -3 }}
 						initial={{ opacity: 0, y: reduceMotion ? 0 : -3 }}
 					>
@@ -204,7 +218,7 @@ export function CommitStagedForm({
 					onCheckedChange={onSigningChange}
 				/>
 			</div>
-			<div className="flex justify-between gap-2">
+			<div className="flex flex-wrap justify-between gap-2">
 				<ActionButton
 					buttonRef={undoButtonRef}
 					disabled={isBusy}
@@ -217,7 +231,11 @@ export function CommitStagedForm({
 					icon={
 						<GitCommitHorizontal
 							aria-hidden="true"
-							className={isCommitting ? "animate-pulse" : undefined}
+							className={
+								isCommitting
+									? "animate-pulse motion-reduce:animate-none"
+									: undefined
+							}
 							size={14}
 						/>
 					}

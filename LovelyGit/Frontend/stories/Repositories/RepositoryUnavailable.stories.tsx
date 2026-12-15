@@ -12,6 +12,8 @@ import {
 	setDriveConnected,
 } from "../../.storybook/fixtureBridge";
 
+import { expectFullyVisible } from "../checks";
+
 const meta = {
 	title: "Repositories/RepositoryUnavailable",
 	component: RepositoryUnavailable,
@@ -42,7 +44,7 @@ type Story = StoryObj<typeof meta>;
 export const CancelLocation: Story = {
 	globals: { theme: "Midnight" },
 	play: async ({ canvas, userEvent, args }) => {
-		await canvas.findByText("Z:/Work/Harbor");
+		await expectFullyVisible(await canvas.findByText("Z:/Work/Harbor"));
 		const trigger = await canvas.findByRole("button", {
 			name: "Locate folder",
 		});

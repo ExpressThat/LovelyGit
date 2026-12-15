@@ -1,4 +1,5 @@
 using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
+using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser.Refs;
 
 namespace ExpressThat.LovelyGit.Services.Git.WorkingTree;
 
@@ -10,17 +11,40 @@ internal sealed partial class WorkingTreeIndexService
         string body,
         bool amend,
         bool sign,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? expectedHeadHash = null)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var trimmedTitle = title.Trim();
         if (trimmedTitle.Length == 0)
         {
             throw new InvalidOperationException("Commit title is required.");
         }
 
+        GitObjectId expected = default;
+        if (amend && !GitObjectId.TryParse(expectedHeadHash, out expected))
+        {
+            throw new InvalidOperationException("Load a valid commit preview before amending.");
+        }
+
         var repositoryPaths = await GitRepositoryDiscovery
             .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
             .ConfigureAwait(false);
+        if (amend)
+        {
+            var format = await GitRepositoryDiscovery
+                .ReadObjectFormatAsync(repositoryPaths.GitDirectory, cancellationToken)
+                .ConfigureAwait(false);
+            var current = await GitHeadReader.ResolveAsync(
+                repositoryPaths.WorktreeGitDirectory, repositoryPaths.GitDirectory, format, cancellationToken)
+                .ConfigureAwait(false);
+            if (current != expected)
+            {
+                throw new InvalidOperationException(
+                    "HEAD changed since you opened the preview. Turn Amend off and on to review the latest commit.");
+            }
+        }
+
         var arguments = BuildCommitArguments(trimmedTitle, body.Trim(), amend, sign);
         var result = await _gitCliService
             .ExecuteBufferedAsync(

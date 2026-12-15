@@ -41,7 +41,8 @@ public sealed class WorkingTreeCommitSigningTests
             string.Empty,
             amend: true,
             sign: true,
-            CancellationToken.None);
+            CancellationToken.None,
+            originalHead);
 
         var amendedHead = await GitOutputAsync(repository, "rev-parse", "HEAD");
         var commit = await GitOutputAsync(repository, "cat-file", "-p", "HEAD");
