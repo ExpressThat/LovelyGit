@@ -3,6 +3,7 @@ namespace ExpressThat.LovelyGit.Services.Git.Cli;
 internal sealed class RepositoryDestination
 {
     private const int CleanupAttempts = 6;
+    private const int PublishAttempts = 5;
     private const string AlreadyExists = "The repository destination already exists.";
     private readonly string _destination;
 
@@ -56,7 +57,10 @@ internal sealed class RepositoryDestination
         }
     }
 
-    public async Task<string> CreateAsync(Func<string, Task> populate, CancellationToken cancellationToken)
+    public async Task<string> CreateAsync(
+        Func<string, Task> populate,
+        CancellationToken cancellationToken,
+        Action<string, string>? move = null)
     {
         // A sibling lets us publish by rename. The requested name can be taken
         // by another process at any point and must never be a rollback target.
@@ -67,20 +71,7 @@ internal sealed class RepositoryDestination
         try
         {
             await populate(staging).ConfigureAwait(false);
-            cancellationToken.ThrowIfCancellationRequested();
-            if (!Directory.Exists(Path.Combine(staging, ".git")))
-            {
-                throw new InvalidDataException("Git completed without creating a repository.");
-            }
-
-            try
-            {
-                Directory.Move(staging, _destination);
-            }
-            catch (IOException exception) when (Path.Exists(_destination))
-            {
-                throw new InvalidOperationException(AlreadyExists, exception);
-            }
+            await PublishAsync(staging, move ?? Directory.Move, cancellationToken).ConfigureAwait(false);
             return _destination;
         }
         catch (Exception failure)
@@ -89,6 +80,38 @@ internal sealed class RepositoryDestination
             throw;
         }
     }
+
+    private async Task PublishAsync(
+        string staging, Action<string, string> move, CancellationToken cancellationToken)
+    {
+        // Windows can deny a directory rename while a newly written file
+        // is briefly open. Retry only the final move, never the clone or init.
+        for (var attempt = 1; ; attempt++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (Path.Exists(_destination)) throw new InvalidOperationException(AlreadyExists);
+            if (!Directory.Exists(Path.Combine(staging, ".git")))
+            {
+                throw new InvalidDataException("Git completed without creating a repository.");
+            }
+
+            try
+            {
+                move(staging, _destination);
+                return;
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                if (Path.Exists(_destination)) throw new InvalidOperationException(AlreadyExists, error);
+                if (attempt >= PublishAttempts || !MayBeBusy(error)) throw;
+                await Task.Delay(25 << (attempt - 1), cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
+    // Directory.Move can report either a Win32 code or HRESULT_FROM_WIN32.
+    private static bool MayBeBusy(Exception error) => (uint)error.HResult is
+        5 or 32 or 33 or 0x80070005 or 0x80070020 or 0x80070021;
 
     private static async Task DeleteStagingAsync(string staging, Exception failure)
     {
