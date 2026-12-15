@@ -3,7 +3,6 @@ using System.Text.Json.Serialization.Metadata;
 using ExpressThat.LovelyGit.Services.Data.Repositorys;
 using ExpressThat.LovelyGit.Services.Git.Checkout;
 using ExpressThat.LovelyGit.Services.Git.Cli;
-using ExpressThat.LovelyGit.Services.NativeMessaging.CommandResolvers.Branches;
 using ExpressThat.LovelyGit.Services.NativeMessaging.Commands;
 
 namespace ExpressThat.LovelyGit.Services.NativeMessaging.CommandResolvers.WorkingTree;
@@ -11,7 +10,7 @@ namespace ExpressThat.LovelyGit.Services.NativeMessaging.CommandResolvers.Workin
 internal sealed class CheckoutCommitCommandResolver(
     GitCheckoutCommandService checkout,
     KnownGitRepositorysRepository repositories)
-    : BranchCommandResolverBase<CheckoutCommitCommandArguments>(repositories, static args => args.RepositoryId)
+    : SavedCheckoutCommandResolver<CheckoutCommitCommandArguments>(repositories, static args => args.RepositoryId)
 {
     protected override JsonTypeInfo<CheckoutCommitCommandArguments> ArgumentsJsonTypeInfo =>
         WorkingTreeJsonSerializerContext.Default.CheckoutCommitCommandArguments;

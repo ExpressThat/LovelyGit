@@ -27,6 +27,8 @@ To inspect a release, right-click its tag in **Tags** or the graph and choose **
 
 **Retry review** only reads the tag. If the tag moves before checkout, close the dialog and select the tag again to review its new commit. After a successful checkout, create a branch before committing work you want to keep.
 
+Creating, signing, deleting or pushing a tag reserves that checkout until Git finishes. If LovelyGit says another operation is running, wait for it to finish and retry. You can keep working in other checkouts. If the folder goes missing, [reconnect the original repository](#recover-a-missing-repository) before retrying.
+
 ### Stage part of a file
 
 Open a file in **Working Changes** and choose a changed line or hunk. You can stage a later insertion while leaving earlier edits unstaged. In the combined view, the replacement button moves the old and new lines together.

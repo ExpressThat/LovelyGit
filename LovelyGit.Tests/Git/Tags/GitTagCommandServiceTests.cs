@@ -1,5 +1,7 @@
 using ExpressThat.LovelyGit.Services.Git.Cli;
 using ExpressThat.LovelyGit.Services.Git.Tags;
+using LovelyGit.Tests.Git.Branches;
+using LovelyGit.Tests.Git.Cli;
 
 namespace LovelyGit.Tests.Git.Tags;
 
@@ -8,11 +10,11 @@ public sealed class GitTagCommandServiceTests
     [Fact]
     public async Task CreateTagAsync_CreatesTagAtCommit()
     {
-        using var repository = TemporaryTagGitRepository.Create();
-        var tagService = new GitTagCommandService(repository.GitOperationService);
+        using var repository = TemporaryGitRepository.Create();
+        var tagService = new GitTagCommandService(new GitOperationService(repository.GitCliService));
 
         await tagService.CreateTagAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "v-test-create-tag",
             repository.HeadCommitHash,
             isAnnotated: false,
@@ -20,22 +22,17 @@ public sealed class GitTagCommandServiceTests
             message: string.Empty,
             CancellationToken.None);
 
-        var tagRef = await repository.GitCliService.ExecuteBufferedAsync(
-            ["show-ref", "--verify", "refs/tags/v-test-create-tag"],
-            repository.Path,
-            cancellationToken: CancellationToken.None);
-
-        Assert.StartsWith(repository.HeadCommitHash, tagRef.StandardOutput);
+        Assert.Equal(repository.HeadCommitHash, TagTestRefs.Read(repository.Path)["v-test-create-tag"]);
     }
 
     [Fact]
     public async Task CreateTagAsync_CreatesAnnotatedTagAtCommit()
     {
-        using var repository = TemporaryTagGitRepository.Create();
-        var tagService = new GitTagCommandService(repository.GitOperationService);
+        using var repository = TemporaryGitRepository.Create();
+        var tagService = new GitTagCommandService(new GitOperationService(repository.GitCliService));
 
         await tagService.CreateTagAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "v-test-annotated-tag",
             repository.HeadCommitHash,
             isAnnotated: true,
@@ -43,26 +40,20 @@ public sealed class GitTagCommandServiceTests
             message: "LovelyGit annotated tag",
             CancellationToken.None);
 
-        var tagType = await repository.GitCliService.ExecuteBufferedAsync(
-            ["cat-file", "-t", "v-test-annotated-tag"],
-            repository.Path,
-            cancellationToken: CancellationToken.None);
-        var tagMessage = await repository.GitCliService.ExecuteBufferedAsync(
-            ["tag", "-l", "v-test-annotated-tag", "--format=%(contents)"],
-            repository.Path,
-            cancellationToken: CancellationToken.None);
-
-        Assert.Equal("tag", tagType.StandardOutput.Trim());
-        Assert.Contains("LovelyGit annotated tag", tagMessage.StandardOutput);
+        var tag = await repository.GitCliService.ExecuteBufferedAsync(
+            ["cat-file", "tag", "refs/tags/v-test-annotated-tag"], repository.Path);
+        Assert.StartsWith($"object {repository.HeadCommitHash}\ntype commit\ntag v-test-annotated-tag\n",
+            tag.StandardOutput.ReplaceLineEndings("\n"));
+        Assert.Contains("LovelyGit annotated tag", tag.StandardOutput);
     }
 
     [Fact]
     public async Task DeleteTagAsync_DeletesLocalTag()
     {
-        using var repository = TemporaryTagGitRepository.Create();
-        var tagService = new GitTagCommandService(repository.GitOperationService);
+        using var repository = TemporaryGitRepository.Create();
+        var tagService = new GitTagCommandService(new GitOperationService(repository.GitCliService));
         await tagService.CreateTagAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "v-test-delete-tag",
             repository.HeadCommitHash,
             isAnnotated: false,
@@ -70,94 +61,76 @@ public sealed class GitTagCommandServiceTests
             message: string.Empty,
             CancellationToken.None);
 
+        Assert.Equal(repository.HeadCommitHash, TagTestRefs.Read(repository.Path)["v-test-delete-tag"]);
         await tagService.DeleteTagAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "v-test-delete-tag",
             CancellationToken.None);
 
-        var tagRef = await repository.GitCliService.ExecuteBufferedAsync(
-            ["show-ref", "--verify", "refs/tags/v-test-delete-tag"],
-            repository.Path,
-            validateExitCode: false,
-            cancellationToken: CancellationToken.None);
-
-        Assert.NotEqual(0, tagRef.ExitCode);
+        Assert.Empty(TagTestRefs.Read(repository.Path));
     }
 
     [Fact]
     public async Task PushTagAsync_PushesTagToRemote()
     {
-        using var repository = TemporaryTagGitRepository.Create();
-        using var remote = TemporaryBareRepository.Create();
-        var tagService = new GitTagCommandService(repository.GitOperationService);
-        await repository.GitCliService.ExecuteBufferedAsync(
-            ["remote", "add", "lovelygit-test", remote.Path],
-            repository.Path,
-            cancellationToken: CancellationToken.None);
+        using var repository = TemporaryRemoteGitRepository.CreateForTagTransfers();
+        var tagService = new GitTagCommandService(new GitOperationService(repository.GitCliService));
+        var head = repository.Head(repository.ClonePath);
+        var checkout = TestCheckout.At(repository.ClonePath);
+        var target = repository.CreateBareRemoteCopy("release", "release-only");
+        repository.AddRemoteConfig("lovelygit-test", target);
         await tagService.CreateTagAsync(
-            repository.Path,
+            checkout,
             "v-test-push-tag",
-            repository.HeadCommitHash,
+            head,
             isAnnotated: false,
             sign: false,
             message: string.Empty,
             CancellationToken.None);
 
         await tagService.PushTagAsync(
-            repository.Path,
+            checkout,
             "lovelygit-test",
             "v-test-push-tag",
             CancellationToken.None);
 
-        var tagRef = await repository.GitCliService.ExecuteBufferedAsync(
-            ["show-ref", "--verify", "refs/tags/v-test-push-tag"],
-            remote.Path,
-            cancellationToken: CancellationToken.None);
-
-        Assert.StartsWith(repository.HeadCommitHash, tagRef.StandardOutput);
+        Assert.Equal(head, TagTestRefs.Read(target)["v-test-push-tag"]);
+        Assert.Empty(TagTestRefs.Read(repository.BarePath));
     }
 
     [Fact]
     public async Task DeleteRemoteTagAsync_DeletesRemoteTagAndPreservesLocalTag()
     {
-        using var repository = TemporaryTagGitRepository.Create();
-        using var remote = TemporaryBareRepository.Create();
-        var tagService = new GitTagCommandService(repository.GitOperationService);
-        await repository.GitCliService.ExecuteBufferedAsync(
-            ["remote", "add", "lovelygit-test", remote.Path],
-            repository.Path,
-            cancellationToken: CancellationToken.None);
+        using var repository = TemporaryRemoteGitRepository.CreateForTagTransfers();
+        var tagService = new GitTagCommandService(new GitOperationService(repository.GitCliService));
+        var head = repository.Head(repository.ClonePath);
+        var checkout = TestCheckout.At(repository.ClonePath);
+        var target = repository.CreateBareRemoteCopy("release", "release-only");
+        repository.AddRemoteConfig("lovelygit-test", target);
         await tagService.CreateTagAsync(
-            repository.Path,
+            checkout,
             "v-test-remote-delete",
-            repository.HeadCommitHash,
+            head,
             false,
             false,
             null,
             CancellationToken.None);
         await tagService.PushTagAsync(
-            repository.Path,
+            checkout,
             "lovelygit-test",
             "v-test-remote-delete",
             CancellationToken.None);
 
+        Assert.Equal(head, TagTestRefs.Read(target)["v-test-remote-delete"]);
         await tagService.DeleteRemoteTagAsync(
-            repository.Path,
+            checkout,
             "lovelygit-test",
             "v-test-remote-delete",
             CancellationToken.None);
 
-        var remoteRef = await repository.GitCliService.ExecuteBufferedAsync(
-            ["show-ref", "--verify", "refs/tags/v-test-remote-delete"],
-            remote.Path,
-            validateExitCode: false,
-            cancellationToken: CancellationToken.None);
-        var localRef = await repository.GitCliService.ExecuteBufferedAsync(
-            ["show-ref", "--verify", "refs/tags/v-test-remote-delete"],
-            repository.Path,
-            cancellationToken: CancellationToken.None);
-        Assert.NotEqual(0, remoteRef.ExitCode);
-        Assert.StartsWith(repository.HeadCommitHash, localRef.StandardOutput);
+        Assert.Empty(TagTestRefs.Read(target));
+        Assert.Empty(TagTestRefs.Read(repository.BarePath));
+        Assert.Equal(head, TagTestRefs.Read(repository.ClonePath)["v-test-remote-delete"]);
     }
 
     [Theory]
@@ -176,7 +149,7 @@ public sealed class GitTagCommandServiceTests
             var service = new GitTagCommandService(
                 new GitOperationService(new GitCliService()));
             await Assert.ThrowsAsync<ArgumentException>(() => service.DeleteRemoteTagAsync(
-                directory.FullName,
+                TestCheckout.At(directory.FullName),
                 remoteName,
                 tagName,
                 CancellationToken.None));

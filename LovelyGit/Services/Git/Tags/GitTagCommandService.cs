@@ -1,19 +1,23 @@
 using ExpressThat.LovelyGit.Services.Git.Cli;
-using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 
 namespace ExpressThat.LovelyGit.Services.Git.Tags;
 
 internal sealed class GitTagCommandService
 {
-    private readonly GitOperationService _gitOperationService;
+    internal delegate Task RunGit(
+        string operation, IReadOnlyList<string> arguments, string directory, string hint, CancellationToken token);
 
-    public GitTagCommandService(GitOperationService gitOperationService)
+    private readonly RunGit _runGit;
+
+    public GitTagCommandService(GitOperationService operations)
     {
-        _gitOperationService = gitOperationService;
+        _runGit = operations.ExecuteRequiredBufferedAsync;
     }
 
+    internal GitTagCommandService(RunGit runGit) => _runGit = runGit;
+
     public async Task CreateTagAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         string tagName,
         string commitHash,
         bool isAnnotated,
@@ -28,16 +32,19 @@ internal sealed class GitTagCommandService
             throw new ArgumentException("Signed tags must be annotated.", nameof(isAnnotated));
         }
         var normalizedMessage = isAnnotated ? NormalizeMessage(message) : null;
-        await GitCommitExistenceReader.EnsureExistsAsync(repositoryPath, target, cancellationToken)
+        cancellationToken.ThrowIfCancellationRequested();
+        var paths = await resolve(cancellationToken).ConfigureAwait(false);
+        await GitCommitExistenceReader.EnsureExistsAsync(paths, target, cancellationToken)
             .ConfigureAwait(false);
 
         IReadOnlyList<string> arguments = isAnnotated
             ? ["tag", sign ? "--sign" : "--annotate", "--message", normalizedMessage!, "--", name, target]
             : ["tag", "--", name, target];
-        await RunAsync(
-            repositoryPath,
+        await resolve.RecheckAsync(paths, cancellationToken).ConfigureAwait(false);
+        await _runGit(
             "Create tag",
             arguments,
+            paths.WorkTreeDirectory,
             sign
                 ? "Configure user.signingKey and gpg.format, then verify the target commit exists."
                 : "Choose a unique valid tag name and verify the target commit exists.",
@@ -45,18 +52,18 @@ internal sealed class GitTagCommandService
     }
 
     public Task DeleteTagAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         string tagName,
         CancellationToken cancellationToken) =>
         RunAsync(
-            repositoryPath,
+            resolve,
             "Delete tag",
             ["tag", "--delete", "--", NormalizeTagName(tagName)],
             "Verify the local tag still exists.",
             cancellationToken);
 
     public Task PushTagAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         string remoteName,
         string tagName,
         CancellationToken cancellationToken)
@@ -64,7 +71,7 @@ internal sealed class GitTagCommandService
         var remote = NormalizeRemoteName(remoteName);
         var name = NormalizeTagName(tagName);
         return RunAsync(
-            repositoryPath,
+            resolve,
             "Push tag",
             ["push", remote, $"refs/tags/{name}:refs/tags/{name}"],
             "Check authentication, remote permissions, and whether the remote tag already differs.",
@@ -72,7 +79,7 @@ internal sealed class GitTagCommandService
     }
 
     public Task DeleteRemoteTagAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         string remoteName,
         string tagName,
         CancellationToken cancellationToken)
@@ -80,7 +87,7 @@ internal sealed class GitTagCommandService
         var remote = NormalizeRemoteName(remoteName);
         var name = NormalizeTagName(tagName);
         return RunAsync(
-            repositoryPath,
+            resolve,
             "Delete remote tag",
             ["push", remote, "--delete", $"refs/tags/{name}"],
             "Check authentication, remote permissions, and whether the remote tag still exists.",
@@ -88,16 +95,16 @@ internal sealed class GitTagCommandService
     }
 
     private async Task RunAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         string operationName,
         IReadOnlyList<string> arguments,
         string recoveryHint,
         CancellationToken cancellationToken)
     {
-        var paths = await GitRepositoryDiscovery
-            .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
-            .ConfigureAwait(false);
-        await _gitOperationService.ExecuteRequiredBufferedAsync(
+        cancellationToken.ThrowIfCancellationRequested();
+        var paths = await resolve(cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        await _runGit(
             operationName,
             arguments,
             paths.WorkTreeDirectory,
@@ -107,7 +114,7 @@ internal sealed class GitTagCommandService
 
     private static string NormalizeTagName(string tagName)
     {
-        var normalized = tagName.Trim();
+        var normalized = tagName?.Trim() ?? string.Empty;
         return GitTagNameValidator.IsValidTagName(normalized)
             ? normalized
             : throw new ArgumentException("Tag name is not valid.", nameof(tagName));
@@ -115,7 +122,7 @@ internal sealed class GitTagCommandService
 
     private static string NormalizeCommitHash(string commitHash)
     {
-        var normalized = commitHash.Trim();
+        var normalized = commitHash?.Trim() ?? string.Empty;
         if ((normalized.Length is not 40 and not 64) ||
             normalized.Any(character => !Uri.IsHexDigit(character)))
         {

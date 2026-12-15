@@ -10,7 +10,7 @@ namespace ExpressThat.LovelyGit.Services.NativeMessaging.CommandResolvers.Branch
 internal sealed class CheckoutRemoteBranchCommandResolver(
     GitCheckoutCommandService checkout,
     KnownGitRepositorysRepository repositories)
-    : BranchCommandResolverBase<CheckoutRemoteBranchCommandArguments>(repositories, static args => args.RepositoryId)
+    : SavedCheckoutCommandResolver<CheckoutRemoteBranchCommandArguments>(repositories, static args => args.RepositoryId)
 {
     protected override JsonTypeInfo<CheckoutRemoteBranchCommandArguments> ArgumentsJsonTypeInfo =>
         BranchesJsonSerializerContext.Default.CheckoutRemoteBranchCommandArguments;

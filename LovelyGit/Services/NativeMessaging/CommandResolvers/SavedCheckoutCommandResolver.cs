@@ -2,9 +2,9 @@ using ExpressThat.LovelyGit.Services.Data.Repositorys;
 using ExpressThat.LovelyGit.Services.Git.Cli;
 using ExpressThat.LovelyGit.Services.NativeMessaging.Commands;
 
-namespace ExpressThat.LovelyGit.Services.NativeMessaging.CommandResolvers.Branches;
+namespace ExpressThat.LovelyGit.Services.NativeMessaging.CommandResolvers;
 
-internal abstract class BranchCommandResolverBase<TArguments>(
+internal abstract class SavedCheckoutCommandResolver<TArguments>(
     KnownGitRepositorysRepository repositories,
     Func<TArguments, Guid> repositoryId) : CommandResponder<TArguments>
 {

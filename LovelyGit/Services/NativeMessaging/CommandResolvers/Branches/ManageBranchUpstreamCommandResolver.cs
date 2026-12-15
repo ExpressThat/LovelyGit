@@ -10,7 +10,7 @@ namespace ExpressThat.LovelyGit.Services.NativeMessaging.CommandResolvers.Branch
 internal sealed class ManageBranchUpstreamCommandResolver(
     KnownGitRepositorysRepository repositories,
     GitBranchCommandService branches)
-    : BranchCommandResolverBase<ManageBranchUpstreamCommandArguments>(repositories, static args => args.RepositoryId)
+    : SavedCheckoutCommandResolver<ManageBranchUpstreamCommandArguments>(repositories, static args => args.RepositoryId)
 {
     protected override JsonTypeInfo<ManageBranchUpstreamCommandArguments> ArgumentsJsonTypeInfo =>
         BranchesJsonSerializerContext.Default.ManageBranchUpstreamCommandArguments;

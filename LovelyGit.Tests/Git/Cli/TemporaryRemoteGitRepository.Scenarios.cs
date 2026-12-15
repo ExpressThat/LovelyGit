@@ -2,6 +2,33 @@ namespace LovelyGit.Tests.Git.Cli;
 
 internal sealed partial class TemporaryRemoteGitRepository
 {
+    private static readonly RepositoryTemplate<string> TagTemplate = new(
+        "lovelygit-tag-transfer-template-",
+        InitializeTagTemplate);
+
+    // Tag transfers need a real bare remote with the same commit, but no
+    // updater checkout or divergent branch history.
+    public static TemporaryRemoteGitRepository CreateForTagTransfers()
+    {
+        var (directory, originalRoot) = TagTemplate.CreateCopy("lovelygit-tag-transfer-");
+        var repository = new TemporaryRemoteGitRepository(directory);
+        RemoteRepositoryTemplate.RetargetConfig(repository.ClonePath, originalRoot, directory.FullName);
+        return repository;
+    }
+
+    private static string InitializeTagTemplate(DirectoryInfo directory)
+    {
+        var repository = new TemporaryRemoteGitRepository(directory);
+        var clone = Directory.CreateDirectory(repository.ClonePath);
+        InitializedRepositoryTemplate.CopyInto(clone, "master");
+        CopyDirectory(
+            new DirectoryInfo(Path.Combine(repository.ClonePath, ".git")),
+            Directory.CreateDirectory(repository.BarePath));
+        ConvertToBare(repository.BarePath);
+        repository.ConfigureClone();
+        return directory.FullName;
+    }
+
     private static readonly RepositoryTemplate<string> LocalBranchTemplate = new(
         "lovelygit-local-branch-template-",
         InitializeLocalBranchTemplate);

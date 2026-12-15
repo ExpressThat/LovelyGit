@@ -10,7 +10,7 @@ namespace ExpressThat.LovelyGit.Services.NativeMessaging.CommandResolvers.Branch
 internal sealed class DeleteBranchCommandResolver(
     GitBranchCommandService branches,
     KnownGitRepositorysRepository repositories)
-    : BranchCommandResolverBase<DeleteBranchCommandArguments>(repositories, static args => args.RepositoryId)
+    : SavedCheckoutCommandResolver<DeleteBranchCommandArguments>(repositories, static args => args.RepositoryId)
 {
     protected override JsonTypeInfo<DeleteBranchCommandArguments> ArgumentsJsonTypeInfo =>
         BranchesJsonSerializerContext.Default.DeleteBranchCommandArguments;

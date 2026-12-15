@@ -79,3 +79,22 @@ Previously the dialog showed a tag name and Git resolved it during the switch. A
 | 2 | 25.31 ms | 160,552 | 44.00 ms | 11,713,496 |
 
 The service uses `GitHeadReader` for the exact ref and opens a short-lived object store per read. This avoids materializing unrelated refs, retaining a new cache or starting a Git process for review. The packed search can still scan the file. Measurements exclude the saved repository database, bridge, rendering and Git switch. The regression test caps allocation at 1,000,000 bytes for ten reviews and verifies the returned commit. See the [desktop checks](../audits/review-tag-checkout.md) for moved tags and keyboard focus.
+
+## Tag edits
+
+**Protect local and remote tag edits when a saved checkout changes** follows `dcde98e8`.
+
+The old handlers looked up a path before the error handler and rediscovered it for each operation. All four edits now reserve the saved checkout while Git runs. Creation uses the verified paths for the native object read and verifies identity again before Git signs or writes. The extra identity check incurs filesystem and database work. The application retains only the existing busy path for the duration of the operation and starts no additional Git process.
+
+These Windows samples used the official Debug gate. The tag columns sum VSTest durations within each group. They overlap other work. The 19 original service cases exclude five new validation and cancellation cases. The 11 saved-tab cases exercise real commands, lost or replaced folders, lock contention and retry.
+
+| Fixture | Original 19 | Saved 11 | VSTest | Complete gate |
+| --- | ---: | ---: | ---: | ---: |
+| Prior to change, 1,741 tests | 6.00 s | — | 57.74 s | 67.30 s |
+| Prior to change, 1,741 tests | 6.52 s | — | 55.63 s | 63.20 s |
+| Full remote seed, 1,757 tests | 6.66 s | 7.07 s | 56.85 s | 66.28 s |
+| Full remote seed, 1,757 tests | 5.24 s | 7.97 s | 57.91 s | 65.47 s |
+| Single commit seed, 1,757 tests | 4.74 s | 4.18 s | 56.38 s | 65.84 s |
+| Single commit seed, 1,757 tests | 5.49 s | 4.35 s | 57.47 s | 65.09 s |
+
+The tag tests share one immutable testhost seed with a working tree and bare origin. Each test gets an independent copy. Including a second updater checkout and eight extra commits slowed the saved tests without exercising another tag outcome. The smaller fixture retains real transfers, separate destinations, signing and the native object check. Assertions read loose and packed tags directly. The reduced total for tag tests did not materially change the full gate, where Git shell tests still finished last among the parallel collections.

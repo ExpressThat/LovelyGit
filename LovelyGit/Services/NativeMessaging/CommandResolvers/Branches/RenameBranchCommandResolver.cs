@@ -10,7 +10,7 @@ namespace ExpressThat.LovelyGit.Services.NativeMessaging.CommandResolvers.Branch
 internal sealed class RenameBranchCommandResolver(
     GitBranchCommandService branches,
     KnownGitRepositorysRepository repositories)
-    : BranchCommandResolverBase<RenameBranchCommandArguments>(repositories, static args => args.RepositoryId)
+    : SavedCheckoutCommandResolver<RenameBranchCommandArguments>(repositories, static args => args.RepositoryId)
 {
     protected override JsonTypeInfo<RenameBranchCommandArguments> ArgumentsJsonTypeInfo =>
         BranchesJsonSerializerContext.Default.RenameBranchCommandArguments;

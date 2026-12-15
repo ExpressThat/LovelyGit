@@ -14,7 +14,7 @@ public sealed class GitSignedTagCommandServiceTests
         await ConfigureSshSigningAsync(repository);
 
         await CreateService(repository).CreateTagAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "v-signed",
             repository.HeadCommitHash,
             isAnnotated: true,
@@ -31,12 +31,12 @@ public sealed class GitSignedTagCommandServiceTests
     public async Task CreateTagAsync_SigningFailureLeavesNoTagAndAllowsRetry()
     {
         using var repository = TemporaryGitRepository.Create();
-        await repository.GitCliService.ExecuteBufferedAsync(
-            ["config", "user.signingkey", "missing-signing-key"], repository.Path);
+        File.AppendAllText(Path.Combine(repository.Path, ".git", "config"),
+            "\n[gpg]\n\tformat = ssh\n[user]\n\tsigningkey = missing-signing-key\n");
         var service = CreateService(repository);
 
         await Assert.ThrowsAsync<GitOperationException>(() => service.CreateTagAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "v-retry",
             repository.HeadCommitHash,
             isAnnotated: true,
@@ -44,16 +44,16 @@ public sealed class GitSignedTagCommandServiceTests
             message: "Release",
             CancellationToken.None));
 
-        Assert.False(await TagExistsAsync(repository, "v-retry"));
+        Assert.False(TagTestRefs.Read(repository.Path).ContainsKey("v-retry"));
         await service.CreateTagAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "v-retry",
             repository.HeadCommitHash,
             isAnnotated: true,
             sign: false,
             message: "Release",
             CancellationToken.None);
-        Assert.True(await TagExistsAsync(repository, "v-retry"));
+        Assert.True(TagTestRefs.Read(repository.Path).ContainsKey("v-retry"));
     }
 
     [Fact]
@@ -63,7 +63,7 @@ public sealed class GitSignedTagCommandServiceTests
 
         var error = await Assert.ThrowsAsync<ArgumentException>(() =>
             CreateService(repository).CreateTagAsync(
-                repository.Path,
+                TestCheckout.At(repository.Path),
                 "v-invalid",
                 repository.HeadCommitHash,
                 isAnnotated: false,
@@ -72,7 +72,7 @@ public sealed class GitSignedTagCommandServiceTests
                 CancellationToken.None));
 
         Assert.Contains("annotated", error.Message, StringComparison.OrdinalIgnoreCase);
-        Assert.False(await TagExistsAsync(repository, "v-invalid"));
+        Assert.False(TagTestRefs.Read(repository.Path).ContainsKey("v-invalid"));
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public sealed class GitSignedTagCommandServiceTests
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             CreateService(repository).CreateTagAsync(
-                repository.Path,
+                TestCheckout.At(repository.Path),
                 "v-cancelled",
                 repository.HeadCommitHash,
                 isAnnotated: true,
@@ -92,7 +92,7 @@ public sealed class GitSignedTagCommandServiceTests
                 message: "Release",
                 cancellation.Token));
 
-        Assert.False(await TagExistsAsync(repository, "v-cancelled"));
+        Assert.False(TagTestRefs.Read(repository.Path).ContainsKey("v-cancelled"));
     }
 
     private static GitTagCommandService CreateService(TemporaryGitRepository repository) =>
@@ -108,19 +108,10 @@ public sealed class GitSignedTagCommandServiceTests
         await global::CliWrap.Cli.Wrap(sshKeygen)
             .WithArguments(["-q", "-t", "ed25519", "-N", "", "-f", keyPath])
             .ExecuteBufferedAsync();
-        await repository.GitCliService.ExecuteBufferedAsync(
-            ["config", "gpg.format", "ssh"], repository.Path);
-        await repository.GitCliService.ExecuteBufferedAsync(
-            ["config", "user.signingkey", $"{keyPath}.pub"], repository.Path);
+        var key = keyPath.Replace(Path.DirectorySeparatorChar, '/');
+        File.AppendAllText(Path.Combine(repository.Path, ".git", "config"),
+            $"\n[gpg]\n\tformat = ssh\n[user]\n\tsigningkey = \"{key}.pub\"\n");
     }
-
-    private static async Task<bool> TagExistsAsync(
-        TemporaryGitRepository repository,
-        string name) =>
-        (await repository.GitCliService.ExecuteBufferedAsync(
-            ["show-ref", "--verify", $"refs/tags/{name}"],
-            repository.Path,
-            validateExitCode: false)).ExitCode == 0;
 
     private static async Task<string> GitOutputAsync(
         TemporaryGitRepository repository,
