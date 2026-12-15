@@ -1,38 +1,10 @@
-using System.Buffers;
 using System.Text;
-using CliWrap;
-using ExpressThat.LovelyGit.Services.Git.Cli;
-using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 using ExpressThat.LovelyGit.Services.Git.WorkingTree.Models;
 
 namespace ExpressThat.LovelyGit.Services.Git.WorkingTree;
 
 internal sealed partial class WorkingTreeIndexService
 {
-    private static string BuildSingleLinePatch(
-        string path,
-        string changeType,
-        int? oldLineNumber,
-        int? newLineNumber,
-        string oldText,
-        string newText,
-        string? oldLineEnding,
-        string? newLineEnding)
-    {
-        return BuildHunkPatch(
-            path,
-            [new WorkingTreePatchLine
-            {
-                ChangeType = changeType,
-                OldLineNumber = oldLineNumber,
-                NewLineNumber = newLineNumber,
-                OldText = oldText,
-                NewText = newText,
-                OldLineEnding = oldLineEnding,
-                NewLineEnding = newLineEnding,
-            }]);
-    }
-
     private static string BuildHunkPatch(
         string path,
         IReadOnlyList<WorkingTreePatchLine> lines)

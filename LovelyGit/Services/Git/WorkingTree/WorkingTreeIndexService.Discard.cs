@@ -1,0 +1,106 @@
+using CliWrap;
+using ExpressThat.LovelyGit.Services.Git.Cli;
+using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
+using ExpressThat.LovelyGit.Services.Git.WorkingTree.Models;
+
+namespace ExpressThat.LovelyGit.Services.Git.WorkingTree;
+
+internal sealed partial class WorkingTreeIndexService
+{
+    public async Task DiscardChangesAsync(
+        string repositoryPath,
+        IReadOnlyList<WorkingTreeChangedFile> files,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (files.Count == 0)
+        {
+            throw new InvalidOperationException("Select at least one file to discard.");
+        }
+
+        // Validate both groups before starting either destructive operation.
+        var tracked = new List<string>();
+        var untracked = new List<string>();
+        var seen = new Dictionary<string, WorkingTreeChangeGroup>(StringComparer.Ordinal);
+        foreach (var file in files)
+        {
+            if (file.Group is not (WorkingTreeChangeGroup.Unstaged or WorkingTreeChangeGroup.Untracked))
+            {
+                throw new InvalidOperationException("Only unstaged and untracked files can be discarded.");
+            }
+
+            var path = GitPathspecs.NormalizeFile(file.Path);
+            if (!seen.TryAdd(path, file.Group))
+            {
+                if (seen[path] != file.Group)
+                {
+                    throw new InvalidOperationException("The file selection changed. Refresh before discarding.");
+                }
+                continue;
+            }
+            var group = file.Group == WorkingTreeChangeGroup.Unstaged ? tracked : untracked;
+            group.Add(path);
+        }
+
+        var paths = await GitRepositoryDiscovery.ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
+            .ConfigureAwait(false);
+        var root = paths.WorkTreeDirectory;
+        ValidateDiscardFiles(root, tracked, allowDeleted: true, cancellationToken);
+        ValidateDiscardFiles(root, untracked, allowDeleted: false, cancellationToken);
+
+        if (tracked.Count > 0)
+        {
+            await _gitCliService.CreateCommand(
+                    ["--literal-pathspecs", "restore", "--worktree", "--pathspec-from-file=-", "--pathspec-file-nul"],
+                    root)
+                .WithStandardInputPipe(PipeSource.Create((stream, token) =>
+                    GitPathspecs.WriteNullTerminatedAsync(stream, tracked, token)))
+                .ExecuteAsync(cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        if (untracked.Count == 0) return;
+
+        try
+        {
+            if (tracked.Count > 0)
+            {
+                ValidateDiscardFiles(root, untracked, allowDeleted: false, cancellationToken);
+            }
+
+            await _gitCliService.CreateCommand(["--literal-pathspecs", "clean", "-f", "--", .. untracked], root)
+                .ExecuteAsync(cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (Exception error) when (tracked.Count > 0 && error is not OperationCanceledException)
+        {
+            throw new InvalidOperationException(
+                $"Tracked files were restored. Check the remaining untracked files before retrying. {error.Message}",
+                error);
+        }
+    }
+
+    private static void ValidateDiscardFiles(
+        string root,
+        List<string> paths,
+        bool allowDeleted,
+        CancellationToken cancellationToken)
+    {
+        foreach (var path in paths)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                // A literal directory path still selects its descendants in Git.
+                if ((File.GetAttributes(Path.Combine(root, path)) & FileAttributes.Directory) == 0) continue;
+            }
+            catch (IOException error) when (error is FileNotFoundException or DirectoryNotFoundException)
+            {
+                if (allowDeleted) continue;
+            }
+
+            throw new InvalidOperationException(
+                $"The selected file '{path}' is missing or is now a directory. Refresh before discarding.");
+        }
+    }
+}

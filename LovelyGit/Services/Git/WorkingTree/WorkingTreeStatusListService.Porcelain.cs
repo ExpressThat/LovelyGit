@@ -45,6 +45,7 @@ internal sealed partial class WorkingTreeStatusListService
         var arguments = new List<string>
         {
             "--no-optional-locks",
+            "--literal-pathspecs",
             "status",
             "--porcelain=v1",
             "-z",

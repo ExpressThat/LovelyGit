@@ -21,6 +21,10 @@ internal static class GitRepositoryEnvironment
         "GIT_SHALLOW_FILE",
         "GIT_GRAFT_FILE",
         "GIT_CONFIG",
+        "GIT_LITERAL_PATHSPECS",
+        "GIT_GLOB_PATHSPECS",
+        "GIT_NOGLOB_PATHSPECS",
+        "GIT_ICASE_PATHSPECS",
     ];
 
     public static void ClearInheritedPaths(EnvironmentVariablesBuilder environment)

@@ -1,5 +1,3 @@
-using System.Buffers;
-using System.Text;
 using CliWrap;
 using ExpressThat.LovelyGit.Services.Git.Cli;
 using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
@@ -9,9 +7,6 @@ namespace ExpressThat.LovelyGit.Services.Git.WorkingTree;
 
 internal sealed partial class WorkingTreeIndexService
 {
-    private static readonly Encoding PathspecEncoding = Encoding.UTF8;
-    private static readonly byte[] Nul = [0];
-
     private readonly GitCliService _gitCliService;
     private readonly IGitMaintenanceScheduler? _maintenanceScheduler;
 
@@ -29,11 +24,13 @@ internal sealed partial class WorkingTreeIndexService
         bool includeAll,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        var normalizedPaths = includeAll ? null : GitPathspecs.Normalize(paths);
         var repositoryPaths = await GitRepositoryDiscovery
             .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
             .ConfigureAwait(false);
 
-        if (includeAll)
+        if (normalizedPaths == null)
         {
             await _gitCliService
                 .CreateCommand(["add", "-A"], repositoryPaths.WorkTreeDirectory)
@@ -42,12 +39,12 @@ internal sealed partial class WorkingTreeIndexService
             return;
         }
 
-        var normalizedPaths = NormalizeSelectedPaths(paths);
         await _gitCliService
             .CreateCommand(
-                ["add", "-A", "--pathspec-from-file=-", "--pathspec-file-nul"],
+                ["--literal-pathspecs", "add", "-A", "--pathspec-from-file=-", "--pathspec-file-nul"],
                 repositoryPaths.WorkTreeDirectory)
-            .WithStandardInputPipe(PipeSource.Create((stream, token) => WritePathspecsAsync(stream, normalizedPaths, token)))
+            .WithStandardInputPipe(PipeSource.Create((stream, token) =>
+                GitPathspecs.WriteNullTerminatedAsync(stream, normalizedPaths, token)))
             .ExecuteAsync(cancellationToken)
             .ConfigureAwait(false);
     }
@@ -58,11 +55,13 @@ internal sealed partial class WorkingTreeIndexService
         bool includeAll,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        var normalizedPaths = includeAll ? null : GitPathspecs.Normalize(paths);
         var repositoryPaths = await GitRepositoryDiscovery
             .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
             .ConfigureAwait(false);
 
-        if (includeAll)
+        if (normalizedPaths == null)
         {
             await _gitCliService
                 .CreateCommand(["reset", "-q", "HEAD", "--", "."], repositoryPaths.WorkTreeDirectory)
@@ -71,74 +70,17 @@ internal sealed partial class WorkingTreeIndexService
             return;
         }
 
-        var normalizedPaths = NormalizeSelectedPaths(paths);
         await _gitCliService
             .CreateCommand(
-                ["reset", "-q", "--pathspec-from-file=-", "--pathspec-file-nul", "HEAD"],
+                ["--literal-pathspecs", "reset", "-q", "--pathspec-from-file=-", "--pathspec-file-nul", "HEAD"],
                 repositoryPaths.WorkTreeDirectory)
-            .WithStandardInputPipe(PipeSource.Create((stream, token) => WritePathspecsAsync(stream, normalizedPaths, token)))
+            .WithStandardInputPipe(PipeSource.Create((stream, token) =>
+                GitPathspecs.WriteNullTerminatedAsync(stream, normalizedPaths, token)))
             .ExecuteAsync(cancellationToken)
             .ConfigureAwait(false);
     }
 
-    public async Task DiscardChangesAsync(
-        string repositoryPath,
-        IReadOnlyList<WorkingTreeChangedFile> files,
-        CancellationToken cancellationToken)
-    {
-        if (files.Count == 0)
-        {
-            throw new InvalidOperationException("Select at least one file to discard.");
-        }
-
-        var trackedPaths = files
-            .Where(file => file.Group == WorkingTreeChangeGroup.Unstaged)
-            .Select(file => file.Path)
-            .ToArray();
-        var untrackedPaths = files
-            .Where(file => file.Group == WorkingTreeChangeGroup.Untracked)
-            .Select(file => file.Path)
-            .ToArray();
-
-        if (trackedPaths.Length + untrackedPaths.Length != files.Count)
-        {
-            throw new InvalidOperationException("Only unstaged and untracked files can be discarded.");
-        }
-
-        var repositoryPaths = await GitRepositoryDiscovery
-            .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
-            .ConfigureAwait(false);
-
-        if (trackedPaths.Length > 0)
-        {
-            await _gitCliService
-                .CreateCommand(
-                    ["restore", "--worktree", "--pathspec-from-file=-", "--pathspec-file-nul"],
-                    repositoryPaths.WorkTreeDirectory)
-                .WithStandardInputPipe(PipeSource.Create((stream, token) =>
-                    WritePathspecsAsync(stream, NormalizeSelectedPaths(trackedPaths), token)))
-                .ExecuteAsync(cancellationToken)
-                .ConfigureAwait(false);
-        }
-
-        if (untrackedPaths.Length > 0)
-        {
-            var cleanArguments = new List<string>(untrackedPaths.Length + 3)
-            {
-                "clean",
-                "-f",
-                "--",
-            };
-            cleanArguments.AddRange(NormalizeSelectedPaths(untrackedPaths));
-
-            await _gitCliService
-                .CreateCommand(cleanArguments, repositoryPaths.WorkTreeDirectory)
-                .ExecuteAsync(cancellationToken)
-                .ConfigureAwait(false);
-        }
-    }
-
-    public async Task StageLineAsync(
+    public Task StageLineAsync(
         string repositoryPath,
         string path,
         string group,
@@ -151,55 +93,20 @@ internal sealed partial class WorkingTreeIndexService
         string? newLineEnding,
         CancellationToken cancellationToken)
     {
-        var repositoryPaths = await GitRepositoryDiscovery
-            .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
-            .ConfigureAwait(false);
-        var normalizedPath = NormalizeSelectedPaths([path])[0];
-
-        var addedIntent = string.Equals(group, "Untracked", StringComparison.Ordinal);
-        if (addedIntent)
-        {
-            await _gitCliService
-                .CreateCommand(["add", "-N", "--", normalizedPath], repositoryPaths.WorkTreeDirectory)
-                .ExecuteAsync(cancellationToken)
-                .ConfigureAwait(false);
-        }
-
-        var patch = BuildSingleLinePatch(
-            normalizedPath,
-            changeType,
-            oldLineNumber,
-            newLineNumber,
-            oldText,
-            newText,
-            oldLineEnding,
-            newLineEnding);
-
-        try
-        {
-            await _gitCliService
-                .CreateCommand(
-                    ["apply", "--cached", "--unidiff-zero", "--whitespace=nowarn", "-"],
-                    repositoryPaths.WorkTreeDirectory)
-                .WithStandardInputPipe(PipeSource.FromString(patch, Encoding.UTF8))
-                .ExecuteAsync(cancellationToken)
-                .ConfigureAwait(false);
-        }
-        catch
-        {
-            if (addedIntent)
+        return StageHunkAsync(repositoryPath, path, group,
+            [new WorkingTreePatchLine
             {
-                await _gitCliService
-                    .CreateCommand(["reset", "--", normalizedPath], repositoryPaths.WorkTreeDirectory)
-                    .ExecuteAsync(CancellationToken.None)
-                    .ConfigureAwait(false);
-            }
-
-            throw;
-        }
+                ChangeType = changeType,
+                OldLineNumber = oldLineNumber,
+                NewLineNumber = newLineNumber,
+                OldText = oldText,
+                NewText = newText,
+                OldLineEnding = oldLineEnding,
+                NewLineEnding = newLineEnding,
+            }], cancellationToken);
     }
 
-    public async Task UnstageLineAsync(
+    public Task UnstageLineAsync(
         string repositoryPath,
         string path,
         string changeType,
@@ -211,27 +118,16 @@ internal sealed partial class WorkingTreeIndexService
         string? newLineEnding,
         CancellationToken cancellationToken)
     {
-        var repositoryPaths = await GitRepositoryDiscovery
-            .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
-            .ConfigureAwait(false);
-        var normalizedPath = NormalizeSelectedPaths([path])[0];
-        var patch = BuildSingleLinePatch(
-            normalizedPath,
-            changeType,
-            oldLineNumber,
-            newLineNumber,
-            oldText,
-            newText,
-            oldLineEnding,
-            newLineEnding);
-
-        await _gitCliService
-            .CreateCommand(
-                ["apply", "--cached", "--reverse", "--unidiff-zero", "--whitespace=nowarn", "-"],
-                repositoryPaths.WorkTreeDirectory)
-            .WithStandardInputPipe(PipeSource.FromString(patch, Encoding.UTF8))
-            .ExecuteAsync(cancellationToken)
-            .ConfigureAwait(false);
+        return UnstageHunkAsync(repositoryPath, path,
+            [new WorkingTreePatchLine
+            {
+                ChangeType = changeType,
+                OldLineNumber = oldLineNumber,
+                NewLineNumber = newLineNumber,
+                OldText = oldText,
+                NewText = newText,
+                OldLineEnding = oldLineEnding,
+                NewLineEnding = newLineEnding,
+            }], cancellationToken);
     }
-
 }

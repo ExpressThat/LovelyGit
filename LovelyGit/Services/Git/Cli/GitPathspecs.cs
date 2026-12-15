@@ -19,26 +19,25 @@ internal static class GitPathspecs
         var normalized = new List<string>(paths.Count);
         foreach (var path in paths)
         {
-            if (string.IsNullOrWhiteSpace(path))
-            {
-                continue;
-            }
-
-            if (Path.IsPathRooted(path) || ContainsUnsafeSegment(path))
-            {
-                throw new InvalidOperationException("Working tree paths must be repository-relative.");
-            }
-
-            var normalizedPath = path.Replace('\\', '/');
+            var normalizedPath = NormalizeFile(path);
             if (unique.Add(normalizedPath))
             {
                 normalized.Add(normalizedPath);
             }
         }
 
-        return normalized.Count == 0
-            ? throw new InvalidOperationException("At least one file path is required.")
-            : normalized;
+        return normalized;
+    }
+
+    public static string NormalizeFile(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || Path.IsPathRooted(path) || path.Contains('\0') ||
+            ContainsUnsafeSegment(path))
+        {
+            throw new InvalidOperationException("Select a repository-relative file path.");
+        }
+
+        return path.Replace('\\', '/');
     }
 
     public static async Task WriteNullTerminatedAsync(
@@ -71,7 +70,8 @@ internal static class GitPathspecs
         {
             var separator = path.IndexOfAny('/', '\\');
             var segment = separator < 0 ? path : path[..separator];
-            if (segment.IsEmpty || segment.SequenceEqual(".") || segment.SequenceEqual(".."))
+            if (segment.IsEmpty || segment.SequenceEqual(".") || segment.SequenceEqual("..") ||
+                segment.Equals(".git", StringComparison.OrdinalIgnoreCase))
             {
                 return true;
             }
