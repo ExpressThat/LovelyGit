@@ -21,6 +21,14 @@ public sealed class NativeSparseCheckoutReaderPerformanceTests(ITestOutputHelper
         var (directory, _) = Template.CreateCopy("lovelygit-sparse-performance-");
         try
         {
+            // Check the actual copied input and report its first filesystem access separately.
+            // The timed call still opens the file, reads every byte and normalizes every line.
+            var file = Path.Combine(directory.FullName, ".git", "info", "sparse-checkout");
+            var fixtureStart = Stopwatch.GetTimestamp();
+            var source = await File.ReadAllTextAsync(file);
+            var fixtureRead = Stopwatch.GetElapsedTime(fixtureStart);
+            output.WriteLine($"FirstFixtureReadMs={fixtureRead.TotalMilliseconds:F2}");
+            var expected = source.ReplaceLineEndings("\n").TrimEnd('\n');
             var reader = new NativeSparseCheckoutReader();
             var allocatedBefore = GC.GetTotalAllocatedBytes(precise: true);
             var startedAt = Stopwatch.GetTimestamp();
@@ -33,6 +41,7 @@ public sealed class NativeSparseCheckoutReaderPerformanceTests(ITestOutputHelper
             Assert.True(state.Enabled);
             Assert.False(state.ConeMode);
             Assert.Equal(100_000, state.PatternCount);
+            Assert.Equal(expected, state.PatternText);
             Assert.StartsWith("/src/module-000000/**\n", state.PatternText);
             Assert.EndsWith("/src/module-099999/**", state.PatternText);
             Assert.True(elapsed < TimeSpan.FromMilliseconds(50), $"Read took {elapsed}.");
