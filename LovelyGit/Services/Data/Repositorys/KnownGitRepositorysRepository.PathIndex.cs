@@ -40,7 +40,7 @@ public partial class KnownGitRepositorysRepository
             return (null, false);
         }
 
-        var repository = await TryFindByIdAsync(pathEntry.RepositoryId);
+        var repository = await FindSavedEntryAsync(pathEntry.RepositoryId);
         return repository?.Path is { } path && CreatePathKey(path) == pathKey
             ? (repository, false)
             : (null, true);

@@ -21,11 +21,12 @@ public partial class KnownGitRepositorysRepository
     {
         string key;
         string path;
+        KnownGitRepository saved;
         await _registrationGate.WaitAsync();
         try
         {
-            var saved = await TryFindByIdAsync(id);
-            if (string.IsNullOrWhiteSpace(saved?.Path)) throw MissingRepositoryException();
+            saved = await FindSavedEntryAsync(id) ?? throw MissingRepositoryException();
+            if (string.IsNullOrWhiteSpace(saved.Path)) throw MissingRepositoryException();
             path = saved.Path;
             key = CreatePathKey(path);
             RequireIdle(key);
@@ -38,6 +39,7 @@ public partial class KnownGitRepositorysRepository
 
         try
         {
+            await VerifyCheckoutAsync(saved).ConfigureAwait(false);
             await commit(path);
         }
         finally
@@ -72,6 +74,7 @@ public partial class KnownGitRepositorysRepository
 
         try
         {
+            if (saved != null) await VerifyCheckoutAsync(saved).ConfigureAwait(false);
             await remove();
             if (saved != null)
             {

@@ -1,7 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using ExpressThat.LovelyGit.Services.Data.Repositorys;
-using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 using ExpressThat.LovelyGit.Services.Git.WorkingTree;
 using ExpressThat.LovelyGit.Services.NativeMessaging.Commands;
 using ExpressThat.LovelyGit.Services.TypeGeneration;
@@ -32,13 +31,13 @@ internal sealed class CheckRepositoryAvailabilityCommandResolver(
             return Failure("KnownRepositoryId is required.");
         }
 
-        var repository = await repositories.TryFindByIdAsync(id).ConfigureAwait(false);
+        var repository = await repositories.FindSavedEntryAsync(id).ConfigureAwait(false);
         if (repository == null)
         {
             return Failure(KnownGitRepositorysRepository.MissingRepositoryMessage);
         }
 
-        var error = await RepositoryRootCheck.GetErrorAsync(repository.Path).ConfigureAwait(false);
+        var error = await repositories.CheckAvailabilityAsync(repository).ConfigureAwait(false);
         if (watcher != null && repository.Path is { } path)
         {
             try

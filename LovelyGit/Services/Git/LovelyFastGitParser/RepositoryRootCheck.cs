@@ -4,11 +4,14 @@ namespace ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 
 internal static class RepositoryRootCheck
 {
-    public static async Task<string?> GetErrorAsync(string? path)
+    public static async Task<string?> GetErrorAsync(string? path) =>
+        (await InspectAsync(path).ConfigureAwait(false)).Error;
+
+    internal static async ValueTask<(string? Error, GitRepositoryPaths? Paths)> InspectAsync(string? path)
     {
         if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path) || !Directory.Exists(path))
         {
-            return "LovelyGit can’t reach the saved folder. It may have moved, or its drive may be disconnected.";
+            return ("LovelyGit can’t reach the saved folder. It may have moved, or its drive may be disconnected.", null);
         }
 
         try
@@ -16,21 +19,22 @@ internal static class RepositoryRootCheck
             // Do not walk upwards. A missing nested repository must not resolve to its parent.
             if (Path.GetFileName(Path.TrimEndingDirectorySeparator(path)).Equals(".git", StringComparison.OrdinalIgnoreCase))
             {
-                return "Choose the repository folder that contains .git.";
+                return ("Choose the repository folder that contains .git.", null);
             }
             var paths = await GitRepositoryDiscovery.ResolveRepositoryPathsAsync(path, CancellationToken.None)
                 .ConfigureAwait(false);
             const string missing = "Git metadata is missing or inaccessible. Check the worktree and its main repository.";
-            if (!Directory.Exists(Path.Combine(paths.GitDirectory, "objects"))) return missing;
-            if (await ReadValidHeadAsync(paths).ConfigureAwait(false) != null) return null;
-            return File.Exists(Path.Combine(paths.WorktreeGitDirectory, "HEAD"))
+            if (!Directory.Exists(Path.Combine(paths.GitDirectory, "objects"))) return (missing, null);
+            if (await ReadValidHeadAsync(paths).ConfigureAwait(false) != null) return (null, paths);
+            var message = File.Exists(Path.Combine(paths.WorktreeGitDirectory, "HEAD"))
                 ? "The selected repository has an invalid HEAD. Check its Git metadata and try again."
                 : missing;
+            return (message, null);
         }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException
                                       or ArgumentException or NotSupportedException)
         {
-            return "LovelyGit can’t read the Git metadata in this folder. Check its .git entry and permissions.";
+            return ("LovelyGit can’t read the Git metadata in this folder. Check its .git entry and permissions.", null);
         }
     }
 

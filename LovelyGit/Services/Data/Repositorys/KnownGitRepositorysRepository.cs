@@ -33,6 +33,7 @@ namespace ExpressThat.LovelyGit.Services.Data.Repositorys
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(path);
             var pathKey = CreatePathKey(path);
+            var identity = await InitialIdentityAsync(path).ConfigureAwait(false);
             // Multiple native commands can finish together. Serialize the lookup,
             // insert and order update, including removals of that same tab.
             await _registrationGate.WaitAsync();
@@ -51,7 +52,7 @@ namespace ExpressThat.LovelyGit.Services.Data.Repositorys
                     Name = new DirectoryInfo(path).Name,
                     Path = path,
                 };
-                await InsertAsync(repository, pathKey);
+                await InsertAsync(repository, pathKey, identity);
                 return repository;
             }
             finally
@@ -60,7 +61,7 @@ namespace ExpressThat.LovelyGit.Services.Data.Repositorys
             }
         }
 
-        private async Task InsertAsync(KnownGitRepository repository, string pathKey)
+        private async Task InsertAsync(KnownGitRepository repository, string pathKey, string? identity)
         {
             using var transaction = _appDbContext.BeginTransaction();
             using var transactionRetention = BLiteTransactionRetention.Track(transaction);
@@ -69,6 +70,7 @@ namespace ExpressThat.LovelyGit.Services.Data.Repositorys
             {
                 Id = pathKey,
                 RepositoryId = repository.Id,
+                CheckoutIdentity = identity,
             };
             await _appDbContext.KnownGitRepositoryPaths.InsertAsync(pathEntry, transaction);
             await _appDbContext.SaveChangesAsync(transaction);
@@ -80,7 +82,7 @@ namespace ExpressThat.LovelyGit.Services.Data.Repositorys
             await _registrationGate.WaitAsync();
             try
             {
-                if (_busyCheckouts.Count > 0 && (await TryFindByIdAsync(repositoryId))?.Path is { } path)
+                if (_busyCheckouts.Count > 0 && (await FindSavedEntryAsync(repositoryId))?.Path is { } path)
                 {
                     RequireIdle(CreatePathKey(path));
                 }
@@ -94,7 +96,7 @@ namespace ExpressThat.LovelyGit.Services.Data.Repositorys
 
         private async Task RemoveCoreAsync(Guid repositoryId)
         {
-            var repository = await TryFindByIdAsync(repositoryId);
+            var repository = await FindSavedEntryAsync(repositoryId);
             var pathKey = repository?.Path is { } path ? CreatePathKey(path) : null;
             var pathEntry = pathKey == null
                 ? null
@@ -110,25 +112,15 @@ namespace ExpressThat.LovelyGit.Services.Data.Repositorys
             await _orderRepository.RemoveRepositoryAsync(repositoryId);
         }
 
-        public ValueTask<KnownGitRepository> FindByIdAsync(Guid repositoryId)
+        public async ValueTask<KnownGitRepository> FindByIdAsync(Guid repositoryId) =>
+            await TryFindByIdAsync(repositoryId).ConfigureAwait(false) ?? throw MissingRepositoryException();
+
+        public async ValueTask<KnownGitRepository?> TryFindByIdAsync(Guid repositoryId)
         {
-            var lookup = _appDbContext.KnownGitRepositorys.FindByIdAsync(repositoryId);
-            if (!lookup.IsCompletedSuccessfully)
-            {
-                return CompleteLookupAsync(lookup);
-            }
-
-            return lookup.Result is { } repository
-                ? new ValueTask<KnownGitRepository>(repository)
-                : ValueTask.FromException<KnownGitRepository>(MissingRepositoryException());
+            var saved = await FindSavedEntryAsync(repositoryId).ConfigureAwait(false);
+            if (saved != null) await VerifyCheckoutAsync(saved).ConfigureAwait(false);
+            return saved;
         }
-
-        public ValueTask<KnownGitRepository?> TryFindByIdAsync(Guid repositoryId) =>
-            _appDbContext.KnownGitRepositorys.FindByIdAsync(repositoryId);
-
-        private static async ValueTask<KnownGitRepository> CompleteLookupAsync(
-            ValueTask<KnownGitRepository?> lookup) =>
-            await lookup.ConfigureAwait(false) ?? throw MissingRepositoryException();
 
         private static InvalidOperationException MissingRepositoryException() =>
             new(MissingRepositoryMessage);

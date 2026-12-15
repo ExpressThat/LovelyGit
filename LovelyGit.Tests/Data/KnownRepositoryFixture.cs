@@ -24,10 +24,18 @@ internal sealed class KnownRepositoryFixture : IDisposable
             new KnownGitRepositoryOrderRepository(Context));
     }
 
-    public AppDbContext Context { get; }
+    public AppDbContext Context { get; private set; }
     public string RepositoryPath { get; }
     public string RootPath => _root.FullName;
-    public KnownGitRepositorysRepository Repositories { get; }
+    public KnownGitRepositorysRepository Repositories { get; private set; }
+
+    public void Reopen()
+    {
+        Context.Dispose();
+        AppDbContext.RegisterBsonKeys();
+        Context = new AppDbContext();
+        Repositories = new KnownGitRepositorysRepository(Context, new KnownGitRepositoryOrderRepository(Context));
+    }
 
     public void Dispose()
     {

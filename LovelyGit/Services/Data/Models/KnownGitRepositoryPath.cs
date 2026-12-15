@@ -10,4 +10,6 @@ public sealed record KnownGitRepositoryPath
     public string Id { get; set; } = string.Empty;
 
     public Guid RepositoryId { get; set; }
+
+    public string? CheckoutIdentity { get; set; }
 }

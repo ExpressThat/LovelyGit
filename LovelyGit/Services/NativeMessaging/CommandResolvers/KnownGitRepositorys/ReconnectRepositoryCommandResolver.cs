@@ -46,7 +46,7 @@ internal sealed class ReconnectRepositoryCommandResolver(
         KnownGitRepository updated;
         try
         {
-            var current = await repositories.TryFindByIdAsync(args.KnownRepositoryId).ConfigureAwait(false);
+            var current = await repositories.FindSavedEntryAsync(args.KnownRepositoryId).ConfigureAwait(false);
             if (current == null) return Failure(KnownGitRepositorysRepository.MissingRepositoryMessage);
             if (!string.Equals(current.Path, args.ExpectedPath, StringComparison.Ordinal))
             {
@@ -57,7 +57,7 @@ internal sealed class ReconnectRepositoryCommandResolver(
             if (!Directory.Exists(path)) return Failure("The selected folder is missing or inaccessible.");
             var error = await RepositoryRootCheck.GetErrorAsync(path).ConfigureAwait(false);
             if (error != null) return Failure(error);
-            if (await RepositoryRootCheck.GetErrorAsync(current.Path).ConfigureAwait(false) == null)
+            if (await repositories.CheckAvailabilityAsync(current).ConfigureAwait(false) == null)
             {
                 return Failure("The saved folder is available again. Use Try again to reopen it.");
             }

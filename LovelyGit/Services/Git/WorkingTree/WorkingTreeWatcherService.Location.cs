@@ -45,8 +45,8 @@ internal sealed partial class WorkingTreeWatcherService
             string? path;
             try
             {
-                var repository = await _knownGitRepositorysRepository.FindByIdAsync(id).ConfigureAwait(false);
-                path = repository.Path;
+                var repository = await _knownGitRepositorysRepository.FindSavedEntryAsync(id).ConfigureAwait(false);
+                path = repository?.Path;
             }
             catch (Exception exception)
             {

@@ -89,7 +89,9 @@ For a linked worktree, check that the main repository is also accessible. Lovely
 
 If the working tree moved, choose **Locate folder**. Use **Browse** or enter the full path to the folder containing `.git`. Check that it is the same project, then select **Reconnect**. LovelyGit checks Git metadata but cannot establish that the history matches an offline folder. The tab keeps its position and points to the new location. No files are moved. Press **Escape** to cancel.
 
-If the new location already has a tab, switch to that tab. **Open another repository** leaves the offline entry available. **Remove entry** asks for confirmation and only forgets the saved path.
+If a different checkout takes the saved path, the tab stays unavailable even when both copies have the same commit. Use **Locate folder** for the original. To work with the replacement, choose **Remove entry** and open the replacement as a new repository. Removing an entry leaves the files on disk and clears any unsent drafts for that tab after confirmation.
+
+LovelyGit records the directory identities in its own database. Existing tabs get this protection on the first successful check after upgrading. Restoring from backup or recreating Git metadata can change an identity. If the new location already has a tab, switch to that tab. **Open another repository** leaves the offline entry available.
 
 ## Build locally
 

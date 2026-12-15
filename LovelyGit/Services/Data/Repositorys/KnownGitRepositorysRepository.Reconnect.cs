@@ -13,12 +13,13 @@ public partial class KnownGitRepositorysRepository
             throw new InvalidOperationException("This is already the saved folder. Use Try again to check it.");
         }
 
+        var identity = await InitialIdentityAsync(newPath).ConfigureAwait(false);
         await _registrationGate.WaitAsync();
         try
         {
             RequireIdle(oldKey);
             RequireIdle(newKey);
-            var current = await TryFindByIdAsync(id)
+            var current = await FindSavedEntryAsync(id)
                 ?? throw MissingRepositoryException();
             if (current.Path == null || CreatePathKey(current.Path) != oldKey)
             {
@@ -29,6 +30,7 @@ public partial class KnownGitRepositorysRepository
                 throw new InvalidOperationException("That folder already has a tab. Switch to its existing tab.");
             }
 
+            if (identity == null) throw new InvalidOperationException(UnverifiedMessage);
             var oldIndex = await _appDbContext.KnownGitRepositoryPaths.FindByIdAsync(oldKey);
             var defaultName = new DirectoryInfo(current.Path).Name;
             var updated = current with
@@ -47,7 +49,7 @@ public partial class KnownGitRepositorysRepository
                 await _appDbContext.KnownGitRepositoryPaths.DeleteAsync(oldKey, transaction);
             }
             await _appDbContext.KnownGitRepositoryPaths.InsertAsync(
-                new KnownGitRepositoryPath { Id = newKey, RepositoryId = id }, transaction);
+                new KnownGitRepositoryPath { Id = newKey, RepositoryId = id, CheckoutIdentity = identity }, transaction);
             await _appDbContext.SaveChangesAsync(transaction);
             return updated;
         }

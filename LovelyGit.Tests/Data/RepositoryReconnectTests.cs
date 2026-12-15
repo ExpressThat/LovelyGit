@@ -147,6 +147,34 @@ public sealed class RepositoryReconnectTests
         Assert.Null(await fixture.Repositories.FindByPathAsync(fixture.RepositoryPath));
     }
 
+    [Fact]
+    public async Task ReconnectFindsTheOriginalWhenADifferentCheckoutOccupiesItsOldPath()
+    {
+        using var fixture = new KnownRepositoryFixture();
+        var root = CreateRoot(fixture, "Repository");
+        var saved = await fixture.Repositories.RegisterAsync(root);
+        var moved = Path.Combine(fixture.RootPath, "moved");
+        Directory.Move(root, moved);
+        CreateRoot(fixture, "Repository");
+        var sentinel = Path.Combine(root, "unrelated.txt");
+        File.WriteAllText(sentinel, "keep");
+
+        var result = await ResolveAsync(fixture, Command(saved, moved));
+
+        Assert.True(result.IsSuccess, result.ErrorMessage);
+        fixture.Reopen();
+        var restored = await fixture.Repositories.FindByIdAsync(saved.Id);
+        Assert.Equal(moved, restored.Path);
+        Assert.Null(await fixture.Repositories.FindByPathAsync(root));
+        Assert.Equal("keep", File.ReadAllText(sentinel));
+        Directory.Move(moved, Path.Combine(fixture.RootPath, "away"));
+        CreateRoot(fixture, "moved");
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await fixture.Repositories.FindByIdAsync(saved.Id));
+        Assert.Contains("different checkout", error.Message);
+        Assert.Equal(restored, Assert.Single(await fixture.Repositories.GetAllAsync()));
+    }
+
     private static async Task<CommandResponseBase> ResolveAsync(
         KnownRepositoryFixture fixture, NativeCommand<ReconnectRepositoryArguments> command)
     {
