@@ -11,6 +11,7 @@ Import-Module (Join-Path $PSScriptRoot 'ProcessSafety.psm1') -Force
 $solution = Join-Path $repoRoot 'LovelyGit.slnx'
 $testOutput = Join-Path $repoRoot 'LovelyGit.Tests\bin\Debug\net10.0'
 $testAssembly = Join-Path $testOutput 'LovelyGit.Tests.dll'
+$localReport = $null
 $useDotNetTest = $Coverage -or $AdditionalArguments.Count -gt 0
 $arguments = @('test', $solution)
 if ($Coverage) {
@@ -39,6 +40,9 @@ if ($useDotNetTest) {
         -WorkingDirectory $repoRoot `
         -TimeoutSeconds $TimeoutSeconds
     if ($exitCode -eq 0) {
+        $results = Join-Path $repoRoot 'artifacts/tests'
+        $file = "backend-$([Guid]::NewGuid().ToString('N')).trx"
+        $localReport = Join-Path $results $file
         $remainingSeconds = [Math]::Max(
             1,
             [Math]::Floor($TimeoutSeconds - $gateTimer.Elapsed.TotalSeconds))
@@ -48,6 +52,8 @@ if ($useDotNetTest) {
                 'vstest',
                 $testAssembly,
                 "/TestAdapterPath:$testOutput",
+                "/ResultsDirectory:$results",
+                "/Logger:trx;LogFileName=$file",
                 '/Logger:console;verbosity=minimal') `
             -WorkingDirectory $repoRoot `
             -TimeoutSeconds $remainingSeconds
@@ -96,6 +102,9 @@ foreach ($directory in Get-ChildItem -LiteralPath $tempRoot -Directory `
     } catch [UnauthorizedAccessException] {
         Write-Warning "Could not reclaim test template root $resolved."
     }
+}
+if ($localReport) {
+    & (Join-Path $PSScriptRoot 'Show-LovelyGitTestReport.ps1') -Report $localReport
 }
 if ($exitCode -ne 0) {
     throw "The LovelyGit backend test gate failed with exit code $exitCode."
