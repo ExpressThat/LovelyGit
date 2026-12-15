@@ -9,7 +9,7 @@ using LovelyGit.Tests.Git;
 
 namespace LovelyGit.Tests.NativeMessaging;
 
-[Collection(PerformanceTestCollection.Name)]
+[Collection(SavedCheckoutCollection.Name)]
 public sealed class CheckoutStagingTests
 {
     [Theory]

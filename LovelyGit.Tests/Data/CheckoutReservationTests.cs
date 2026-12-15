@@ -1,6 +1,6 @@
 namespace LovelyGit.Tests.Data;
 
-[Collection(PerformanceTestCollection.Name)]
+[Collection(SavedCheckoutCollection.Name)]
 public sealed class CheckoutReservationTests
 {
     [Fact]

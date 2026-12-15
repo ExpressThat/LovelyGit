@@ -7,7 +7,7 @@ using ExpressThat.LovelyGit.Services.Platform;
 
 namespace LovelyGit.Tests.Data;
 
-[Collection(PerformanceTestCollection.Name)]
+[Collection(SavedCheckoutCollection.Name)]
 public sealed class WorktreeRemovalBoundaryTests
 {
     [Fact]

@@ -6,7 +6,7 @@ using LovelyGit.Tests.Data;
 
 namespace LovelyGit.Tests.NativeMessaging;
 
-[Collection(PerformanceTestCollection.Name)]
+[Collection(SavedCheckoutCollection.Name)]
 public sealed class RemoteCheckoutTests
 {
     [Theory]

@@ -11,7 +11,7 @@ namespace LovelyGit.Tests.Git.Reset;
 
 public sealed partial class GitResetCommandServiceTests
 {
-    [Collection(PerformanceTestCollection.Name)]
+    [Collection(SavedCheckoutCollection.Name)]
     public sealed partial class SavedCheckoutTests
     {
         [Theory]

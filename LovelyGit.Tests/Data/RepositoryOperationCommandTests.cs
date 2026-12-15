@@ -8,7 +8,7 @@ using LovelyGit.Tests.Git.RepositoryOperations;
 
 namespace LovelyGit.Tests.Data;
 
-[Collection(PerformanceTestCollection.Name)]
+[Collection(SavedCheckoutCollection.Name)]
 public sealed class RepositoryOperationCommandTests
 {
     private readonly GitRepositoryOperationService _service = new(new GitOperationService(new GitCliService()));

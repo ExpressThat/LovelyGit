@@ -14,14 +14,20 @@ public partial class AppDbContext : DocumentDbContext
 
     public DocumentCollection<string, SettingModel> Settings { get; set; } = null!;
 
-    public AppDbContext() : base(GetBasePath())
+    public AppDbContext() : this(GetBasePath())
+    {
+    }
+
+    internal AppDbContext(string databasePath) : base(databasePath)
     {
         InitializeCollections();
     }
 
-    public static void RegisterBsonKeys()
+    public static void RegisterBsonKeys() => RegisterBsonKeys(GetBasePath());
+
+    internal static void RegisterBsonKeys(string databasePath)
     {
-        using var engine = new BLiteEngine(GetBasePath());
+        using var engine = new BLiteEngine(databasePath);
         engine.RegisterKeys(AppBsonKeys);
     }
 

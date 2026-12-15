@@ -12,15 +12,15 @@ using LovelyGit.Tests.Git.Cli;
 
 namespace LovelyGit.Tests.NativeMessaging;
 
-[Collection(PerformanceTestCollection.Name)]
+[Collection(SavedCheckoutCollection.Name)]
 public sealed class SavedSwitchTests
 {
     [Fact]
     public async Task MissingCheckoutAndSameCommitReplacementCannotReceiveBranchSwitch()
     {
         using var fixture = new KnownRepositoryFixture();
-        using var repository = TemporaryRemoteGitRepository.Create();
-        using var other = TemporaryRemoteGitRepository.Create();
+        using var repository = TemporaryRemoteGitRepository.CreateForLocalBranches();
+        using var other = TemporaryRemoteGitRepository.CreateForLocalBranches();
         var root = repository.ClonePath;
         var store = fixture.Repositories;
         var saved = await store.RegisterAsync(root);
@@ -71,7 +71,7 @@ public sealed class SavedSwitchTests
         string action, string otherRef, string missingRef)
     {
         using var fixture = new KnownRepositoryFixture();
-        using var repository = TemporaryRemoteGitRepository.Create();
+        using var repository = TemporaryRemoteGitRepository.CreateForLocalBranches();
         var store = fixture.Repositories;
         var root = repository.ClonePath;
         var git = Path.Combine(root, ".git");
@@ -118,7 +118,7 @@ public sealed class SavedSwitchTests
     public async Task SwitchAndCreateWaitForCommitAndHandleRemovedTabs(string action)
     {
         using var fixture = new KnownRepositoryFixture();
-        using var repository = TemporaryRemoteGitRepository.Create();
+        using var repository = TemporaryRemoteGitRepository.CreateForLocalBranches();
         var root = repository.ClonePath;
         var git = Path.Combine(root, ".git");
         var store = fixture.Repositories;

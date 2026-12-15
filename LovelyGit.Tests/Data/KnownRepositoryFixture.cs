@@ -6,20 +6,15 @@ namespace LovelyGit.Tests.Data;
 
 internal sealed class KnownRepositoryFixture : IDisposable
 {
-    private readonly string? _previousDataDirectory;
+    private readonly string _databasePath;
     private readonly DirectoryInfo _root;
 
     public KnownRepositoryFixture()
     {
         _root = Directory.CreateTempSubdirectory("lovelygit-path-index-");
         RepositoryPath = Directory.CreateDirectory(Path.Combine(_root.FullName, "Repository")).FullName;
-        _previousDataDirectory = Environment.GetEnvironmentVariable(
-            LovelyGitDataDirectory.OverrideEnvironmentVariable);
-        Environment.SetEnvironmentVariable(
-            LovelyGitDataDirectory.OverrideEnvironmentVariable,
-            Path.Combine(_root.FullName, "data"));
-        AppDbContext.RegisterBsonKeys();
-        Context = new AppDbContext();
+        _databasePath = LovelyGitDataDirectory.GetFilePath("LovelyGit.blite", Path.Combine(_root.FullName, "data"));
+        Context = OpenContext();
         Repositories = new KnownGitRepositorysRepository(
             Context,
             new KnownGitRepositoryOrderRepository(Context));
@@ -33,17 +28,19 @@ internal sealed class KnownRepositoryFixture : IDisposable
     public void Reopen()
     {
         Context.Dispose();
-        AppDbContext.RegisterBsonKeys();
-        Context = new AppDbContext();
+        Context = OpenContext();
         Repositories = new KnownGitRepositorysRepository(Context, new KnownGitRepositoryOrderRepository(Context));
+    }
+
+    private AppDbContext OpenContext()
+    {
+        AppDbContext.RegisterBsonKeys(_databasePath);
+        return new AppDbContext(_databasePath);
     }
 
     public void Dispose()
     {
         Context.Dispose();
-        Environment.SetEnvironmentVariable(
-            LovelyGitDataDirectory.OverrideEnvironmentVariable,
-            _previousDataDirectory);
         RepositoryTemplateLifetime.DeleteDirectory(_root);
     }
 }

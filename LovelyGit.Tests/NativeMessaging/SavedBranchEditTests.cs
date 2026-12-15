@@ -21,7 +21,9 @@ public sealed class SavedBranchEditTests
     public async Task BranchEditCannotRaceCommitAndReleasesCheckoutAfterSuccess(string action)
     {
         using var fixture = new KnownRepositoryFixture();
-        using var repository = TemporaryRemoteGitRepository.Create();
+        using var repository = action is "push" or "delete remote"
+            ? TemporaryRemoteGitRepository.Create()
+            : TemporaryRemoteGitRepository.CreateForLocalBranches();
         var root = repository.ClonePath;
         var git = Path.Combine(root, ".git");
         var store = fixture.Repositories;

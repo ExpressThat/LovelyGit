@@ -3,7 +3,7 @@ using ExpressThat.LovelyGit.Services.Data.Repositorys;
 
 namespace LovelyGit.Tests.Data;
 
-[Collection(PerformanceTestCollection.Name)]
+[Collection(SavedCheckoutCollection.Name)]
 public sealed class KnownRepositoryRegistrationTests
 {
     [Fact]

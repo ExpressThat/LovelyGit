@@ -49,3 +49,18 @@ Git still performs the rebase, abort, retry, signing and commit operations. Test
 Two full Windows Debug runs on each revision used the same detached checkout test with 500 local branches, 500 remote branches and 500 tags. Service time moved from 88.70 and 88.58 ms to 89.57 and 87.35 ms. Allocations moved from 231,128 bytes both times to 237,160 and 230,992 bytes. This fixture resolves its disposable path directly and excludes the saved-tab database and UI. There is no evidence of a speed gain on that operation.
 
 The checkout service tests now prepare two commits with fast-import and reset, write the two fixture refs directly and inspect HEAD without assertion-side Git processes. Summed TRX duration for the two classes fell from 4.61 and 4.29 s for 14 cases to 3.52 and 3.25 s for 20. Separate saved-tab and remote integration cases added about 7.8 s to the exclusive collection. Complete runs grew from 70.38 and 71.61 s for 1,707 tests to 79.07 and 76.34 s for 1,729.
+
+## Saved checkout database isolation
+
+**Give saved checkout tests private databases and overlap their setup with ordinary tests** follows `350c75ab`. On Windows, the old fixture changed the data-directory environment variable for the whole process. Opening a second fixture and reopening the first attempted to lock the second database. Each fixture now supplies the same private file path to BLite key registration and context construction, including on reopen. Desktop startup keeps the default path.
+
+| Full Debug gate | Tests | VSTest | End to end |
+| --- | ---: | ---: | ---: |
+| Before 1 | 1,729 | 70.05 s | 79.07 s |
+| Before 2 | 1,729 | 68.75 s | 76.34 s |
+| After 1 | 1,730 | 56.11 s | 63.77 s |
+| After 2 | 1,730 | 57.22 s | 64.73 s |
+
+The 103 tests in the saved-checkout collection run sequentially and share the existing worker pool. They finished 17.68 and 19.50 s into VSTest. The separate Git shell collection finished at 37.58 and 38.30 s. The exclusive performance collection still runs after parallel work. Tests that change process settings remain isolated. Concurrent work can make individual tests slower. Machine load varied during these samples, and the full gate is still above the 60 s goal.
+
+Local branch tests copy one checkout with a tracked file, local config and remote-tracking refs. Push and remote deletion retain the bare repository and updater. Together these changes reduced the sum of the 16 branch and switch tests from 7.68–7.76 s to 5.58–6.06 s. The smaller template costs one initial fast import and reset per testhost, and its files live under the normal owned template root. There are no new application caches or extra test hosts.

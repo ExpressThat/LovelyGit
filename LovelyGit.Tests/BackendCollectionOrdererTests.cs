@@ -1,3 +1,4 @@
+using LovelyGit.Tests.Data;
 using LovelyGit.Tests.Git;
 using Xunit.Abstractions;
 using Xunit.Sdk;
@@ -24,14 +25,16 @@ public sealed class BackendCollectionOrdererTests
     {
         var assembly = new TestAssembly(Reflector.Wrap(GetType().Assembly));
         var shell = new TestCollection(assembly, null, GitShellIntegrationCollection.Name);
+        var saved = new TestCollection(assembly, null, SavedCheckoutCollection.Name);
         var ordinary = new TestCollection(assembly, null, "Ordinary");
         var timing = new TestCollection(assembly, null, PerformanceTestCollection.Name);
         var orderer = new BackendCollectionOrderer();
 
-        var ordered = orderer.OrderTestCollections([ordinary, timing, shell]).ToList();
+        var ordered = orderer.OrderTestCollections([ordinary, timing, saved, shell]).ToList();
 
         Assert.Same(shell, ordered[0]);
-        Assert.Equal(3, ordered.Count);
+        Assert.Same(saved, ordered[1]);
+        Assert.Equal(4, ordered.Count);
         Assert.Contains(ordinary, ordered);
         Assert.Contains(timing, ordered);
     }

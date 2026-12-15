@@ -7,7 +7,7 @@ using ExpressThat.LovelyGit.Services.NativeMessaging.Commands;
 
 namespace LovelyGit.Tests.Data;
 
-[Collection(PerformanceTestCollection.Name)]
+[Collection(SavedCheckoutCollection.Name)]
 public sealed class StashTabBoundaryTests
 {
     [Theory]

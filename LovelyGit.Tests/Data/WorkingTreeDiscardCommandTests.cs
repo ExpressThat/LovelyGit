@@ -8,7 +8,7 @@ using LovelyGit.Tests.Git;
 
 namespace LovelyGit.Tests.Data;
 
-[Collection(PerformanceTestCollection.Name)]
+[Collection(SavedCheckoutCollection.Name)]
 public sealed class WorkingTreeDiscardCommandTests
 {
     [Fact]

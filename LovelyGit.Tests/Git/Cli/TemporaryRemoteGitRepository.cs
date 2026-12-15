@@ -119,16 +119,17 @@ internal sealed partial class TemporaryRemoteGitRepository : IDisposable
         ConvertToBare(repository.BarePath);
         AppendRemoteConfig(repository.UpdaterPath, repository.BarePath);
         CopyDirectory(updater, Directory.CreateDirectory(repository.ClonePath));
-        AppendRemoteConfig(repository.ClonePath, repository.BarePath);
-        File.AppendAllText(
-            Path.Combine(repository.ClonePath, ".git", "config"),
-            "[branch \"master\"]\n\tremote = origin\n\tmerge = refs/heads/master\n");
-        WriteRef(
-            Path.Combine(repository.ClonePath, ".git"),
-            "refs/remotes/origin/master",
-            repository.Head(repository.UpdaterPath));
-
+        repository.ConfigureClone();
         return directory.FullName;
+    }
+
+    private void ConfigureClone()
+    {
+        AppendRemoteConfig(ClonePath, BarePath);
+        File.AppendAllText(
+            Path.Combine(ClonePath, ".git", "config"),
+            "[branch \"master\"]\n\tremote = origin\n\tmerge = refs/heads/master\n");
+        WriteRemoteTrackingRef("origin", "master");
     }
 
     public void Dispose() => RepositoryTemplateLifetime.DeleteDirectory(_directory);
