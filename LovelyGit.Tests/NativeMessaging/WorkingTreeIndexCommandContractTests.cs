@@ -12,6 +12,8 @@ public sealed class WorkingTreeIndexCommandContractTests
         NativeMessageType.UnstageWorkingTreeLine,
         NativeMessageType.StageWorkingTreeHunk,
         NativeMessageType.UnstageWorkingTreeHunk,
+        NativeMessageType.DiscardWorkingTreeChanges,
+        NativeMessageType.ReviewWorkingTreeDiscard,
     };
 
     [Theory]

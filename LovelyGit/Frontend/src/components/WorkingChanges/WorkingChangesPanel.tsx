@@ -93,7 +93,7 @@ export function WorkingChangesPanel({
 		commitBody,
 		commitStagedChanges,
 		commitTitle,
-		discardFiles,
+		discardReview,
 		discardWorkingChanges,
 		isBusy,
 		ignorePath,
@@ -239,7 +239,7 @@ export function WorkingChangesPanel({
 				/>
 			) : null}
 			<WorkingChangesPanelDialogs
-				discardFiles={discardFiles}
+				discardReview={discardReview}
 				isMutating={isMutating}
 				onDiscardFilesChange={setDiscardFiles}
 				onDiscardWorkingChanges={() => void discardWorkingChanges()}

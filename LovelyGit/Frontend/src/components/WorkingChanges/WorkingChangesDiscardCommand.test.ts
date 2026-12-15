@@ -39,6 +39,17 @@ describe("discardWorkingChanges", () => {
 		complete(undefined);
 		await discarding;
 
+		expect(send).toHaveBeenCalledWith(
+			{
+				commandType: "DiscardWorkingTreeChanges",
+				arguments: {
+					files: harness.discardFiles,
+					repositoryId: "repo",
+					expectedReview: "review-1",
+				},
+			},
+			expect.anything(),
+		);
 		expect(harness.onRefresh).toHaveBeenCalledOnce();
 		expect(harness.setOptimisticChanges).toHaveBeenLastCalledWith(null);
 		expect(harness.setIsMutating).toHaveBeenLastCalledWith(false);
@@ -66,6 +77,38 @@ describe("discardWorkingChanges", () => {
 		expect(harness.setOptimisticChanges).toHaveBeenCalledOnce();
 		expect(harness.setActionError).toHaveBeenLastCalledWith("refresh failed");
 		expect(harness.setIsMutating).toHaveBeenLastCalledWith(false);
+	});
+
+	it("abandons a confirmation if the tab changes before the command is sent", async () => {
+		const harness = createHarness();
+		harness.isCurrentRepository
+			.mockReturnValueOnce(true)
+			.mockReturnValue(false);
+		await discardWorkingChanges(harness);
+		expect(send).not.toHaveBeenCalled();
+		expect(harness.setIsMutating).toHaveBeenLastCalledWith(false);
+		expect(harness.onRefresh).not.toHaveBeenCalled();
+	});
+
+	it("cannot send an unreviewed selection", async () => {
+		const harness = createHarness();
+		await discardWorkingChanges({ ...harness, expectedReview: "" });
+		expect(send).not.toHaveBeenCalled();
+		expect(harness.setOptimisticChanges).not.toHaveBeenCalled();
+	});
+
+	it("reports uncertain completion without automatically retrying a timed-out discard", async () => {
+		send.mockRejectedValueOnce(
+			new Error("Timed out waiting for 'DiscardWorkingTreeChanges'"),
+		);
+		const harness = createHarness();
+		await discardWorkingChanges(harness);
+		expect(send).toHaveBeenCalledOnce();
+		expect(harness.setActionError).toHaveBeenLastCalledWith(
+			expect.stringContaining("may still be running"),
+		);
+		expect(harness.setIsMutating).toHaveBeenLastCalledWith(false);
+		expect(harness.setOptimisticChanges).toHaveBeenLastCalledWith(null);
 	});
 
 	it("does nothing without a current response", async () => {
@@ -131,6 +174,8 @@ function createHarness() {
 	return {
 		changes: changes as WorkingTreeChangesResponse | null,
 		discardFiles: [discarded],
+		expectedReview: "review-1",
+		isCurrentRepository: vi.fn(() => true),
 		onRefresh: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
 		repositoryId: "repo",
 		setActionError: vi.fn(),

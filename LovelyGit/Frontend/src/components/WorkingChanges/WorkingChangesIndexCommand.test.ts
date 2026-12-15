@@ -18,7 +18,7 @@ vi.mock("./WorkingTreePaintBoundary", () => ({
 describe("working changes index commands", () => {
 	beforeEach(() => vi.clearAllMocks());
 
-	it("waits for native stage and unstage outcomes before reconciliation", () => {
+	it("waits for native staging and discard outcomes before reconciliation", () => {
 		for (const command of [
 			"StageWorkingTreeFiles",
 			"UnstageWorkingTreeFiles",
@@ -26,6 +26,8 @@ describe("working changes index commands", () => {
 			"UnstageWorkingTreeLine",
 			"StageWorkingTreeHunk",
 			"UnstageWorkingTreeHunk",
+			"ReviewWorkingTreeDiscard",
+			"DiscardWorkingTreeChanges",
 		]) {
 			expect(isNativeMessageTypeWithResponse(command)).toBe(true);
 		}

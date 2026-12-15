@@ -59,6 +59,30 @@ describe("DiscardWorkingTreeChangesDialog", () => {
 		expect(screen.getByText(description)).toBeVisible();
 	});
 
+	it.each([
+		true,
+		false,
+	])("keeps cancel available and prevents discard during a pending or failed review (%s)", async (checking) => {
+		const user = userEvent.setup();
+		const onConfirm = vi.fn();
+		const onOpenChange = vi.fn();
+		renderDialog({
+			isReviewing: checking,
+			reviewError: checking ? null : "File is missing.",
+			onConfirm,
+			onOpenChange,
+		});
+		expect(screen.getByRole(checking ? "status" : "alert")).toHaveTextContent(
+			checking ? "Checking" : "File is missing.",
+		);
+		const discard = screen.getByRole("button", { name: "Discard changes" });
+		expect(discard).toBeDisabled();
+		await user.click(discard);
+		expect(onConfirm).not.toHaveBeenCalled();
+		await user.click(screen.getByRole("button", { name: "Cancel" }));
+		expect(onOpenChange).toHaveBeenCalledWith(false, expect.any(Object));
+	});
+
 	it("confirms, cancels, and blocks both actions while discarding", async () => {
 		const user = userEvent.setup();
 		const onConfirm = vi.fn();

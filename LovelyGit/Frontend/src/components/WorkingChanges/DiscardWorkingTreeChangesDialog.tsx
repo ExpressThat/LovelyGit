@@ -23,12 +23,16 @@ export function DiscardWorkingTreeChangesDialog({
 	files,
 	isDiscarding,
 	isOpen,
+	isReviewing,
+	reviewError,
 	onConfirm,
 	onOpenChange,
 }: {
 	files: WorkingTreeChangedFile[];
 	isDiscarding: boolean;
 	isOpen: boolean;
+	isReviewing?: boolean;
+	reviewError?: string | null;
 	onConfirm: () => void;
 	onOpenChange: (isOpen: boolean) => void;
 }) {
@@ -83,10 +87,26 @@ export function DiscardWorkingTreeChangesDialog({
 						</li>
 					) : null}
 				</ul>
+				{isReviewing && (
+					<p role="status" className="text-sm text-muted-foreground">
+						Checking the selected files…
+					</p>
+				)}
+				{reviewError && (
+					<p
+						role="alert"
+						className="text-sm text-foreground [overflow-wrap:anywhere]"
+					>
+						{reviewError} Cancel and refresh before trying again.
+					</p>
+				)}
 				<AlertDialogFooter>
 					<AlertDialogCancel disabled={isDiscarding}>Cancel</AlertDialogCancel>
 					<AlertDialogAction
-						disabled={isDiscarding || files.length === 0}
+						className="text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+						disabled={
+							isDiscarding || isReviewing || !!reviewError || files.length === 0
+						}
 						onClick={onConfirm}
 						variant="destructive"
 					>

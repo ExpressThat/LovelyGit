@@ -16,13 +16,13 @@ public sealed class WorkingTreeIndexDiscardTests
         await File.AppendAllTextAsync(trackedPath, "changed", CancellationToken.None);
         await File.WriteAllTextAsync(untrackedPath, "new", CancellationToken.None);
 
-        await service.DiscardChangesAsync(
-            repository.Path,
-            [
-                CreateFile("tracked.txt", WorkingTreeChangeGroup.Unstaged),
-                CreateFile("new.txt", WorkingTreeChangeGroup.Untracked),
-            ],
-            CancellationToken.None);
+        WorkingTreeChangedFile[] files =
+        [
+            CreateFile("tracked.txt", WorkingTreeChangeGroup.Unstaged),
+            CreateFile("new.txt", WorkingTreeChangeGroup.Untracked),
+        ];
+        var review = await WorkingTreeIndexService.ReviewDiscardAsync(repository.Path, files, CancellationToken.None);
+        await service.DiscardChangesAsync(repository.Path, files, CancellationToken.None, review);
 
         var status = await repository.GitCliService.ExecuteBufferedAsync(
             ["status", "--short"],

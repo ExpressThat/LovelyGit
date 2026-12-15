@@ -1,16 +1,17 @@
 import type { WorkingTreeChangedFile } from "@/generated/types";
 import { DiscardWorkingTreeChangesDialog } from "./DiscardWorkingTreeChangesDialog";
 import { UndoLastCommitDialog } from "./UndoLastCommitDialog";
+import type { DiscardReview } from "./useDiscardReview";
 import type { useUndoLastCommit } from "./useUndoLastCommit";
 
 export function WorkingChangesPanelDialogs({
-	discardFiles,
+	discardReview,
 	isMutating,
 	onDiscardFilesChange,
 	onDiscardWorkingChanges,
 	undo,
 }: {
-	discardFiles: WorkingTreeChangedFile[];
+	discardReview: DiscardReview | null;
 	isMutating: boolean;
 	onDiscardFilesChange: (files: WorkingTreeChangedFile[]) => void;
 	onDiscardWorkingChanges: () => void;
@@ -28,9 +29,13 @@ export function WorkingChangesPanelDialogs({
 				preview={undo.preview}
 			/>
 			<DiscardWorkingTreeChangesDialog
-				files={discardFiles}
+				files={discardReview?.files ?? []}
+				isReviewing={
+					!!discardReview && !discardReview.review && !discardReview.error
+				}
+				reviewError={discardReview?.error}
 				isDiscarding={isMutating}
-				isOpen={discardFiles.length > 0}
+				isOpen={!!discardReview}
 				onConfirm={onDiscardWorkingChanges}
 				onOpenChange={(isOpen) => {
 					if (!isOpen && !isMutating) onDiscardFilesChange([]);

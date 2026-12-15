@@ -34,8 +34,9 @@ public sealed class WorkingTreeSelectionTests
         else InitializedRepositoryTemplate.CopyInto(new DirectoryInfo(root));
         WritePair(root, "edited");
         var group = tracked ? WorkingTreeChangeGroup.Unstaged : WorkingTreeChangeGroup.Untracked;
-        await new WorkingTreeIndexService(_git).DiscardChangesAsync(
-            root, [FileChange(Selected, group)], CancellationToken.None);
+        var files = new[] { FileChange(Selected, group) };
+        var review = await WorkingTreeIndexService.ReviewDiscardAsync(root, files, CancellationToken.None);
+        await new WorkingTreeIndexService(_git).DiscardChangesAsync(root, files, CancellationToken.None, review);
 
         Assert.Equal("edited", File.ReadAllText(Path.Combine(root, Neighbor)));
         if (tracked) Assert.Equal("base", File.ReadAllText(Path.Combine(root, Selected)));

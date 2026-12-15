@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type ComponentProps, useState } from "react";
-import { expect, waitFor } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 import { WorkingChangesPanel } from "@/components/WorkingChanges/WorkingChangesPanel";
 import {
 	forgetCommitDraft,
@@ -11,7 +11,11 @@ import {
 	sampleRepository,
 	slowCommitRepositoryId,
 } from "../../.storybook/fixtureBridge";
-import { expectFocused, expectFullyVisible } from "../checks";
+import {
+	expectFocused,
+	expectFullyVisible,
+	expectOverlayCleanup,
+} from "../checks";
 import { workingPanel } from "../fixtures/workingPanel";
 
 const id = sampleRepository.id;
@@ -159,5 +163,47 @@ export const LockWhileClosing: Story = {
 		await waitFor(() => expect(title).toBeEnabled());
 		await expect(title).toHaveValue("Preserve this draft");
 		await expect(args.onCommitSuccess).not.toHaveBeenCalled();
+	},
+};
+
+export const ReviewDiscard: Story = {
+	args: {
+		changes: {
+			...workingPanel().changes,
+			staged: [],
+			unstaged: [{ ...workingPanel().changes.staged[0], group: "Unstaged" }],
+		},
+	},
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"WorkingChangesPanelDialogs requests a fresh review for each selection. Escape cancels without discarding. A confirmed request sends the reviewed selection and refreshes the list.",
+			},
+		},
+	},
+	play: async ({ canvas, canvasElement, userEvent, args }) => {
+		const body = within(canvasElement.ownerDocument.body);
+		const open = async () => {
+			await userEvent.click(
+				canvas.getByRole("button", { name: "Discard all changes" }),
+			);
+			await expectFullyVisible(await body.findByRole("alertdialog"));
+			await waitFor(() =>
+				expect(
+					body.getByRole("button", { name: "Discard changes" }),
+				).toBeEnabled(),
+			);
+		};
+		await open();
+		await userEvent.keyboard("{Escape}");
+		await expectOverlayCleanup(canvasElement);
+		await expect(args.onRefresh).not.toHaveBeenCalled();
+		await open();
+		await userEvent.click(
+			body.getByRole("button", { name: "Discard changes" }),
+		);
+		await waitFor(() => expect(args.onRefresh).toHaveBeenCalledOnce());
+		await expectOverlayCleanup(canvasElement);
 	},
 };

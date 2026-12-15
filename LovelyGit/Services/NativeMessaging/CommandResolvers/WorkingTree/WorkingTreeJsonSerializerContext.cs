@@ -29,6 +29,8 @@ namespace ExpressThat.LovelyGit.Services.NativeMessaging.CommandResolvers.Workin
 [JsonSerializable(typeof(GitIgnoreResult))]
 [JsonSerializable(typeof(UpdateWorkingTreeIndexCommandArguments))]
 [JsonSerializable(typeof(DiscardWorkingTreeChangesCommandArguments))]
+[JsonSerializable(typeof(DiscardReviewResponse))]
+[JsonSerializable(typeof(CommandResponse<DiscardReviewResponse>))]
 [JsonSerializable(typeof(StageWorkingTreeLineCommandArguments))]
 [JsonSerializable(typeof(StageWorkingTreeHunkCommandArguments))]
 [JsonSerializable(typeof(GetHeadCommitMessageCommandArguments))]

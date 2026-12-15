@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
-using ExpressThat.LovelyGit.Services.Data.Models;
 using ExpressThat.LovelyGit.Services.Data.Repositorys;
 using ExpressThat.LovelyGit.Services.Git.WorkingTree;
 using ExpressThat.LovelyGit.Services.NativeMessaging.Commands;
@@ -26,7 +25,7 @@ internal sealed class DiscardWorkingTreeChangesCommandResolver
 
     public override bool CanRespondTo(NativeCommand<JsonElement> command)
     {
-        return command.CommandType == NativeMessageType.DiscardWorkingTreeChanges;
+        return command.CommandType is NativeMessageType.DiscardWorkingTreeChanges or NativeMessageType.ReviewWorkingTreeDiscard;
     }
 
     public override async Task<CommandResponseBase> Resolve(
@@ -37,16 +36,28 @@ internal sealed class DiscardWorkingTreeChangesCommandResolver
             return Failure(command, "RepositoryId is required.");
         }
 
-        KnownGitRepository foundRepo = await _knownRepositories.FindByIdAsync(command.Arguments.RepositoryId);
-        if (foundRepo == null || string.IsNullOrWhiteSpace(foundRepo.Path))
-        {
-            return Failure(command, "Known repository not found.");
-        }
-
         try
         {
+            var repository = await _knownRepositories.FindByIdAsync(command.Arguments.RepositoryId);
+            if (string.IsNullOrWhiteSpace(repository.Path)) return Failure(command, "Known repository not found.");
+            if (command.CommandType == NativeMessageType.ReviewWorkingTreeDiscard)
+            {
+                var review = await WorkingTreeIndexService.ReviewDiscardAsync(
+                    repository.Path, command.Arguments.Files, CancellationToken.None).ConfigureAwait(false);
+                return new CommandResponse<DiscardReviewResponse>
+                {
+                    CommandUniqueId = command.CommandUniqueId,
+                    CommandType = command.CommandType,
+                    IsSuccess = true,
+                    Result = new DiscardReviewResponse { Review = review },
+                };
+            }
+
+            if (command.CommandType != NativeMessageType.DiscardWorkingTreeChanges)
+                return Failure(command, "Unexpected discard command.");
             await _workingTreeIndexService
-                .DiscardChangesAsync(foundRepo.Path, command.Arguments.Files, CancellationToken.None)
+                .DiscardChangesAsync(repository.Path, command.Arguments.Files, CancellationToken.None,
+                    command.Arguments.ExpectedReview)
                 .ConfigureAwait(false);
             return Success(command);
         }
@@ -58,11 +69,12 @@ internal sealed class DiscardWorkingTreeChangesCommandResolver
 
     private static CommandResponseBase Success(
         NativeCommand<DiscardWorkingTreeChangesCommandArguments> command) =>
-        new()
+        new CommandResponse<EmptyCommandArguments>
         {
             CommandUniqueId = command.CommandUniqueId,
             CommandType = command.CommandType,
             IsSuccess = true,
+            Result = new EmptyCommandArguments(),
         };
 
     private static CommandResponseBase Failure(

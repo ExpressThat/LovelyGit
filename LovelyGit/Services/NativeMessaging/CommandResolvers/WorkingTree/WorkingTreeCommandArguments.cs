@@ -43,6 +43,13 @@ public record DiscardWorkingTreeChangesCommandArguments
 {
     public Guid RepositoryId { get; set; }
     public List<WorkingTreeChangedFile> Files { get; set; } = new();
+    public string? ExpectedReview { get; set; }
+}
+
+[TypeSharp]
+public record DiscardReviewResponse
+{
+    public string Review { get; init; } = string.Empty;
 }
 
 [TypeSharp]

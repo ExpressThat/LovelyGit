@@ -4,12 +4,15 @@ import type {
 	WorkingTreeChangesResponse,
 } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
+import { gitMutationTimeoutMs } from "@/lib/gitMutationTimeout";
 import { applyOptimisticDiscard } from "./OptimisticWorkingTreeDiscard";
 import { waitForWorkingTreePaint } from "./WorkingTreePaintBoundary";
 
 export async function discardWorkingChanges({
 	changes,
 	discardFiles,
+	expectedReview,
+	isCurrentRepository,
 	onRefresh,
 	repositoryId,
 	setActionError,
@@ -18,7 +21,13 @@ export async function discardWorkingChanges({
 	setOptimisticChanges,
 	setSelectedKeys,
 }: DiscardWorkingChangesOptions) {
-	if (!changes || discardFiles.length === 0) return;
+	if (
+		!changes ||
+		discardFiles.length === 0 ||
+		!expectedReview ||
+		!isCurrentRepository()
+	)
+		return;
 
 	flushSync(() => {
 		setIsMutating(true);
@@ -27,18 +36,36 @@ export async function discardWorkingChanges({
 		setDiscardFiles([]);
 		setSelectedKeys(new Set());
 	});
-	await waitForWorkingTreePaint();
 	let discardCompleted = false;
 	try {
-		await sendRequestWithResponse({
-			commandType: "DiscardWorkingTreeChanges",
-			arguments: { files: discardFiles, repositoryId },
-		});
+		await waitForWorkingTreePaint();
+		if (!isCurrentRepository()) return;
+		await sendRequestWithResponse(
+			{
+				commandType: "DiscardWorkingTreeChanges",
+				arguments: { files: discardFiles, repositoryId, expectedReview },
+			},
+			{ timeoutMs: gitMutationTimeoutMs },
+		);
 		discardCompleted = true;
+		if (!isCurrentRepository()) return;
 		await onRefresh();
-		setOptimisticChanges(null);
+		if (isCurrentRepository()) setOptimisticChanges(null);
 	} catch (error) {
+		if (!isCurrentRepository()) return;
 		if (!discardCompleted) setOptimisticChanges(null);
+		if (
+			!discardCompleted &&
+			error instanceof Error &&
+			error.message.startsWith(
+				"Timed out waiting for 'DiscardWorkingTreeChanges'",
+			)
+		) {
+			setActionError(
+				"Discard may still be running. Check the working tree before trying again.",
+			);
+			return;
+		}
 		setActionError(
 			error instanceof Error
 				? error.message
@@ -54,6 +81,8 @@ export async function discardWorkingChanges({
 type DiscardWorkingChangesOptions = {
 	changes: WorkingTreeChangesResponse | null;
 	discardFiles: WorkingTreeChangedFile[];
+	expectedReview: string;
+	isCurrentRepository: () => boolean;
 	onRefresh: () => Promise<void> | void;
 	repositoryId: string;
 	setActionError: (message: string | null) => void;

@@ -4,6 +4,7 @@ import type {
 	WorkingTreeChangesResponse,
 } from "@/generated/types";
 import { useCommitComposer } from "./useCommitComposer";
+import { useDiscardReview } from "./useDiscardReview";
 import { discardWorkingChanges } from "./WorkingChangesDiscardCommand";
 import { ignoreWorkingTreePath } from "./WorkingChangesIgnoreCommand";
 import {
@@ -41,9 +42,8 @@ export function useWorkingChangesPanelActions({
 		setActionError,
 		setSelectedKeys,
 	);
-	const [discardFiles, setDiscardFiles] = useState<WorkingTreeChangedFile[]>(
-		[],
-	);
+	const { discardReview, setDiscardFiles, isCurrentRepository } =
+		useDiscardReview(repositoryId);
 	const fileKeys = useMemo(
 		() =>
 			new Set(
@@ -67,11 +67,15 @@ export function useWorkingChangesPanelActions({
 	return {
 		actionError: actionError ?? composer.commitError,
 		...composer,
-		discardFiles,
+		discardReview,
 		discardWorkingChanges: () =>
+			discardReview?.review &&
+			!isMutating &&
 			discardWorkingChanges({
 				changes,
-				discardFiles,
+				discardFiles: discardReview.files,
+				expectedReview: discardReview.review,
+				isCurrentRepository,
 				onRefresh,
 				repositoryId,
 				setActionError,

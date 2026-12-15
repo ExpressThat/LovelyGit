@@ -7,7 +7,19 @@ namespace ExpressThat.LovelyGit.Services.Git.WorkingTree;
 
 internal sealed partial class WorkingTreeIndexService
 {
-    public async Task DiscardChangesAsync(
+    public static async Task<string> ReviewDiscardAsync(
+        string repositoryPath,
+        IReadOnlyList<WorkingTreeChangedFile> files,
+        CancellationToken cancellationToken)
+    {
+        var (paths, tracked, untracked) = await PrepareDiscardAsync(repositoryPath, files, cancellationToken)
+            .ConfigureAwait(false);
+        var review = await WorkingTreeDiscardReview.CaptureAsync(paths, tracked, untracked, cancellationToken)
+            .ConfigureAwait(false);
+        return review.Full;
+    }
+
+    private static async Task<(GitRepositoryPaths Paths, List<string> Tracked, List<string> Untracked)> PrepareDiscardAsync(
         string repositoryPath,
         IReadOnlyList<WorkingTreeChangedFile> files,
         CancellationToken cancellationToken)
@@ -48,6 +60,31 @@ internal sealed partial class WorkingTreeIndexService
         ValidateDiscardFiles(root, tracked, allowDeleted: true, cancellationToken);
         ValidateDiscardFiles(root, untracked, allowDeleted: false, cancellationToken);
 
+        return (paths, tracked, untracked);
+    }
+
+    public async Task DiscardChangesAsync(
+        string repositoryPath,
+        IReadOnlyList<WorkingTreeChangedFile> files,
+        CancellationToken cancellationToken,
+        string? expectedReview = null)
+    {
+        var (paths, tracked, untracked) = await PrepareDiscardAsync(repositoryPath, files, cancellationToken)
+            .ConfigureAwait(false);
+        if (string.IsNullOrEmpty(expectedReview))
+        {
+            throw new InvalidOperationException("Review the files before discarding changes.");
+        }
+
+        var current = await WorkingTreeDiscardReview.CaptureAsync(paths, tracked, untracked, cancellationToken)
+            .ConfigureAwait(false);
+        if (!string.Equals(expectedReview, current.Full, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                "The selected files or repository changed since review. Refresh and review the changes again.");
+        }
+
+        var root = paths.WorkTreeDirectory;
         if (tracked.Count > 0)
         {
             await _gitCliService.CreateCommand(
@@ -66,11 +103,23 @@ internal sealed partial class WorkingTreeIndexService
             if (tracked.Count > 0)
             {
                 ValidateDiscardFiles(root, untracked, allowDeleted: false, cancellationToken);
+                var refreshed = await GitRepositoryDiscovery.ResolveRepositoryPathsAsync(root, cancellationToken)
+                    .ConfigureAwait(false);
+                var remaining = await WorkingTreeDiscardReview.CaptureAsync(
+                    refreshed, [], untracked, cancellationToken, afterRestore: true).ConfigureAwait(false);
+                if (current.Untracked != remaining.Untracked)
+                {
+                    throw new InvalidOperationException("The untracked selection changed during restore.");
+                }
             }
 
             await _gitCliService.CreateCommand(["--literal-pathspecs", "clean", "-f", "--", .. untracked], root)
                 .ExecuteAsync(cancellationToken)
                 .ConfigureAwait(false);
+            if (untracked.Any(path => File.Exists(Path.Combine(root, path))))
+            {
+                throw new InvalidOperationException("Git left selected files in place. Refresh to check their status.");
+            }
         }
         catch (Exception error) when (tracked.Count > 0 && error is not OperationCanceledException)
         {

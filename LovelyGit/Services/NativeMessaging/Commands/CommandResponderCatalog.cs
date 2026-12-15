@@ -17,6 +17,11 @@ internal sealed class CommandResponderCatalog(
             ["GetSettings"] = [NativeMessageType.GetSetting],
             ["SetSettings"] = [NativeMessageType.SetSetting],
             ["Stash"] = [NativeMessageType.ManageStash],
+            ["DiscardWorkingTreeChanges"] =
+            [
+                NativeMessageType.ReviewWorkingTreeDiscard,
+                NativeMessageType.DiscardWorkingTreeChanges,
+            ],
             ["WorkingTreeHunk"] =
             [
                 NativeMessageType.StageWorkingTreeHunk,

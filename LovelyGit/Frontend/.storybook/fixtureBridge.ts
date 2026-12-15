@@ -23,6 +23,17 @@ export async function requestNativeMessage(
 	body: unknown,
 ) {
 	switch (command) {
+		case "ReviewWorkingTreeDiscard":
+			return { review: "fixture-review" };
+		case "DiscardWorkingTreeChanges": {
+			const args = body as NativeRequestBodies["DiscardWorkingTreeChanges"];
+			if (
+				args.expectedReview !== "fixture-review" ||
+				args.repositoryId !== sampleRepository.id
+			)
+				throw new Error("Review the files again.");
+			return {};
+		}
 		case "ManageWorktree": {
 			const args = body as NativeRequestBodies["ManageWorktree"];
 			if (

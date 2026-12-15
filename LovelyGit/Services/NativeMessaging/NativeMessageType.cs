@@ -145,8 +145,10 @@ namespace ExpressThat.LovelyGit.Services.NativeMessaging
         StageWorkingTreeFiles,
         [NativeMessageContract(typeof(UpdateWorkingTreeIndexCommandArguments), typeof(EmptyCommandArguments))]
         UnstageWorkingTreeFiles,
-        [NativeMessageContract(typeof(DiscardWorkingTreeChangesCommandArguments))]
+        [NativeMessageContract(typeof(DiscardWorkingTreeChangesCommandArguments), typeof(EmptyCommandArguments))]
         DiscardWorkingTreeChanges,
+        [NativeMessageContract(typeof(DiscardWorkingTreeChangesCommandArguments), typeof(DiscardReviewResponse))]
+        ReviewWorkingTreeDiscard,
         [NativeMessageContract(typeof(StageWorkingTreeLineCommandArguments), typeof(EmptyCommandArguments))]
         StageWorkingTreeLine,
         [NativeMessageContract(typeof(StageWorkingTreeLineCommandArguments), typeof(EmptyCommandArguments))]

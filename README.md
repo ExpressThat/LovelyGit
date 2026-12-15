@@ -47,6 +47,14 @@ If the tab or HEAD changed, refresh and review the worktree again. After a timeo
 
 While **Working Changes** is visible, notifications appear below the panel title. Hover over the messages or focus a **Dismiss notification** button to pause the timer. Tab through the stack and use Enter or Escape on the focused button to dismiss one message. Error messages use an alert, and progress and success messages use a status announcement.
 
+### Discard working changes
+
+Select the files in **Working Changes** and choose **Discard**. Tracked files return to their staged versions. Untracked files are permanently deleted. Names like `report[1].txt` are treated literally. **Cancel** or Escape closes the review without changing files.
+
+The confirmation button stays disabled while LovelyGit checks the files. It reads the selected contents and Git index again before starting Git. A changed review stops the operation. Refresh and review the new selection to continue. Large files can take longer to check.
+
+Git restores tracked files first. LovelyGit checks the untracked files again before asking Git to remove them. If the second step fails, the tracked files may already have been restored. Check **Working Changes** before retrying.
+
 ### Recover a missing repository
 
 If the open repository folder disappears, the tab shows **Repository unavailable**. When the folder returns to its saved path, LovelyGit rechecks it and reloads the graph, file changes and sync counts. If the whole drive or parent folder was offline, reconnect it and switch back to LovelyGit or select **Try again**.
