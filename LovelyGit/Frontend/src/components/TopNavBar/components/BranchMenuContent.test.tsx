@@ -51,6 +51,38 @@ describe("BranchMenuContent", () => {
 		expect(onActiveIndexChange).toHaveBeenCalledWith(2);
 	});
 
+	it.each([
+		{ isLoading: true },
+		{ error: "Could not read branches" },
+		{ busy: true },
+		{ activeIndex: 7 },
+	])("never checks out stale or unavailable results with %o", (props) => {
+		const onCheckout = vi.fn();
+		renderMenu({
+			activeIndex: 1,
+			onActiveIndexChange: vi.fn(),
+			onCheckout,
+			...props,
+		});
+		const input = screen.getByRole("textbox");
+		fireEvent.keyDown(input, { key: "Enter" });
+		expect(onCheckout).not.toHaveBeenCalled();
+		if (!screen.queryByText("Branches")) {
+			expect(input).not.toHaveAttribute("aria-controls");
+			expect(input).not.toHaveAttribute("aria-activedescendant");
+		}
+	});
+
+	it("does not check out a branch when confirming text composition", () => {
+		const onCheckout = vi.fn();
+		renderMenu({ activeIndex: 1, onActiveIndexChange: vi.fn(), onCheckout });
+		fireEvent.keyDown(screen.getByRole("textbox"), {
+			key: "Enter",
+			isComposing: true,
+		});
+		expect(onCheckout).not.toHaveBeenCalled();
+	});
+
 	it("checks out the active branch with Enter", () => {
 		const onCheckout = vi.fn();
 		renderMenu({ activeIndex: 1, onActiveIndexChange: vi.fn(), onCheckout });
@@ -65,8 +97,14 @@ function renderMenu({
 	onActiveIndexChange,
 	onCheckout,
 	onQueryChange = vi.fn(),
+	busy = false,
+	error = null,
+	isLoading = false,
 }: {
 	activeIndex: number;
+	busy?: boolean;
+	error?: string | null;
+	isLoading?: boolean;
 	onActiveIndexChange: (index: number) => void;
 	onCheckout: (branchName: string) => void;
 	onQueryChange?: (query: string) => void;
@@ -75,10 +113,10 @@ function renderMenu({
 		<BranchMenuContent
 			activeIndex={activeIndex}
 			branches={branches}
-			busy={false}
+			busy={busy}
 			currentBranchName="main"
-			error={null}
-			isLoading={false}
+			error={error}
+			isLoading={isLoading}
 			onActiveIndexChange={onActiveIndexChange}
 			onCheckout={onCheckout}
 			onQueryChange={onQueryChange}

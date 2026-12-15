@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps, ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
+import {
+	invalidateRepositoryRefs,
+	setCachedRepositoryRefs,
+} from "@/lib/repositoryRefsCache";
 import { BranchControl } from "./BranchControl";
 
 const send = vi.hoisted(() => vi.fn(async () => undefined));
@@ -108,4 +112,38 @@ it("re-enables branch switching after failure and permits retry", async () => {
 	send.mockResolvedValueOnce(undefined);
 	await user.click(screen.getByRole("menuitem", { name: "feature" }));
 	await waitFor(() => expect(onBranchChanged).toHaveBeenCalledWith("feature"));
+});
+
+it("distinguishes unavailable branch metadata from a confirmed detached checkout", () => {
+	const props = {
+		currentBranchName: null,
+		onBranchChanged: vi.fn(),
+		onOpenWorkingChanges: vi.fn(),
+		onRepositoryChanged: vi.fn(),
+		repositoryId: "unknown",
+	};
+	const { rerender } = render(<BranchControl {...props} />);
+	const trigger = screen.getByRole("button", { name: "Switch branch" });
+	expect(trigger).toHaveTextContent("Branch unknown");
+	expect(trigger).toHaveAttribute("title", "Branch unknown");
+	act(() =>
+		setCachedRepositoryRefs("unknown", {
+			currentBranchName: null,
+			branchUpstreams: [],
+			compactRefsGzipBase64: null,
+			isTagLimitReached: false,
+			refs: [],
+			remotePrefixes: [],
+			stashes: [],
+			tagLimit: 100,
+			worktrees: [],
+		}),
+	);
+	expect(trigger).toHaveTextContent("Detached HEAD");
+	act(() => invalidateRepositoryRefs("unknown"));
+	expect(trigger).toHaveTextContent("Branch unknown");
+	rerender(<BranchControl {...props} repositoryId={null} />);
+	expect(trigger).toHaveTextContent("No repository");
+	expect(trigger).toBeDisabled();
+	expect(send).not.toHaveBeenCalled();
 });

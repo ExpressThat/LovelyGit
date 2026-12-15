@@ -58,6 +58,11 @@ export function setCachedRepositoryRefs(
 	setEntry(repositoryId, { response });
 }
 
+export function hasCachedDetachedHead(repositoryId: string) {
+	const response = entries.get(repositoryId)?.response;
+	return !!response && !response.currentBranchName;
+}
+
 export function getCachedRepositoryRefs(repositoryId: string) {
 	const entry = entries.get(repositoryId);
 	const response = entry?.response;

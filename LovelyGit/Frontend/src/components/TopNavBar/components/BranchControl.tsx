@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import {
 	ChevronDown,
 	GitBranch,
@@ -16,6 +16,10 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { sendRequestWithResponse } from "@/lib/commands";
 import { gitMutationTimeoutMs } from "@/lib/gitMutationTimeout";
+import {
+	hasCachedDetachedHead,
+	subscribeRepositoryRefs,
+} from "@/lib/repositoryRefsCache";
 import { toast } from "@/lib/toast";
 import { waitForBrowserPaint } from "@/lib/waitForBrowserPaint";
 import type { BranchIntegrationMode } from "./BranchIntegrationDialog";
@@ -41,6 +45,21 @@ export function BranchControl({
 	onRepositoryChanged,
 	repositoryId,
 }: BranchControlProps) {
+	const confirmedDetached = useSyncExternalStore(
+		(listener) =>
+			repositoryId && !currentBranchName
+				? subscribeRepositoryRefs(repositoryId, listener)
+				: () => {},
+		() => {
+			if (!repositoryId || currentBranchName) return false;
+			return hasCachedDetachedHead(repositoryId);
+		},
+		() => false,
+	);
+	const label = !repositoryId
+		? "No repository"
+		: (currentBranchName ??
+			(confirmedDetached ? "Detached HEAD" : "Branch unknown"));
 	const [busyBranch, setBusyBranch] = useState<string | null>(null);
 	const [activeIndex, setActiveIndex] = useState(0);
 	const [createOpen, setCreateOpen] = useState(false);
@@ -76,6 +95,9 @@ export function BranchControl({
 		[branches],
 	);
 	const canIntegrate =
+		!isLoading &&
+		!error &&
+		!busyBranch &&
 		currentBranchName !== null &&
 		branches.some((branch) => branch.name !== currentBranchName);
 
@@ -124,13 +146,10 @@ export function BranchControl({
 					aria-label="Switch branch"
 					className="flex h-9 min-w-0 max-w-full items-center gap-2 rounded-md px-2 text-sm text-muted-foreground outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
 					disabled={!repositoryId || busyBranch !== null}
-					title={currentBranchName ?? "Detached HEAD"}
+					title={label}
 				>
 					<GitBranch aria-hidden="true" className="size-5 shrink-0" />
-					<span className="truncate">
-						{currentBranchName ??
-							(repositoryId ? "Detached HEAD" : "No repository")}
-					</span>
+					<span className="truncate">{label}</span>
 					<ChevronDown aria-hidden="true" className="size-4 shrink-0" />
 				</DropdownMenuTrigger>
 				<DropdownMenuContent align="start" className="w-72 p-0">

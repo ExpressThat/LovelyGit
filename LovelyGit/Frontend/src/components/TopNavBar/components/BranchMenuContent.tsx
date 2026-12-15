@@ -34,9 +34,15 @@ export function BranchMenuContent({
 	onQueryChange,
 	query,
 }: BranchMenuContentProps) {
+	const hasResults = !isLoading && !error && branches.length > 0;
 	const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+		if (
+			!event.nativeEvent.isComposing &&
+			(event.key === "Escape" || event.key === "Tab")
+		)
+			return;
 		event.stopPropagation();
-		if (branches.length === 0) return;
+		if (event.nativeEvent.isComposing || !hasResults || busy) return;
 
 		let nextIndex: number | null = null;
 		switch (event.key) {
@@ -54,7 +60,7 @@ export function BranchMenuContent({
 				break;
 			case "Enter":
 				event.preventDefault();
-				onCheckout(branches[activeIndex]?.name ?? "");
+				if (branches[activeIndex]?.name) onCheckout(branches[activeIndex].name);
 				return;
 		}
 		if (nextIndex !== null) {
@@ -76,11 +82,11 @@ export function BranchMenuContent({
 					/>
 					<Input
 						aria-activedescendant={
-							branches.length > 0
+							hasResults && branches[activeIndex]
 								? `branch-switcher-item-${activeIndex}`
 								: undefined
 						}
-						aria-controls="branch-switcher-results"
+						aria-controls={hasResults ? "branch-switcher-results" : undefined}
 						aria-label="Filter branches"
 						className="h-8 pl-8 text-sm"
 						onInput={(event) => onQueryChange(event.currentTarget.value)}
@@ -93,19 +99,24 @@ export function BranchMenuContent({
 			<DropdownMenuSeparator className="my-0" />
 			{isLoading ? (
 				<p className="flex items-center gap-2 px-3 py-3 text-sm text-muted-foreground">
-					<LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+					<LoaderCircle
+						aria-hidden="true"
+						className="size-4 motion-safe:animate-spin"
+					/>
 					Loading branches…
 				</p>
 			) : null}
 			{!isLoading && error ? (
-				<p className="px-3 py-3 text-sm text-destructive">{error}</p>
+				<p role="alert" className="px-3 py-3 text-sm text-foreground">
+					{error}
+				</p>
 			) : null}
 			{!isLoading && !error && branches.length === 0 ? (
-				<p className="px-3 py-3 text-sm text-muted-foreground">
+				<p role="status" className="px-3 py-3 text-sm text-muted-foreground">
 					No branches match this filter.
 				</p>
 			) : null}
-			{!isLoading && !error && branches.length > 0 ? (
+			{hasResults ? (
 				<VirtualBranchMenuList
 					activeIndex={activeIndex}
 					branches={branches}
