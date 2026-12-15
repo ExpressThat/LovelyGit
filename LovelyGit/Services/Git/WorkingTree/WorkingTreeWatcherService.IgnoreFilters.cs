@@ -52,7 +52,22 @@ internal sealed partial class WorkingTreeWatcherService
             $"{Path.DirectorySeparatorChar}.git{Path.DirectorySeparatorChar}logs{Path.DirectorySeparatorChar}",
             StringComparison.Ordinal);
 
-    private void OnWatcherError(object sender, ErrorEventArgs eventArgs) => QueueInvalidation();
+    private void OnWatcherError(object sender, ErrorEventArgs eventArgs)
+    {
+        if (sender is not FileSystemWatcher watcher) return;
+        WatchedLocation? location;
+        lock (_lock)
+        {
+            if (_disposed || !_watchers.Contains(watcher)) return;
+            location = _location;
+        }
+        if (location != null && !Directory.Exists(location.Path))
+        {
+            QueueLocationChange(location);
+            return;
+        }
+        QueueInvalidation(source: sender);
+    }
 
     private bool IsIgnoreRulePath(string path)
     {

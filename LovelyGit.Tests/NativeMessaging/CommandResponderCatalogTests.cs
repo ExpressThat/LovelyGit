@@ -73,6 +73,7 @@ public sealed class CommandResponderCatalogTests
     private static readonly NativeMessageType[] NotificationTypes =
     [
         NativeMessageType.WorkingTreeChanged,
+        NativeMessageType.RepositoryLocationChanged,
         NativeMessageType.CommitGraphChanged,
         NativeMessageType.CloneRepositoryProgress,
     ];

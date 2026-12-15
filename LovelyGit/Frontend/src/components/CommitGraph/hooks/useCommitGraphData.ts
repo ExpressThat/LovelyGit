@@ -6,10 +6,8 @@ import {
 	useState,
 } from "react";
 import type { CommitGraphRow } from "@/generated/types";
-import {
-	sendRequestWithResponse,
-	subscribeToServerEvent,
-} from "@/lib/commands";
+import { sendRequestWithResponse } from "@/lib/commands";
+import { subscribeToRepositoryEvent } from "@/lib/repositoryEvents";
 import { useSetting } from "@/lib/settings/settingsStore";
 import {
 	activateCommitGraphSession,
@@ -43,10 +41,14 @@ export function useCommitGraphData(externalRefreshToken = 0) {
 	}));
 	const currentGitRepositoryId = useSetting("CurrentGitRepositoryId");
 	useEffect(() => {
-		return subscribeToServerEvent("CommitGraphChanged", () => {
-			setGraphInvalidation((generation) => generation + 1);
-		});
-	}, []);
+		return subscribeToRepositoryEvent(
+			currentGitRepositoryId,
+			"CommitGraphChanged",
+			() => {
+				setGraphInvalidation((generation) => generation + 1);
+			},
+		);
+	}, [currentGitRepositoryId]);
 	const runLoader = useEffectEvent(async () => {
 		if (session.loading) {
 			return;

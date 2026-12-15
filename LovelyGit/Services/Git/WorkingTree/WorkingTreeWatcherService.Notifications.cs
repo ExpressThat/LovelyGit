@@ -10,11 +10,12 @@ namespace ExpressThat.LovelyGit.Services.Git.WorkingTree;
 
 internal sealed partial class WorkingTreeWatcherService : IDisposable
 {
-    private void QueueInvalidation(WorkingTreeChangedFile? observedChange = null)
+    private void QueueInvalidation(WorkingTreeChangedFile? observedChange = null, object? source = null)
     {
         lock (_lock)
         {
-            if (_disposed || _activeRepositoryId == null)
+            if (_disposed || _activeRepositoryId == null ||
+                (source is FileSystemWatcher watcher && !_watchers.Contains(watcher)))
             {
                 return;
             }
@@ -43,6 +44,7 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
 
             notification = new WorkingTreeChangedNotification
             {
+                RepositoryId = _activeRepositoryId.Value,
                 Generation = unchecked(++_generation),
                 ObservedChanges = _pendingObservedChangesOverflowed
                     ? []
@@ -109,12 +111,14 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
         pendingChanges.Add(change);
     }
 
-    private void QueueGraphInvalidation()
+    private void QueueGraphInvalidation(object source)
     {
         CancellationTokenSource cancellation;
+        CancellationToken token;
         lock (_lock)
         {
-            if (_disposed || _activeRepositoryId == null || _notificationsSuppressed)
+            if (_disposed || _activeRepositoryId == null || _notificationsSuppressed ||
+                source is not FileSystemWatcher watcher || !_watchers.Contains(watcher))
             {
                 return;
             }
@@ -123,13 +127,14 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
             _graphDebounceCancellation?.Dispose();
             _graphDebounceCancellation = new CancellationTokenSource();
             cancellation = _graphDebounceCancellation;
+            token = cancellation.Token;
         }
 
         _ = Task.Run(async () =>
         {
             try
             {
-                await Task.Delay(GraphDebounceDelay, cancellation.Token).ConfigureAwait(false);
+                await Task.Delay(GraphDebounceDelay, token).ConfigureAwait(false);
                 await SendGraphInvalidationAsync(cancellation).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
@@ -173,6 +178,7 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
             _commitGraphSnapshot = nextSnapshot;
             notification = new CommitGraphChangedNotification
             {
+                RepositoryId = _activeRepositoryId.Value,
                 Generation = unchecked(++_graphGeneration),
             };
         }
@@ -195,6 +201,11 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
 
     private void StopActiveWatchersCore()
     {
+        if (_location != null)
+        {
+            _location.Metadata?.Dispose();
+            _location.Metadata = null;
+        }
         _notificationsSuppressed = false;
         _workTreeDebounceTimer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         _graphDebounceCancellation?.Cancel();

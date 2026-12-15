@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { RepositoryRefsResponse } from "@/generated/types";
-import { subscribeToServerEvent } from "@/lib/commands";
+import { subscribeToRepositoryEvent } from "@/lib/repositoryEvents";
 import {
 	getCachedRepositoryRefs,
 	loadRepositoryRefs,
@@ -32,10 +32,14 @@ export function useRepositoryRefs(
 	const previousRepositoryIdRef = useRef<string | null>(null);
 
 	useEffect(() => {
-		return subscribeToServerEvent("CommitGraphChanged", () => {
-			setInvalidationToken((token) => token + 1);
-		});
-	}, []);
+		return subscribeToRepositoryEvent(
+			repositoryId,
+			"CommitGraphChanged",
+			() => {
+				setInvalidationToken((token) => token + 1);
+			},
+		);
+	}, [repositoryId]);
 
 	useEffect(() => {
 		const repositoryChanged = previousRepositoryIdRef.current !== repositoryId;

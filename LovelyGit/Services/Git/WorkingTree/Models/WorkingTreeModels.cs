@@ -71,6 +71,7 @@ public record WorkingTreeChangeSummaryResponse
 [TypeSharp]
 public record WorkingTreeChangedNotification
 {
+    public Guid RepositoryId { get; set; }
     public int Generation { get; set; }
     public List<WorkingTreeChangedFile> ObservedChanges { get; set; } = new();
 }
@@ -78,7 +79,14 @@ public record WorkingTreeChangedNotification
 [TypeSharp]
 public record CommitGraphChangedNotification
 {
+    public Guid RepositoryId { get; set; }
     public int Generation { get; set; }
+}
+
+[TypeSharp]
+public record RepositoryLocationNotification
+{
+    public Guid RepositoryId { get; set; }
 }
 
 [TypeSharp]

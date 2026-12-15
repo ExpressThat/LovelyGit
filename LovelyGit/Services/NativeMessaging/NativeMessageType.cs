@@ -272,6 +272,8 @@ namespace ExpressThat.LovelyGit.Services.NativeMessaging
         [NativeMessageContract(ResponseType = typeof(CommitGraphChangedNotification))]
         CommitGraphChanged,
         [NativeMessageContract(ResponseType = typeof(CloneRepositoryProgressNotification))]
-        CloneRepositoryProgress
+        CloneRepositoryProgress,
+        [NativeMessageContract(ResponseType = typeof(RepositoryLocationNotification))]
+        RepositoryLocationChanged
     }
 }

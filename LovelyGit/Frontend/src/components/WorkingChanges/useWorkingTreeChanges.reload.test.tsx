@@ -1,3 +1,5 @@
+import type { WorkingTreeChangedNotification } from "@/generated/types";
+import { workingTreeEvent } from "@/test/workingTreeEvent";
 // @vitest-environment jsdom
 
 import { act, renderHook, waitFor } from "@testing-library/react";
@@ -21,10 +23,8 @@ vi.mock("./WorkingTreeChangesRequests", () => ({
 
 const loadChanges = vi.mocked(loadWorkingTreeChanges);
 const loadSummary = vi.mocked(loadWorkingTreeChangeSummary);
-let notifyWorkingTreeChanged: (event: {
-	generation: number;
-	observedChanges: [];
-}) => void = () => undefined;
+let notifyWorkingTreeChanged: (event: WorkingTreeChangedNotification) => void =
+	() => undefined;
 
 describe("useWorkingTreeChanges manual reload", () => {
 	beforeEach(() => {
@@ -78,7 +78,7 @@ describe("useWorkingTreeChanges manual reload", () => {
 		const reconciliation = deferred<ReturnTypeResponse>();
 		loadChanges.mockReturnValue(reconciliation.promise);
 
-		act(() => notifyWorkingTreeChanged({ generation: 1, observedChanges: [] }));
+		act(() => notifyWorkingTreeChanged(workingTreeEvent("repo")));
 		await waitFor(() => expect(loadChanges).toHaveBeenCalledOnce());
 
 		let manualReload: Promise<void> | undefined;
@@ -92,6 +92,25 @@ describe("useWorkingTreeChanges manual reload", () => {
 			await manualReload;
 		});
 		expect(result.current.totalCount).toBe(2);
+	});
+
+	it.each([
+		true,
+		false,
+	])("ignores changes from the tab left behind while the panel is open=%s", async (enabled) => {
+		const { result, rerender } = renderHook(
+			(id: string) => useWorkingTreeChanges(id, enabled),
+			{ initialProps: "first" },
+		);
+		await waitFor(() => expect(result.current.totalCount).toBe(1));
+		rerender("second");
+		await waitFor(() => expect(result.current.totalCount).toBe(1));
+		const before = result.current.changes;
+		expect(result.current.isDirty).toBe(false);
+		act(() => notifyWorkingTreeChanged(workingTreeEvent("first")));
+		expect(result.current.isDirty).toBe(false);
+		expect(result.current.changes).toBe(before);
+		expect(result.current.totalCount).toBe(1);
 	});
 
 	it("surfaces a failed reload, re-enables refresh, and permits retry", async () => {

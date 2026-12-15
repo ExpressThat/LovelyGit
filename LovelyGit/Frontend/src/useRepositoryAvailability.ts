@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { sendRequestWithResponse } from "@/lib/commands";
 import { invalidateRepositoryView } from "@/lib/invalidateRepositoryView";
 import { subscribeToRepositoryFailures } from "@/lib/repositoryCommandFailures";
+import { subscribeToRepositoryEvent } from "@/lib/repositoryEvents";
 
 type Access = {
 	id: string;
@@ -19,6 +20,7 @@ export function useRepositoryAvailability(repositoryId: string | null) {
 		let active = true;
 		let pending = false;
 		let ready = false;
+		let locationChanged = false;
 
 		const check = async () => {
 			if (pending || !active) return;
@@ -31,11 +33,11 @@ export function useRepositoryAvailability(repositoryId: string | null) {
 					commandType: "CheckRepositoryAvailability",
 					arguments: { knownRepositoryId: repositoryId },
 				});
-				if (!active || ready) return;
+				if (!active || ready || locationChanged) return;
 				ready = true;
 				setAccess({ id: repositoryId, error: null, checking: false });
 			} catch (error) {
-				if (!active) return;
+				if (!active || locationChanged) return;
 				ready = false;
 				invalidateRepositoryView(repositoryId);
 				setAccess({
@@ -48,8 +50,27 @@ export function useRepositoryAvailability(repositoryId: string | null) {
 				});
 			} finally {
 				pending = false;
+				if (active && locationChanged) {
+					locationChanged = false;
+					void check();
+				}
 			}
 		};
+
+		const stopWatching = subscribeToRepositoryEvent(
+			repositoryId,
+			"RepositoryLocationChanged",
+			() => {
+				if (!active) return;
+				if (ready) {
+					ready = false;
+					invalidateRepositoryView(repositoryId);
+					setAccess(null);
+				}
+				if (pending) locationChanged = true;
+				else void check();
+			},
+		);
 
 		retry.current = check;
 		void check();
@@ -61,6 +82,7 @@ export function useRepositoryAvailability(repositoryId: string | null) {
 			active = false;
 			retry.current = null;
 			window.removeEventListener("focus", check);
+			stopWatching();
 			unsubscribe();
 		};
 	}, [repositoryId]);

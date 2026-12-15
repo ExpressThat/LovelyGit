@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using ExpressThat.LovelyGit.Services.Data.Repositorys;
 using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
+using ExpressThat.LovelyGit.Services.Git.WorkingTree;
 using ExpressThat.LovelyGit.Services.NativeMessaging.Commands;
 using ExpressThat.LovelyGit.Services.TypeGeneration;
 
@@ -13,7 +14,9 @@ public record CheckRepositoryAvailabilityArguments
     public Guid KnownRepositoryId { get; set; }
 }
 
-internal sealed class CheckRepositoryAvailabilityCommandResolver(KnownGitRepositorysRepository repositories)
+internal sealed class CheckRepositoryAvailabilityCommandResolver(
+    KnownGitRepositorysRepository repositories,
+    WorkingTreeWatcherService? watcher = null)
     : CommandResponder<CheckRepositoryAvailabilityArguments>
 {
     protected override JsonTypeInfo<CheckRepositoryAvailabilityArguments> ArgumentsJsonTypeInfo =>
@@ -36,6 +39,17 @@ internal sealed class CheckRepositoryAvailabilityCommandResolver(KnownGitReposit
         }
 
         var error = await RepositoryRootCheck.GetErrorAsync(repository.Path).ConfigureAwait(false);
+        if (watcher != null && repository.Path is { } path)
+        {
+            try
+            {
+                await watcher.UpdateAvailabilityAsync(id, path, error == null).ConfigureAwait(false);
+            }
+            catch (Exception failure)
+            {
+                System.Diagnostics.Trace.TraceWarning("Could not update file monitoring: {0}", failure);
+            }
+        }
         if (error != null) return Failure(error);
 
         return new CommandResponse<EmptyCommandArguments>

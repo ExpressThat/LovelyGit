@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RemoteSyncStatusResponse } from "@/generated/types";
-import {
-	sendRequestWithResponse,
-	subscribeToServerEvent,
-} from "@/lib/commands";
+import { sendRequestWithResponse } from "@/lib/commands";
+import { subscribeToRepositoryEvent } from "@/lib/repositoryEvents";
 import {
 	getCachedRemoteSyncStatus,
 	setCachedRemoteSyncStatus,
@@ -74,6 +72,7 @@ export function useRemoteSyncStatus(
 		}
 
 		return () => {
+			requestVersion.current++;
 			if (refreshTimerRef.current != null) {
 				window.clearTimeout(refreshTimerRef.current);
 				refreshTimerRef.current = null;
@@ -108,15 +107,27 @@ export function useRemoteSyncStatus(
 
 	useEffect(
 		() =>
-			subscribeToServerEvent("CommitGraphChanged", () => {
+			subscribeToRepositoryEvent(repositoryId, "CommitGraphChanged", () => {
 				void load();
 			}),
-		[load],
+		[load, repositoryId],
 	);
 
 	useEffect(() => {
 		if (!repositoryId) return;
-		return subscribeRemoteSyncStatus(repositoryId, () => void load());
+		return subscribeRemoteSyncStatus(repositoryId, (reason) => {
+			if (reason === "reload") {
+				void load();
+				return;
+			}
+			requestVersion.current++;
+			if (refreshTimerRef.current != null) {
+				window.clearTimeout(refreshTimerRef.current);
+				refreshTimerRef.current = null;
+			}
+			statusRef.current = null;
+			setStatus(null);
+		});
 	}, [load, repositoryId]);
 
 	return { reload: load, status };

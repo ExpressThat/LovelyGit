@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { subscribeToServerEvent } from "@/lib/commands";
+import { subscribeToRepositoryEvent } from "@/lib/repositoryEvents";
 import { createWorkingTreeReload } from "./createWorkingTreeReload";
 import { loadWorkingTreeChangesForDisplay } from "./loadWorkingTreeChangesForDisplay";
 import {
@@ -143,7 +143,8 @@ export function useWorkingTreeChanges(
 		};
 
 		if (!hasFreshChangesRef.current) void load().catch(() => undefined);
-		const unsubscribe = subscribeToServerEvent(
+		const unsubscribe = subscribeToRepositoryEvent(
+			repositoryId,
 			"WorkingTreeChanged",
 			(event) => {
 				invalidateWorkingTreeSummary(repositoryId);

@@ -1,3 +1,5 @@
+import type { WorkingTreeChangedNotification } from "@/generated/types";
+import { workingTreeEvent } from "@/test/workingTreeEvent";
 // @vitest-environment jsdom
 
 import { act, renderHook, waitFor } from "@testing-library/react";
@@ -28,10 +30,8 @@ vi.mock("./WorkingTreeChangesRequests", () => ({
 
 const loadChanges = vi.mocked(loadWorkingTreeChanges);
 const loadSummary = vi.mocked(loadWorkingTreeChangeSummary);
-let notifyWorkingTreeChanged: (event: {
-	generation: number;
-	observedChanges: [];
-}) => void = () => undefined;
+let notifyWorkingTreeChanged: (event: WorkingTreeChangedNotification) => void =
+	() => undefined;
 
 describe("useWorkingTreeChanges preload", () => {
 	beforeEach(() => {
@@ -188,7 +188,7 @@ describe("useWorkingTreeChanges preload", () => {
 		await finishBackgroundRefresh();
 		await waitFor(() => expect(loadChanges).toHaveBeenCalledOnce());
 
-		act(() => notifyWorkingTreeChanged({ generation: 1, observedChanges: [] }));
+		act(() => notifyWorkingTreeChanged(workingTreeEvent("repo")));
 		finishOld(response(1));
 		expect(result.current.changes).toBeNull();
 

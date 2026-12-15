@@ -20,7 +20,10 @@ import {
 } from "@/lib/repositoryRefsCache";
 import { useRepositoryAvailability } from "./useRepositoryAvailability";
 
-vi.mock("@/lib/nativeMessaging", () => ({ requestNativeMessage: vi.fn() }));
+vi.mock("@/lib/nativeMessaging", () => ({
+	requestNativeMessage: vi.fn(),
+	subscribeNativeMessage: vi.fn(() => vi.fn()),
+}));
 
 const request = vi.mocked(requestNativeMessage);
 

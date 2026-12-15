@@ -2,7 +2,9 @@ import type { KnownGitRepository } from "@/generated/types";
 import type {
 	NativeMessageTypesWithRequest,
 	NativeRequestBodies,
+	NativeSubscriber,
 } from "@/lib/nativeMessaging/types";
+import { status as syncStatus } from "@/test/remoteSync";
 import { commit, repositoryRefs } from "../stories/fixtures/commit";
 
 export const sampleRepository: KnownGitRepository = {
@@ -18,6 +20,10 @@ export async function requestNativeMessage(
 	body: unknown,
 ) {
 	switch (command) {
+		case "CheckRepositoryAvailability":
+			if (!connected)
+				throw new Error("The drive containing this repository is offline.");
+			return {};
 		case "ChooseMovedRepository":
 			return { parentPath: "Z:/Moved/Harbor" };
 		case "ReconnectRepository": {
@@ -49,6 +55,8 @@ export async function requestNativeMessage(
 		}
 		case "GetCommitDetails":
 			return commit;
+		case "GetRemoteSyncStatus":
+			return syncStatus(0, incoming);
 		case "GetRepositoryRefs":
 			return repositoryRefs;
 		case "KnownGitRepositorys":
@@ -71,6 +79,32 @@ export async function requestNativeMessage(
 	}
 }
 
-export function subscribeNativeMessage() {
-	return () => {};
+type LocationListener = NativeSubscriber<"RepositoryLocationChanged">;
+const locationListeners = new Set<LocationListener>();
+let connected = true;
+let incoming = 2;
+
+export function setDriveConnected(value: boolean, behindCount = 2) {
+	incoming = behindCount;
+	connected = value;
+	for (const listener of locationListeners) {
+		listener({
+			messageId: "drive-change",
+			success: true,
+			body: { repositoryId: sampleRepository.id },
+			error: null,
+			metrics: null,
+		});
+	}
+}
+
+export function subscribeNativeMessage(
+	name: string,
+	listener: LocationListener,
+) {
+	if (name !== "RepositoryLocationChanged") return () => {};
+	locationListeners.add(listener);
+	return () => {
+		locationListeners.delete(listener);
+	};
 }

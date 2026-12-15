@@ -7,8 +7,11 @@ import {
 	sendRequestWithResponse,
 	subscribeToServerEvent,
 } from "@/lib/commands";
+import { invalidateRepositoryView } from "@/lib/invalidateRepositoryView";
+import { deferred, status } from "@/test/remoteSync";
 import {
 	clearRemoteSyncStatusCache,
+	getCachedRemoteSyncStatus,
 	invalidateRemoteSyncStatus,
 	setCachedRemoteSyncStatus,
 } from "./remoteSyncStatusCache";
@@ -66,7 +69,7 @@ describe("useRemoteSyncStatus", () => {
 	it("loads native status and refreshes after graph notifications", async () => {
 		let graphChanged: (() => void) | undefined;
 		subscribe.mockImplementation((_event, listener) => {
-			graphChanged = listener as () => void;
+			graphChanged = () => listener({ repositoryId: "repo-1", generation: 1 });
 			return vi.fn();
 		});
 		send
@@ -186,7 +189,7 @@ describe("useRemoteSyncStatus", () => {
 	it("can refresh successfully after an initial read failure", async () => {
 		let graphChanged: (() => void) | undefined;
 		subscribe.mockImplementation((_event, listener) => {
-			graphChanged = listener as () => void;
+			graphChanged = () => listener({ repositoryId: "repo-1", generation: 1 });
 			return vi.fn();
 		});
 		const consoleError = vi
@@ -206,37 +209,36 @@ describe("useRemoteSyncStatus", () => {
 		consoleError.mockRestore();
 	});
 
+	it("drops pending and cached sync counts when the checkout disappears without polling the missing folder", async () => {
+		setCachedRemoteSyncStatus("repo-1", status(8, 3));
+		setCachedRemoteSyncStatus("repo-2", status(2, 1));
+		const pending = deferred<RemoteSyncStatusResponse>();
+		send
+			.mockReturnValueOnce(pending.promise)
+			.mockResolvedValueOnce(status(0, 1));
+		const { result, rerender } = renderHook(
+			(id: string | null) => useRemoteSyncStatus(id, "main"),
+			{ initialProps: "repo-1" as string | null },
+		);
+		expect(result.current.status?.aheadCount).toBe(8);
+		act(() => {
+			void result.current.reload();
+		});
+		act(() => invalidateRepositoryView("repo-1"));
+		expect(getCachedRemoteSyncStatus("repo-1")).toBeNull();
+		expect(getCachedRemoteSyncStatus("repo-2")?.aheadCount).toBe(2);
+		await act(async () => pending.resolve(status(7, 3)));
+		rerender(null);
+		expect(getCachedRemoteSyncStatus("repo-1")).toBeNull();
+		expect(send).toHaveBeenCalledOnce();
+		rerender("repo-1");
+		await waitFor(() => expect(result.current.status?.behindCount).toBe(1));
+		expect(result.current.status?.aheadCount).toBe(0);
+	});
+
 	it("does not issue a read without a selected repository", () => {
 		const { result } = renderHook(() => useRemoteSyncStatus(null, null));
 		expect(result.current.status).toBeNull();
 		expect(send).not.toHaveBeenCalled();
 	});
 });
-
-function status(
-	aheadCount: number,
-	behindCount: number,
-	branchName = "main",
-): RemoteSyncStatusResponse {
-	return {
-		branchName,
-		upstreamName: "origin/main",
-		localHash: "local",
-		upstreamHash: "remote",
-		aheadCount,
-		behindCount,
-		hasUpstream: true,
-		isUpstreamAvailable: true,
-		isHistoryPartial: false,
-	};
-}
-
-function deferred<T>() {
-	let resolve!: (value: T) => void;
-	let reject!: (reason?: unknown) => void;
-	const promise = new Promise<T>((resolvePromise, rejectPromise) => {
-		resolve = resolvePromise;
-		reject = rejectPromise;
-	});
-	return { promise, reject, resolve };
-}

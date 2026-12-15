@@ -1,4 +1,5 @@
 import { invalidateCommitGraphSession } from "@/components/CommitGraph/hooks/commitGraphSession";
+import { invalidateRemoteSyncStatus } from "@/components/TopNavBar/components/remoteSyncStatusCache";
 import { invalidateCachedWorkingTreeChanges } from "@/components/WorkingChanges/workingTreeChangesCache";
 import { invalidateWorkingTreeSummary } from "@/components/WorkingChanges/workingTreeSummaryCache";
 import { invalidateRepositoryRefs } from "@/lib/repositoryRefsCache";
@@ -10,4 +11,5 @@ export function invalidateRepositoryView(repositoryId: string) {
 	invalidateCachedWorkingTreeChanges(repositoryId);
 	invalidateWorkingTreeSummary(repositoryId);
 	invalidateRepositoryRefs(repositoryId);
+	invalidateRemoteSyncStatus(repositoryId, "disconnected");
 }

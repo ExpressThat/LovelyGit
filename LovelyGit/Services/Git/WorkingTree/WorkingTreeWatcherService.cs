@@ -68,37 +68,7 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
             Timeout.InfiniteTimeSpan);
     }
 
-    public async Task SwitchActiveRepositoryAsync(Guid? repositoryId)
-    {
-        if (repositoryId == null || repositoryId.Value == Guid.Empty)
-        {
-            StopActiveWatchers();
-            return;
-        }
-
-        KnownGitRepository repository;
-        try
-        {
-            repository = await _knownGitRepositorysRepository.FindByIdAsync(repositoryId.Value)
-                .ConfigureAwait(false);
-        }
-        catch (Exception exception)
-        {
-            Trace.TraceWarning("Working tree watcher could not find active repository: {0}", exception);
-            StopActiveWatchers();
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(repository.Path))
-        {
-            StopActiveWatchers();
-            return;
-        }
-
-        await SwitchActiveRepositoryAsync(repository.Id, repository.Path).ConfigureAwait(false);
-    }
-
-    public async Task SwitchActiveRepositoryAsync(Guid repositoryId, string repositoryPath)
+    private async Task OpenSelectedRepositoryAsync(Guid repositoryId, string repositoryPath)
     {
         lock (_lock)
         {
@@ -118,7 +88,12 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
         catch (Exception exception)
         {
             Trace.TraceWarning("Working tree watcher could not open active repository: {0}", exception);
-            StopActiveWatchers();
+            lock (_lock)
+            {
+                if (_disposed) return;
+                StopActiveWatchersCore();
+                if (_location != null) WatchForMetadata(_location);
+            }
             return;
         }
 
@@ -138,29 +113,30 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
             _workTreeSnapshot = null;
 
             AddWorkTreeWatchers(workTreeWatchRoots);
-            AddWatcher(paths.GitDirectory, "*", includeSubdirectories: false);
-            if (!string.Equals(
-                    paths.GitDirectory,
-                    paths.WorktreeGitDirectory,
-                    StringComparison.OrdinalIgnoreCase))
+            if (!IncludesGitDirectory(paths))
             {
-                AddWatcher(paths.WorktreeGitDirectory, "*", includeSubdirectories: false);
-            }
-            var refsPath = Path.Combine(paths.GitDirectory, "refs");
-            if (Directory.Exists(refsPath))
-            {
-                AddWatcher(refsPath, "*", includeSubdirectories: true);
-            }
-
-            var infoPath = Path.Combine(paths.GitDirectory, "info");
-            if (Directory.Exists(infoPath))
-            {
-                AddWatcher(infoPath, "exclude", includeSubdirectories: false);
+                AddWatcher(paths.GitDirectory, "*", includeSubdirectories: false);
+                if (!string.Equals(
+                        paths.GitDirectory,
+                        paths.WorktreeGitDirectory,
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    AddWatcher(paths.WorktreeGitDirectory, "*", includeSubdirectories: false);
+                }
+                var refsPath = Path.Combine(paths.GitDirectory, "refs");
+                if (Directory.Exists(refsPath))
+                {
+                    AddWatcher(refsPath, "*", includeSubdirectories: true);
+                }
+                var infoPath = Path.Combine(paths.GitDirectory, "info");
+                if (Directory.Exists(infoPath))
+                {
+                    AddWatcher(infoPath, "exclude", includeSubdirectories: false);
+                }
             }
 
             _notificationsSuppressed = _suppressionCoordinator.IsSuppressed(repositoryId);
             if (_notificationsSuppressed) SetWatchersEnabled(false);
-
         }
 
         _ = RefreshIgnoreMatcherAsync();
@@ -176,6 +152,7 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
             }
 
             _disposed = true;
+            ClearLocationCore();
             StopActiveWatchersCore();
         }
 

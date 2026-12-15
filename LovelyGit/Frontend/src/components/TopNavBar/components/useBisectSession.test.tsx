@@ -117,7 +117,7 @@ describe("useBisectSession", () => {
 		vi.useFakeTimers();
 		setCachedBisectState("repo", activeState);
 		vi.mocked(subscribeToServerEvent).mockImplementation((_event, listener) => {
-			graphChanged = listener as () => void;
+			graphChanged = () => listener({ repositoryId: "repo", generation: 1 });
 			return vi.fn();
 		});
 		vi.mocked(sendRequestWithResponse).mockResolvedValue(activeState);

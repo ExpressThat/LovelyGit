@@ -5,7 +5,7 @@ import {
 	useEffect,
 	useRef,
 } from "react";
-import { subscribeToServerEvent } from "@/lib/commands";
+import { subscribeToRepositoryEvent } from "@/lib/repositoryEvents";
 import {
 	applyObservedWorkingTreeChanges,
 	shouldApplyObservedWorkingTreeChanges,
@@ -162,7 +162,8 @@ export function useWorkingTreePreload({
 		} else {
 			void loadSummary();
 		}
-		const unsubscribe = subscribeToServerEvent(
+		const unsubscribe = subscribeToRepositoryEvent(
+			repositoryId,
 			"WorkingTreeChanged",
 			(event) => {
 				invalidationGeneration++;

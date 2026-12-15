@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { GitBisectAction, GitBisectState } from "@/generated/types";
-import {
-	sendRequestWithResponse,
-	subscribeToServerEvent,
-} from "@/lib/commands";
+import { sendRequestWithResponse } from "@/lib/commands";
+import { subscribeToRepositoryEvent } from "@/lib/repositoryEvents";
 import { toast } from "@/lib/toast";
 import { getCachedBisectState, setCachedBisectState } from "./bisectStateCache";
 
@@ -59,7 +57,8 @@ export function useBisectSession(
 				CACHED_BISECT_REFRESH_DELAY_MS,
 			);
 		}
-		const unsubscribe = subscribeToServerEvent(
+		const unsubscribe = subscribeToRepositoryEvent(
+			repositoryId,
 			"CommitGraphChanged",
 			() => void load(),
 		);

@@ -48,12 +48,13 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
 
     private void OnFileChanged(object sender, FileSystemEventArgs eventArgs)
     {
+        if (IsMetadataMove(sender, eventArgs)) return;
         if (IsRelevantGitMetadataPath(eventArgs.FullPath))
         {
-            QueueInvalidation();
+            QueueInvalidation(source: sender);
             if (IsCommitGraphMetadataPath(eventArgs.FullPath))
             {
-                QueueGraphInvalidation();
+                QueueGraphInvalidation(sender);
             }
 
             return;
@@ -67,7 +68,7 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
         if (IsIgnoreRulePath(eventArgs.FullPath))
         {
             _ = RefreshIgnoreMatcherAsync();
-            QueueInvalidation();
+            QueueInvalidation(source: sender);
             return;
         }
 
@@ -76,11 +77,24 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
             return;
         }
 
-        TryAddCreatedWorkTreeDirectoryWatcher(eventArgs.FullPath);
-        QueueInvalidation(CreateObservedChange(eventArgs));
+        if (!OperatingSystem.IsWindows()) TryAddCreatedWorkTreeDirectoryWatcher(sender, eventArgs.FullPath);
+        QueueInvalidation(CreateObservedChange(eventArgs), sender);
     }
 
-    private void TryAddCreatedWorkTreeDirectoryWatcher(string path)
+    // On Windows a second handle to a child directory blocks renaming the
+    // checkout. The recursive root watch already receives these events.
+    private static bool IncludesGitDirectory(GitRepositoryPaths paths)
+    {
+        if (!OperatingSystem.IsWindows() ||
+            !string.Equals(paths.GitDirectory, Path.Combine(paths.WorkTreeDirectory, ".git"),
+                StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+        return (new DirectoryInfo(paths.GitDirectory).Attributes & FileAttributes.ReparsePoint) == 0;
+    }
+
+    private void TryAddCreatedWorkTreeDirectoryWatcher(object sender, string path)
     {
         string? workTreeDirectory;
         lock (_lock)
@@ -99,7 +113,8 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
 
         lock (_lock)
         {
-            if (_disposed || !_watchedWorkTreePaths.Add(path))
+            if (_disposed || sender is not FileSystemWatcher source ||
+                !_watchers.Contains(source) || !_watchedWorkTreePaths.Add(path))
             {
                 return;
             }

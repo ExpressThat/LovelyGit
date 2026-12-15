@@ -83,16 +83,20 @@ describe("useRepositoryRefs", () => {
 	});
 
 	it("refreshes immediately after a graph invalidation", () => {
-		let graphChanged: (() => void) | undefined;
+		let graphChanged:
+			| ((event: { repositoryId: string; generation: number }) => void)
+			| undefined;
 		subscribe.mockImplementation((_event, listener) => {
-			graphChanged = listener as () => void;
+			graphChanged = listener as typeof graphChanged;
 			return vi.fn();
 		});
 		getCached.mockReturnValue(refs("cached"));
 		load.mockResolvedValue(refs("fresh"));
 		renderHook(() => useRepositoryRefs("repo", 0));
 
-		act(() => graphChanged?.());
+		act(() => graphChanged?.({ repositoryId: "other", generation: 1 }));
+		expect(load).not.toHaveBeenCalled();
+		act(() => graphChanged?.({ repositoryId: "repo", generation: 2 }));
 
 		expect(load).toHaveBeenCalledOnce();
 		expect(load).toHaveBeenCalledWith("repo", true);
