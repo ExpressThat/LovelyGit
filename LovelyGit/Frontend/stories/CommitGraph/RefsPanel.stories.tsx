@@ -14,7 +14,7 @@ import { sampleRepository } from "../../.storybook/fixtureBridge";
 import { expectFocused, expectPointerTarget } from "../checks";
 import { repositoryRefs } from "../fixtures/commit";
 import { withRepositories } from "../fixtures/withRepositories";
-import { worktreeController } from "../fixtures/worktree";
+import { primaryWorktree, worktreeController } from "../fixtures/worktree";
 
 const meta = {
 	title: "Commit graph/RefsPanel",
@@ -141,5 +141,47 @@ export const RecreatedFolder: Story = {
 		await expect(await canvas.findByText("main")).toBeVisible();
 		await expect(canvas.queryByText("gone")).not.toBeInTheDocument();
 		await expect(saved).toHaveTextContent("1");
+	},
+};
+
+export const CreateBesideResizeHandle: Story = {
+	args: {
+		repositoryRefs: {
+			...repositoryRefs,
+			worktrees: [{ ...primaryWorktree, isCurrent: true, branchName: "main" }],
+		},
+	},
+	play: async ({ args, canvas, userEvent }) => {
+		const create = await canvas.findByRole("button", {
+			name: "Create worktree",
+		});
+		const resize = canvas.getByRole("button", { name: "Resize refs panel" });
+		const toggle = canvas.getByRole("button", { name: "Worktrees" });
+		await expectPointerTarget(create);
+		const list = await canvas.findByRole("button", {
+			name: /main worktree at/,
+		});
+		await expectPointerTarget(list);
+		await expect(list.getBoundingClientRect().right).toBeLessThanOrEqual(
+			resize.getBoundingClientRect().left,
+		);
+		await expect(create.getBoundingClientRect().width).toBeGreaterThanOrEqual(
+			24,
+		);
+		await expect(create.getBoundingClientRect().height).toBeGreaterThanOrEqual(
+			24,
+		);
+		await expect(create.getBoundingClientRect().right).toBeLessThanOrEqual(
+			resize.getBoundingClientRect().left,
+		);
+		await userEvent.click(create);
+		await expect(
+			args.worktreeController.setCreateBranchName,
+		).toHaveBeenCalledWith("");
+		await expect(toggle).toHaveAttribute("aria-expanded", "true");
+		await userEvent.click(toggle);
+		await expect(toggle).toHaveAttribute("aria-expanded", "false");
+		await expectPointerTarget(create);
+		await expect(args.worktreeController.manage).not.toHaveBeenCalled();
 	},
 };

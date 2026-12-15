@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { RefsAccordionPane, RefsPaneSplitter } from "./RefsAccordionPane";
 
@@ -27,6 +28,33 @@ describe("RefsAccordionPane", () => {
 		);
 	});
 
+	it("keeps the create action reachable separately from the header and resize handle", async () => {
+		const user = userEvent.setup();
+		const onToggle = vi.fn();
+		const create = vi.fn();
+		render(
+			<RefsAccordionPane
+				id="Worktrees"
+				count={1}
+				isOpen={false}
+				weight={1}
+				onToggle={onToggle}
+				onCreateWorktree={create}
+			>
+				<span>main</span>
+			</RefsAccordionPane>,
+		);
+		const button = screen.getByRole("button", { name: "Create worktree" });
+		expect(button.closest("header")).toHaveClass("pr-[20px]");
+		expect(button).toHaveClass("size-[24px]");
+		await user.tab();
+		expect(screen.getByRole("button", { name: "Worktrees" })).toHaveFocus();
+		await user.tab();
+		expect(button).toHaveFocus();
+		await user.keyboard("{Enter}");
+		expect(create).toHaveBeenCalledOnce();
+		expect(onToggle).not.toHaveBeenCalled();
+	});
 	it("keeps collapsed state independent from other panes", () => {
 		const onToggle = vi.fn();
 		render(

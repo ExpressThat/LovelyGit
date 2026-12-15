@@ -32,10 +32,11 @@ export function RefsAccordionPane({
 				isOpen ? { flexBasis: 0, flexGrow: weight, minHeight: 72 } : undefined
 			}
 		>
-			<header className="flex h-7 shrink-0 items-center gap-1 border-b px-1 text-[10px] font-semibold uppercase text-muted-foreground">
+			{/* The sidebar resize handle extends 16px into the header and list. */}
+			<header className="flex h-7 min-h-[32px] shrink-0 items-center gap-1 border-b pl-1 pr-[20px] text-[10px] font-semibold uppercase text-muted-foreground">
 				<button
 					aria-expanded={isOpen}
-					className="flex min-w-0 flex-1 items-center gap-1 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+					className="flex min-h-[24px] min-w-0 flex-1 items-center gap-1 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 					onClick={onToggle}
 					type="button"
 				>
@@ -50,7 +51,8 @@ export function RefsAccordionPane({
 				{onCreateWorktree ? (
 					<Button
 						aria-label="Create worktree"
-						className="size-5"
+						className="size-[24px] motion-reduce:transition-none"
+						title="Create worktree"
 						onClick={onCreateWorktree}
 						size="icon-xs"
 						variant="ghost"
@@ -60,7 +62,9 @@ export function RefsAccordionPane({
 				) : null}
 			</header>
 			{isOpen ? (
-				<div className="min-h-0 flex-1 overflow-hidden p-2">{children}</div>
+				<div className="min-h-0 flex-1 overflow-hidden py-2 pl-2 pr-[18px]">
+					{children}
+				</div>
 			) : null}
 		</section>
 	);
