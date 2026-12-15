@@ -133,7 +133,6 @@ export function CloneRepositoryDialog() {
 							htmlFor="clone-shallow"
 						>
 							<Checkbox
-								aria-label="Shallow clone"
 								checked={shallow}
 								disabled={isBusy}
 								id="clone-shallow"
@@ -146,7 +145,6 @@ export function CloneRepositoryDialog() {
 							htmlFor="clone-submodules"
 						>
 							<Checkbox
-								aria-label="Initialize submodules"
 								checked={recurseSubmodules}
 								disabled={isBusy}
 								id="clone-submodules"

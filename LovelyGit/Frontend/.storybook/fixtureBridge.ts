@@ -1,5 +1,8 @@
 import type { KnownGitRepository } from "@/generated/types";
-import type { NativeMessageTypesWithRequest } from "@/lib/nativeMessaging/types";
+import type {
+	NativeMessageTypesWithRequest,
+	NativeRequestBodies,
+} from "@/lib/nativeMessaging/types";
 import { commit, repositoryRefs } from "../stories/fixtures/commit";
 
 export const sampleRepository: KnownGitRepository = {
@@ -12,8 +15,19 @@ export const sampleRepository: KnownGitRepository = {
 // Unsupported actions fail locally even if a desktop host is running.
 export async function requestNativeMessage(
 	command: NativeMessageTypesWithRequest,
+	body: unknown,
 ) {
 	switch (command) {
+		case "CloneRepository":
+		case "InitializeRepository": {
+			const { directoryName, parentPath } =
+				body as NativeRequestBodies[typeof command];
+			return {
+				id: "41372440-172c-477c-a06e-c7a9797aedcd",
+				name: directoryName,
+				path: `${parentPath}/${directoryName}`,
+			} satisfies KnownGitRepository;
+		}
 		case "GetCommitDetails":
 			return commit;
 		case "GetRepositoryRefs":

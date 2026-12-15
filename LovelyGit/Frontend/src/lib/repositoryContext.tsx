@@ -5,6 +5,7 @@ import {
 	useContext,
 	useEffect,
 	useMemo,
+	useRef,
 	useState,
 } from "react";
 import type { KnownGitRepository } from "@/generated/types";
@@ -21,6 +22,7 @@ type RepositoryContextValue = {
 	currentRepository: KnownGitRepository | null;
 	currentRepositoryId: string | null;
 	isLoadingRepositories: boolean;
+	repositoryListError: string | null;
 	reconcileRepository: (repository: KnownGitRepository) => void;
 	reconcileRepositoryRemoval: (repositoryId: string) => void;
 	reloadRepositories: () => Promise<void>;
@@ -35,40 +37,70 @@ export function RepositoryProvider({ children }: { children: ReactNode }) {
 	const [repositories, setRepositories] = useState<KnownGitRepository[]>([]);
 	const [hasLoadedRepositories, setHasLoadedRepositories] = useState(false);
 	const [isLoadingRepositories, setIsLoadingRepositories] = useState(true);
+	const [repositoryListError, setRepositoryListError] = useState<string | null>(
+		null,
+	);
+	const pendingChanges = useRef<Map<string, KnownGitRepository | null> | null>(
+		null,
+	);
 
 	const reloadRepositories = useCallback(async () => {
+		// A list read and native add/remove commands can complete in either order.
+		const changes = new Map<string, KnownGitRepository | null>();
+		pendingChanges.current = changes;
 		setIsLoadingRepositories(true);
 		try {
 			const response = await sendRequestWithResponse({
 				commandType: "KnownGitRepositorys",
 			});
-			const knownRepositories = await expandKnownRepositories(response);
+			let knownRepositories = await expandKnownRepositories(response);
+			if (pendingChanges.current !== changes) return;
+			for (const [id, repository] of changes) {
+				knownRepositories = repository
+					? upsertRepository(knownRepositories, repository)
+					: knownRepositories.filter((item) => item.id !== id);
+			}
 			setRepositories(knownRepositories);
 			setHasLoadedRepositories(true);
+			setRepositoryListError(null);
+		} catch (error) {
+			if (pendingChanges.current !== changes) return;
+			setRepositoryListError(
+				error instanceof Error && error.message
+					? error.message
+					: "The repository list could not be loaded.",
+			);
+			throw error;
 		} finally {
-			setIsLoadingRepositories(false);
+			if (pendingChanges.current === changes) {
+				pendingChanges.current = null;
+				setIsLoadingRepositories(false);
+			}
 		}
 	}, []);
 
-	const closeRepository = useCallback(async (repositoryId: string) => {
-		await sendRequestWithResponse({
-			commandType: "RemoveKnownGitRepositorys",
-			arguments: {
-				knownRepositoryId: repositoryId,
-			},
-		});
-
-		setRepositories((current) =>
-			current.filter((repository) => repository.id !== repositoryId),
-		);
-	}, []);
-	const reconcileRepository = useCallback((repository: KnownGitRepository) => {
-		setRepositories((current) => upsertRepository(current, repository));
-	}, []);
 	const reconcileRepositoryRemoval = useCallback((repositoryId: string) => {
+		pendingChanges.current?.set(repositoryId, null);
 		setRepositories((current) =>
 			current.filter((repository) => repository.id !== repositoryId),
 		);
+	}, []);
+	const closeRepository = useCallback(
+		async (repositoryId: string) => {
+			await sendRequestWithResponse({
+				commandType: "RemoveKnownGitRepositorys",
+				arguments: {
+					knownRepositoryId: repositoryId,
+				},
+			});
+
+			reconcileRepositoryRemoval(repositoryId);
+		},
+		[reconcileRepositoryRemoval],
+	);
+	const reconcileRepository = useCallback((repository: KnownGitRepository) => {
+		pendingChanges.current?.set(repository.id, repository);
+		setRepositories((current) => upsertRepository(current, repository));
 	}, []);
 
 	useEffect(() => {
@@ -105,6 +137,7 @@ export function RepositoryProvider({ children }: { children: ReactNode }) {
 			currentRepositoryId,
 			closeRepository,
 			isLoadingRepositories,
+			repositoryListError,
 			reconcileRepository,
 			reconcileRepositoryRemoval,
 			reloadRepositories,
@@ -117,6 +150,7 @@ export function RepositoryProvider({ children }: { children: ReactNode }) {
 			currentRepository,
 			currentRepositoryId,
 			isLoadingRepositories,
+			repositoryListError,
 			reconcileRepository,
 			reconcileRepositoryRemoval,
 			reloadRepositories,

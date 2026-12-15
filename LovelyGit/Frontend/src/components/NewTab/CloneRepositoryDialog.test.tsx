@@ -7,6 +7,7 @@ import { sendRequestWithResponse } from "@/lib/commands";
 import { CloneRepositoryDialog } from "./CloneRepositoryDialog";
 
 const repositoryMocks = vi.hoisted(() => ({
+	reconcileRepository: vi.fn(),
 	reloadRepositories: vi.fn(),
 	setCurrentRepositoryId: vi.fn(),
 }));
@@ -29,6 +30,23 @@ describe("CloneRepositoryDialog", () => {
 		);
 	});
 	afterEach(() => vi.restoreAllMocks());
+
+	it("labels each clone option once and toggles only the chosen option", async () => {
+		const user = userEvent.setup();
+		render(<CloneRepositoryDialog />);
+		await user.click(screen.getByRole("button", { name: "Clone Repository" }));
+		const shallow = screen.getByRole("checkbox", { name: "Shallow clone" });
+		const modules = screen.getByRole("checkbox", {
+			name: "Initialize submodules",
+		});
+		await user.click(screen.getByText("Shallow clone"));
+		expect(shallow).toBeChecked();
+		expect(modules).not.toBeChecked();
+		modules.focus();
+		await user.keyboard(" ");
+		expect(modules).toBeChecked();
+		expect(send).not.toHaveBeenCalled();
+	});
 
 	it("sends the folder name entered through a WebView input event", async () => {
 		const user = userEvent.setup();
@@ -56,5 +74,16 @@ describe("CloneRepositoryDialog", () => {
 			arguments: { directoryName: "custom-name" },
 			commandType: "CloneRepository",
 		});
+		expect(repositoryMocks.reconcileRepository).toHaveBeenCalledWith({
+			id: "repository-id",
+			name: "custom-name",
+			path: "C:\\temp\\custom-name",
+		});
+		expect(repositoryMocks.setCurrentRepositoryId).toHaveBeenCalledWith(
+			"repository-id",
+		);
+		await waitFor(() =>
+			expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+		);
 	});
 });

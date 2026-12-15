@@ -3,6 +3,8 @@ import { domMax, LazyMotion } from "motion/react";
 import { type ReactNode, useLayoutEffect } from "react";
 import "@/App.css";
 import "./preview.css";
+import { setSetting } from "@/lib/settings/settingsStore";
+import { sampleRepository } from "./fixtureBridge";
 
 function Theme({ name, children }: { name: string; children: ReactNode }) {
 	useLayoutEffect(() => {
@@ -18,6 +20,9 @@ function Theme({ name, children }: { name: string; children: ReactNode }) {
 }
 
 export default {
+	async beforeEach() {
+		await setSetting("CurrentGitRepositoryId", sampleRepository.id);
+	},
 	tags: ["autodocs"],
 	globalTypes: {
 		theme: {

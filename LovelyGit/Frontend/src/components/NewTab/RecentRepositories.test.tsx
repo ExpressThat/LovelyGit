@@ -46,6 +46,23 @@ describe("RecentRepositories", () => {
 		fireEvent.click(screen.getByTitle("C:\\perf\\repo-0099"));
 		expect(state.setCurrentRepositoryId).toHaveBeenCalledWith("99");
 	});
+
+	it("moves focus within the list without activating or wrapping at a boundary", () => {
+		render(<RecentRepositories />);
+		const [first, second] = screen.getAllByRole("button");
+		first.focus();
+		fireEvent.keyDown(first, { key: "ArrowUp" });
+		expect(first).toHaveFocus();
+		fireEvent.keyDown(first, { key: "ArrowDown", ctrlKey: true });
+		expect(first).toHaveFocus();
+		fireEvent.keyDown(first, { key: "ArrowDown" });
+		expect(second).toHaveFocus();
+		fireEvent.keyDown(second, { key: "ArrowUp" });
+		expect(first).toHaveFocus();
+		expect(first.closest("li")).toHaveAttribute("aria-setsize", "100");
+		expect(state.setCurrentRepositoryId).not.toHaveBeenCalled();
+		expect(state.closeRepository).not.toHaveBeenCalled();
+	});
 });
 
 function repositories(count: number): KnownGitRepository[] {

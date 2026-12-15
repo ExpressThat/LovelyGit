@@ -122,8 +122,10 @@ describe("useInitializeRepository", () => {
 		populate(result.current);
 
 		let operation!: Promise<void>;
+		let immediateDuplicate!: Promise<void>;
 		act(() => {
 			operation = result.current.initializeRepository();
+			immediateDuplicate = result.current.initializeRepository();
 		});
 		await waitFor(() => expect(result.current.isBusy).toBe(true));
 		await act(() => result.current.initializeRepository());
@@ -131,9 +133,11 @@ describe("useInitializeRepository", () => {
 
 		await act(async () => {
 			request.reject(new Error("Failed"));
-			await operation;
+			await Promise.all([operation, immediateDuplicate]);
 		});
 		expect(result.current.isBusy).toBe(false);
+		expect(repositories.reconcileRepository).not.toHaveBeenCalled();
+		expect(toast.error).toHaveBeenCalledWith("Failed");
 	});
 });
 

@@ -11,11 +11,15 @@ import { inferCloneDirectoryName } from "./CloneRepositoryHelpers";
 
 const cloneTimeoutMs = 12 * 60 * 60 * 1000;
 type CloneStatus = "idle" | "cloning" | "canceling";
+type CloneOperation = {
+	id: string;
+	cancelRequested: boolean;
+	progress: CloneRepositoryProgressNotification;
+};
 
 export function useCloneRepository() {
 	const repositories = useRepositoryContext();
-	const cancelRequestedRef = useRef(false);
-	const operationIdRef = useRef<string | null>(null);
+	const activeClone = useRef<CloneOperation | null>(null);
 	const [directoryName, setDirectoryName] = useState("");
 	const [directoryNameEdited, setDirectoryNameEdited] = useState(false);
 	const [open, setOpen] = useState(false);
@@ -34,7 +38,13 @@ export function useCloneRepository() {
 	useEffect(
 		() =>
 			subscribeToServerEvent("CloneRepositoryProgress", (notification) => {
-				if (notification.operationId === operationIdRef.current) {
+				const operation = activeClone.current;
+				if (
+					operation &&
+					notification.operationId === operation.id &&
+					!operation.cancelRequested
+				) {
+					operation.progress = notification;
 					setProgress(notification);
 				}
 			}),
@@ -75,18 +85,23 @@ export function useCloneRepository() {
 		setProgress(null);
 	};
 	const cloneRepository = async () => {
-		if (!canClone) return;
+		if (!canClone || activeClone.current) return;
 
 		const operationId = crypto.randomUUID();
-		operationIdRef.current = operationId;
-		cancelRequestedRef.current = false;
-		setProgress({
+		const preparing = {
 			message: "Preparing destination",
 			operationId,
 			phasePercent: null,
 			percent: null,
 			stage: "Preparing",
-		});
+		};
+		const operation: CloneOperation = {
+			id: operationId,
+			cancelRequested: false,
+			progress: preparing,
+		};
+		activeClone.current = operation;
+		setProgress(preparing);
 		setStatus("cloning");
 		try {
 			const repository = await sendRequestWithResponse(
@@ -109,7 +124,11 @@ export function useCloneRepository() {
 			toast.success(`Cloned ${repository.name || directoryName.trim()}`);
 			resetForm();
 		} catch (error) {
-			if (cancelRequestedRef.current && !isCleanupFailure(error)) {
+			if (
+				operation.cancelRequested &&
+				error instanceof Error &&
+				/^Clone canceled\.?$/.test(error.message)
+			) {
 				toast.info("Clone canceled");
 			} else {
 				toast.error(
@@ -117,16 +136,17 @@ export function useCloneRepository() {
 				);
 			}
 		} finally {
-			operationIdRef.current = null;
+			activeClone.current = null;
+			setProgress(null);
 			setStatus("idle");
 		}
 	};
 
 	const cancelClone = async () => {
-		const operationId = operationIdRef.current;
-		if (!operationId || status !== "cloning") return;
+		const operation = activeClone.current;
+		if (!operation || operation.cancelRequested || status !== "cloning") return;
 
-		cancelRequestedRef.current = true;
+		operation.cancelRequested = true;
 		setStatus("canceling");
 		setProgress((current) =>
 			current
@@ -135,11 +155,13 @@ export function useCloneRepository() {
 		);
 		try {
 			await sendRequestWithResponse({
-				arguments: { operationId },
+				arguments: { operationId: operation.id },
 				commandType: "CancelCloneRepository",
 			});
 		} catch (error) {
-			cancelRequestedRef.current = false;
+			if (activeClone.current !== operation) return;
+			operation.cancelRequested = false;
+			setProgress(operation.progress);
 			setStatus("cloning");
 			toast.error(
 				error instanceof Error ? error.message : "Could not cancel the clone.",
@@ -168,11 +190,4 @@ export function useCloneRepository() {
 		updateDirectoryName,
 		updateRemoteUrl,
 	};
-}
-
-function isCleanupFailure(error: unknown) {
-	return (
-		error instanceof Error &&
-		error.message.includes("partial destination could not be removed")
-	);
 }

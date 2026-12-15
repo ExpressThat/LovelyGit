@@ -12,6 +12,43 @@ const repositories: KnownGitRepository[] = [
 ];
 
 describe("expandKnownRepositories", () => {
+	it.each([
+		{ list: [] },
+		{ list: [{ id: "folder", path: null, name: null }] },
+	])("accepts complete lists including empty and unnamed entries %#", async ({
+		list,
+	}) => {
+		await expect(
+			expandKnownRepositories({
+				repositories: list,
+				compactRepositoriesGzipBase64: null,
+			}),
+		).resolves.toEqual(list);
+	});
+
+	it.each([
+		null,
+		{ id: "", name: null, path: null },
+		{ id: "a", name: 5, path: "Z:/Work" },
+		{ id: "a", name: "missing" },
+	])("rejects invalid entries in both formats %#", async (entry) => {
+		const list = [...repositories, entry] as KnownGitRepository[];
+		const compactRepositoriesGzipBase64 = await encodeGzipBase64(
+			JSON.stringify(list),
+		);
+		await expect(
+			expandKnownRepositories({
+				repositories: list,
+				compactRepositoriesGzipBase64: null,
+			}),
+		).rejects.toThrow("repository list is invalid");
+		await expect(
+			expandKnownRepositories({
+				repositories: [],
+				compactRepositoriesGzipBase64,
+			}),
+		).rejects.toThrow("repository list is invalid");
+	});
 	it("returns the direct small-list payload", async () => {
 		await expect(
 			expandKnownRepositories({

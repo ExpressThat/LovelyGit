@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { sendRequestWithResponse } from "@/lib/commands";
 import { nativeDialogTimeoutMs } from "@/lib/nativeDialogTimeout";
 import { useRepositoryContext } from "@/lib/repositoryContext";
@@ -9,6 +9,7 @@ export function useInitializeRepository() {
 	const [directoryName, setDirectoryName] = useState("");
 	const [initialBranchName, setInitialBranchName] = useState("main");
 	const [isBusy, setIsBusy] = useState(false);
+	const submitting = useRef(false);
 	const [open, setOpen] = useState(false);
 	const [parentPath, setParentPath] = useState("");
 	const canInitialize = Boolean(
@@ -31,8 +32,9 @@ export function useInitializeRepository() {
 	};
 
 	const initializeRepository = async () => {
-		if (!canInitialize) return;
+		if (!canInitialize || submitting.current) return;
 
+		submitting.current = true;
 		setIsBusy(true);
 		try {
 			const repository = await sendRequestWithResponse({
@@ -51,6 +53,7 @@ export function useInitializeRepository() {
 		} catch (error) {
 			toast.error(message(error, "Could not create the repository."));
 		} finally {
+			submitting.current = false;
 			setIsBusy(false);
 		}
 	};
