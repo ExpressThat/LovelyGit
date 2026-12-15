@@ -10,6 +10,8 @@ internal sealed class GitCommitGraphLayer : IDisposable
     private const uint CommitDataChunk = 0x43444154;
     private const uint ExtraEdgesChunk = 0x45444745;
     private readonly FileStream _file;
+    private readonly long _length;
+    private readonly CommitGraphPageCache _pages;
     private readonly uint[] _fanout;
     private readonly int _hashBytes;
     private readonly long _oidLookupOffset;
@@ -18,6 +20,7 @@ internal sealed class GitCommitGraphLayer : IDisposable
 
     private GitCommitGraphLayer(
         FileStream file,
+        CommitGraphPageCache pages,
         uint[] fanout,
         int hashBytes,
         long oidLookupOffset,
@@ -26,6 +29,8 @@ internal sealed class GitCommitGraphLayer : IDisposable
         int baseGraphCount)
     {
         _file = file;
+        _length = file.Length;
+        _pages = pages;
         _fanout = fanout;
         _hashBytes = hashBytes;
         _oidLookupOffset = oidLookupOffset;
@@ -39,7 +44,7 @@ internal sealed class GitCommitGraphLayer : IDisposable
     public int BasePosition { get; set; }
     public int LocalCount { get; }
 
-    public static GitCommitGraphLayer Open(string path, GitObjectFormat objectFormat)
+    public static GitCommitGraphLayer Open(string path, GitObjectFormat objectFormat, CommitGraphPageCache pages)
     {
         var file = new FileStream(
             path,
@@ -51,7 +56,7 @@ internal sealed class GitCommitGraphLayer : IDisposable
         try
         {
             Span<byte> header = stackalloc byte[8];
-            ReadExactly(file.SafeFileHandle, header, 0);
+            CommitGraphPageCache.ReadExactly(file.SafeFileHandle, header, 0);
             var hashVersion = objectFormat == GitObjectFormat.Sha1 ? 1 : 2;
             if (!header[..4].SequenceEqual("CGPH"u8) || header[4] != 1 || header[5] != hashVersion)
                 throw new InvalidDataException("Commit-graph header is invalid.");
@@ -59,7 +64,7 @@ internal sealed class GitCommitGraphLayer : IDisposable
             var offsets = ReadChunkOffsets(file.SafeFileHandle, header[6], file.Length);
             var fanoutOffset = RequiredOffset(offsets, OidFanoutChunk);
             Span<byte> fanoutBytes = stackalloc byte[256 * sizeof(uint)];
-            ReadExactly(file.SafeFileHandle, fanoutBytes, fanoutOffset);
+            CommitGraphPageCache.ReadExactly(file.SafeFileHandle, fanoutBytes, fanoutOffset);
             var fanout = new uint[256];
             for (var index = 0; index < fanout.Length; index++)
                 fanout[index] = BinaryPrimitives.ReadUInt32BigEndian(fanoutBytes[(index * 4)..]);
@@ -72,6 +77,7 @@ internal sealed class GitCommitGraphLayer : IDisposable
             ValidateRange(dataOffset, checked((long)count * (hashBytes + 16)), file.Length);
             return new GitCommitGraphLayer(
                 file,
+                pages,
                 fanout,
                 hashBytes,
                 oidOffset,
@@ -98,7 +104,7 @@ internal sealed class GitCommitGraphLayer : IDisposable
         {
             cancellationToken.ThrowIfCancellationRequested();
             var middle = low + ((high - low) / 2);
-            ReadExactly(_file.SafeFileHandle, current, _oidLookupOffset + middle * _hashBytes);
+            _pages.Read(_file.SafeFileHandle, _length, current, _oidLookupOffset + middle * _hashBytes);
             var comparison = current.SequenceCompareTo(target);
             if (comparison < 0) low = middle + 1;
             else if (comparison > 0) high = middle;
@@ -110,7 +116,7 @@ internal sealed class GitCommitGraphLayer : IDisposable
     public GitObjectId ReadId(int localPosition, GitObjectFormat format)
     {
         Span<byte> bytes = stackalloc byte[_hashBytes];
-        ReadExactly(_file.SafeFileHandle, bytes, _oidLookupOffset + (long)localPosition * _hashBytes);
+        _pages.Read(_file.SafeFileHandle, _length, bytes, _oidLookupOffset + (long)localPosition * _hashBytes);
         return GitObjectId.FromBytes(bytes, format);
     }
 
@@ -118,8 +124,7 @@ internal sealed class GitCommitGraphLayer : IDisposable
     {
         Span<byte> bytes = stackalloc byte[48];
         var record = bytes[..(_hashBytes + 16)];
-        ReadExactly(
-            _file.SafeFileHandle,
+        _pages.Read(_file.SafeFileHandle, _length,
             record,
             _commitDataOffset + (long)localPosition * record.Length);
         var timeHigh = BinaryPrimitives.ReadUInt32BigEndian(record[(_hashBytes + 8)..]);
@@ -136,7 +141,7 @@ internal sealed class GitCommitGraphLayer : IDisposable
         if (_extraEdgesOffset is not { } offset)
             throw new InvalidDataException("Commit-graph extra-edge data is missing.");
         Span<byte> bytes = stackalloc byte[4];
-        ReadExactly(_file.SafeFileHandle, bytes, offset + (long)index * 4);
+        _pages.Read(_file.SafeFileHandle, _length, bytes, offset + (long)index * 4);
         return BinaryPrimitives.ReadUInt32BigEndian(bytes);
     }
 
@@ -152,7 +157,7 @@ internal sealed class GitCommitGraphLayer : IDisposable
         Span<byte> entry = stackalloc byte[12];
         for (var index = 0; index <= chunkCount; index++)
         {
-            ReadExactly(handle, entry, 8L + index * 12L);
+            CommitGraphPageCache.ReadExactly(handle, entry, 8L + index * 12L);
             var id = BinaryPrimitives.ReadUInt32BigEndian(entry);
             var offset = checked((long)BinaryPrimitives.ReadUInt64BigEndian(entry[4..]));
             if (offset < 8 || offset > fileLength) throw new InvalidDataException("Commit-graph chunk offset is invalid.");
@@ -178,16 +183,6 @@ internal sealed class GitCommitGraphLayer : IDisposable
             throw new InvalidDataException("Commit-graph chunk is truncated.");
     }
 
-    private static void ReadExactly(SafeFileHandle handle, Span<byte> destination, long offset)
-    {
-        var total = 0;
-        while (total < destination.Length)
-        {
-            var read = RandomAccess.Read(handle, destination[total..], offset + total);
-            if (read == 0) throw new EndOfStreamException("Commit-graph is truncated.");
-            total += read;
-        }
-    }
 }
 
 internal readonly record struct CommitGraphData(

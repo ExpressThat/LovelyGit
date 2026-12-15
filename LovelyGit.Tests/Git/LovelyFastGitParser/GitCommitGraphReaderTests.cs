@@ -1,4 +1,5 @@
 using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
+using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser.CommitGraph;
 
 namespace LovelyGit.Tests.Git.LovelyFastGitParser;
 
@@ -48,6 +49,9 @@ public sealed class GitCommitGraphReaderTests
         var parent = repository.Commit("Parent", "parent.txt");
         repository.Run("commit-graph", "write", "--reachable", "--split=no-merge");
         var head = repository.Commit("Head", "head.txt");
+        var history = await GitFastImportFixtureSeeder.SeedLinearFileHistoryAsync(
+            repository.Path, "refs/heads/master", head, "walk.txt",
+            Enumerable.Range(0, 512).Select(index => $"line {index}\n").ToArray());
         repository.Run("commit-graph", "write", "--reachable", "--split=no-merge");
         Assert.True(repository.GraphFiles.Count >= 2);
 
@@ -58,6 +62,23 @@ public sealed class GitCommitGraphReaderTests
 
         Assert.True(native.HasCommitGraph);
         Assert.Equal(GitObjectId.Parse(parent), header.FirstParentHash);
+
+        // Walk through cached pages into the base layer without permitting an
+        // object-database fallback to hide an incorrect graph lookup.
+        using var graph = GitCommitGraphReader.TryOpen(native.GitDirectory, GitObjectFormat.Sha1);
+        Assert.NotNull(graph);
+        var current = GitObjectId.Parse(history.Last());
+        foreach (var expected in history.Reverse().Skip(1).Append(head).Append(parent))
+        {
+            Assert.True(graph.TryRead(current, default, out var record));
+            Assert.Equal(1, record.ParentHashCount);
+            Assert.Equal(expected, record.FirstParentHash.Value);
+            current = record.FirstParentHash;
+        }
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
+        Assert.Throws<OperationCanceledException>(() => graph.TryRead(current, cancelled.Token, out _));
+        Assert.True(graph.TryRead(current, default, out _));
     }
 
     [Fact]

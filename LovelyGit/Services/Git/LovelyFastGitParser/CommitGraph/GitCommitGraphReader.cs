@@ -8,6 +8,7 @@ internal sealed partial class GitCommitGraphReader : IDisposable
     private readonly IReadOnlyList<GitCommitGraphLayer> _layers;
     private readonly GitObjectFormat _objectFormat;
     private readonly int _totalCount;
+    private readonly CommitGraphPageCache _pages;
     private readonly Dictionary<GitObjectId, int> _positions = [];
     private readonly Dictionary<int, GitObjectId> _idsByPosition = [];
     private readonly object _gate = new();
@@ -16,11 +17,13 @@ internal sealed partial class GitCommitGraphReader : IDisposable
     private GitCommitGraphReader(
         IReadOnlyList<GitCommitGraphLayer> layers,
         GitObjectFormat objectFormat,
-        int totalCount)
+        int totalCount,
+        CommitGraphPageCache pages)
     {
         _layers = layers;
         _objectFormat = objectFormat;
         _totalCount = totalCount;
+        _pages = pages;
     }
 
     public bool TryRead(
@@ -51,6 +54,7 @@ internal sealed partial class GitCommitGraphReader : IDisposable
                                                or OverflowException)
             {
                 _disabled = true;
+                _pages.Dispose();
                 return false;
             }
         }
@@ -138,8 +142,13 @@ internal sealed partial class GitCommitGraphReader : IDisposable
 
     public void Dispose()
     {
-        foreach (var layer in _layers) layer.Dispose();
-        _positions.Clear();
-        _idsByPosition.Clear();
+        lock (_gate)
+        {
+            _disabled = true;
+            _pages.Dispose();
+            foreach (var layer in _layers) layer.Dispose();
+            _positions.Clear();
+            _idsByPosition.Clear();
+        }
     }
 }

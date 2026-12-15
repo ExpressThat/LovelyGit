@@ -29,23 +29,25 @@ internal sealed partial class GitCommitGraphReader
         if (paths.Count == 0) return null;
 
         var layers = new List<GitCommitGraphLayer>(paths.Count);
+        var pages = new CommitGraphPageCache();
         try
         {
             var basePosition = 0;
             for (var index = 0; index < paths.Count; index++)
             {
-                var layer = GitCommitGraphLayer.Open(paths[index], objectFormat);
+                var layer = GitCommitGraphLayer.Open(paths[index], objectFormat, pages);
+                layers.Add(layer);
                 if (layer.BaseGraphCount != index)
                     throw new InvalidDataException("Commit-graph chain base count is invalid.");
                 layer.BasePosition = basePosition;
                 basePosition = checked(basePosition + layer.LocalCount);
-                layers.Add(layer);
             }
-            return new GitCommitGraphReader(layers, objectFormat, basePosition);
+            return new GitCommitGraphReader(layers, objectFormat, basePosition, pages);
         }
         catch
         {
             foreach (var layer in layers) layer.Dispose();
+            pages.Dispose();
             throw;
         }
     }
