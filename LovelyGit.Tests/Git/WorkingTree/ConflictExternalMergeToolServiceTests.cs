@@ -21,7 +21,7 @@ public sealed class ConflictExternalMergeToolServiceTests
         using var repository = await CreateConflictAsync();
         await ConfigureToolAsync(repository, "cp \"$LOCAL\" \"$MERGED\"");
 
-        await CreateService(repository).OpenAsync(repository.Path, "shared.txt", CancellationToken.None);
+        await CreateService(repository).OpenAsync(TestCheckout.At(repository.Path), "shared.txt", CancellationToken.None);
 
         Assert.Equal("main", await File.ReadAllTextAsync(Path.Combine(repository.Path, "shared.txt")));
         Assert.Empty(await ReadUnmergedEntriesAsync(repository));
@@ -32,53 +32,52 @@ public sealed class ConflictExternalMergeToolServiceTests
     {
         using var repository = await CreateConflictAsync();
         var state = await CaptureStateAsync(repository);
-        var runner = StubRunner((_, _, _) => Task.FromResult(
+        var runner = StubRunner((_, _, _, _) => Task.FromResult(
             new ConflictMergeToolResult(1, string.Empty, "merge tool is not configured")));
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            new ConflictExternalMergeToolService(runner)
-                .OpenAsync(repository.Path, "shared.txt", CancellationToken.None));
+            new ConflictExternalMergeToolService(runner, repository.Git)
+                .OpenAsync(TestCheckout.At(repository.Path), "shared.txt", CancellationToken.None));
 
         Assert.Contains("merge tool", error.Message, StringComparison.OrdinalIgnoreCase);
         await AssertStateUnchangedAsync(repository, state);
     }
 
     [Fact]
-    public async Task OpenAsync_RollsBackFileAndIndexWhenToolFails()
+    public async Task OpenAsync_PreservesFileAndIndexWhenToolFails()
     {
         using var repository = await CreateConflictAsync();
         var state = await CaptureStateAsync(repository);
-        var runner = StubRunner(async (root, path, _) =>
+        var runner = StubRunner(async (snapshot, _, path, _) =>
         {
-            await File.WriteAllTextAsync(Path.Combine(root, path), "tool mutation");
+            await File.WriteAllTextAsync(Path.Combine(snapshot.WorkTreeDirectory, path), "tool mutation");
             return new ConflictMergeToolResult(7, string.Empty, "tool failed");
         });
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            new ConflictExternalMergeToolService(runner)
-                .OpenAsync(repository.Path, "shared.txt", CancellationToken.None));
+            new ConflictExternalMergeToolService(runner, repository.Git)
+                .OpenAsync(TestCheckout.At(repository.Path), "shared.txt", CancellationToken.None));
 
         Assert.Contains("tool failed", error.Message, StringComparison.OrdinalIgnoreCase);
         await AssertStateUnchangedAsync(repository, state);
     }
 
     [Fact]
-    public async Task OpenAsync_RollsBackToolThatStagesUnchangedConflictMarkers()
+    public async Task OpenAsync_RejectsToolThatStagesUnchangedConflictMarkers()
     {
         using var repository = await CreateConflictAsync();
         var state = await CaptureStateAsync(repository);
-        var runner = StubRunner(async (root, path, cancellationToken) =>
+        var runner = StubRunner(async (snapshot, git, path, cancellationToken) =>
         {
-            await repository.Git.ExecuteBufferedAsync(
-                ["add", "--", path],
-                root,
-                cancellationToken: cancellationToken);
+            await repository.Git.CreateCommand(
+                    ["add", "--", path], snapshot.WorkTreeDirectory,
+                    environmentVariables: snapshot.EnvironmentForGit(git)).ExecuteAsync(cancellationToken);
             return new ConflictMergeToolResult(0, string.Empty, string.Empty);
         });
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            new ConflictExternalMergeToolService(runner)
-                .OpenAsync(repository.Path, "shared.txt", CancellationToken.None));
+            new ConflictExternalMergeToolService(runner, repository.Git)
+                .OpenAsync(TestCheckout.At(repository.Path), "shared.txt", CancellationToken.None));
 
         Assert.Contains("conflict markers", error.Message, StringComparison.OrdinalIgnoreCase);
         await AssertStateUnchangedAsync(repository, state);
@@ -93,9 +92,9 @@ public sealed class ConflictExternalMergeToolServiceTests
         cancellation.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            CreateService(repository).OpenAsync(repository.Path, "shared.txt", cancellation.Token));
+            CreateService(repository).OpenAsync(TestCheckout.At(repository.Path), "shared.txt", cancellation.Token));
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            CreateService(repository).OpenAsync(repository.Path, "../outside.txt", CancellationToken.None));
+            CreateService(repository).OpenAsync(TestCheckout.At(repository.Path), "../outside.txt", CancellationToken.None));
 
         await AssertStateUnchangedAsync(repository, state);
     }
@@ -117,7 +116,7 @@ public sealed class ConflictExternalMergeToolServiceTests
         new(repository.Git);
 
     private static IConflictMergeToolRunner StubRunner(
-        Func<string, string, CancellationToken, Task<ConflictMergeToolResult>> run) =>
+        Func<ConflictToolSnapshot, string, string, CancellationToken, Task<ConflictMergeToolResult>> run) =>
         new StubConflictMergeToolRunner(run);
 
     private Task<TestRepository> CreateConflictAsync() =>
@@ -155,13 +154,14 @@ public sealed class ConflictExternalMergeToolServiceTests
             CancellationToken.None)).Where(entry => entry.Stage != 0).ToArray();
 
     private sealed class StubConflictMergeToolRunner(
-        Func<string, string, CancellationToken, Task<ConflictMergeToolResult>> run)
+        Func<ConflictToolSnapshot, string, string, CancellationToken, Task<ConflictMergeToolResult>> run)
         : IConflictMergeToolRunner
     {
         public Task<ConflictMergeToolResult> RunAsync(
-            string repositoryPath,
+            ConflictToolSnapshot snapshot,
+            string gitDirectory,
             string path,
-            CancellationToken cancellationToken) => run(repositoryPath, path, cancellationToken);
+            CancellationToken cancellationToken) => run(snapshot, gitDirectory, path, cancellationToken);
     }
 
 }

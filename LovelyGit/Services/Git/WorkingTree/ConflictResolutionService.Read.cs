@@ -15,7 +15,8 @@ internal sealed partial class ConflictResolutionService
         string path,
         CommitDiffViewMode viewMode,
         bool ignoreWhitespace,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        GitRepositoryPaths? verifiedPaths = null)
     {
         using var readTrace = ConflictReadTrace.Start(path, ignoreWhitespace);
         cancellationToken.ThrowIfCancellationRequested();
@@ -30,7 +31,7 @@ internal sealed partial class ConflictResolutionService
             return current;
         }
 
-        var repositoryPaths = await GitRepositoryDiscovery
+        var repositoryPaths = verifiedPaths ?? await GitRepositoryDiscovery
             .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
             .ConfigureAwait(false);
         readTrace.Mark("repository-paths");
@@ -42,7 +43,7 @@ internal sealed partial class ConflictResolutionService
             objectFormat,
             path,
             cancellationToken);
-        var resultPath = WorkingTreePath.Resolve(repositoryPaths.WorkTreeDirectory, path);
+        var resultPath = ConflictResultWriter.ResolveFile(repositoryPaths.WorkTreeDirectory, path);
         var resultSnapshotTask = ConflictWorktreeSnapshotReader.ReadAsync(
             resultPath, MaxTextBytes, cancellationToken);
         var entries = await entriesTask.ConfigureAwait(false);
@@ -181,18 +182,7 @@ internal sealed partial class ConflictResolutionService
             "CONFLICT", path, "Unmerged", baseText, sourceText, model);
     }
 
-    private static async Task<Dictionary<int, GitIndexEntry>> ReadConflictEntriesAsync(
-        LovelyGitRepository repository,
-        string path,
-        CancellationToken cancellationToken) =>
-        await ReadConflictEntriesAsync(
-                repository.WorktreeGitDirectory,
-                repository.ObjectFormat,
-                path,
-                cancellationToken)
-            .ConfigureAwait(false);
-
-    private static async Task<Dictionary<int, GitIndexEntry>> ReadConflictEntriesAsync(
+    internal static async Task<Dictionary<int, GitIndexEntry>> ReadConflictEntriesAsync(
         string worktreeGitDirectory,
         GitObjectFormat objectFormat,
         string path,

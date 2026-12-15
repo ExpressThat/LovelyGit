@@ -29,7 +29,13 @@ internal sealed partial class WorkingTreeIndexService
         var repositoryPaths = await GitRepositoryDiscovery
             .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
             .ConfigureAwait(false);
+        await StageVerifiedAsync(repositoryPaths, normalizedPaths, cancellationToken).ConfigureAwait(false);
+    }
 
+    internal async Task StageVerifiedAsync(
+        GitRepositoryPaths repositoryPaths, IReadOnlyList<string>? normalizedPaths, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         if (normalizedPaths == null)
         {
             await _gitCliService

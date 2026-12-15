@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Security.Cryptography;
 using System.Text;
 using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
@@ -6,7 +7,7 @@ namespace ExpressThat.LovelyGit.Services.Git.WorkingTree;
 
 internal sealed partial class ConflictResolutionService
 {
-    private static async Task<string> FingerprintAsync(string path, CancellationToken cancellationToken)
+    internal static async Task<string> FingerprintAsync(string path, CancellationToken cancellationToken)
     {
         if (!File.Exists(path))
         {
@@ -14,11 +15,22 @@ internal sealed partial class ConflictResolutionService
         }
 
         await using var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        var hash = await SHA256.HashDataAsync(stream, cancellationToken).ConfigureAwait(false);
-        return Convert.ToHexString(hash);
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var buffer = ArrayPool<byte>.Shared.Rent(64 * 1024);
+        try
+        {
+            int count;
+            while ((count = await stream.ReadAsync(buffer.AsMemory(), cancellationToken).ConfigureAwait(false)) > 0)
+                hash.AppendData(buffer, 0, count);
+            return Convert.ToHexString(hash.GetHashAndReset());
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
     }
 
-    private static async Task<string> ConflictFingerprintAsync(
+    internal static async Task<string> ConflictFingerprintAsync(
         string path,
         IReadOnlyDictionary<int, GitIndexEntry> entries,
         CancellationToken cancellationToken)
@@ -33,7 +45,7 @@ internal sealed partial class ConflictResolutionService
     {
         var descriptor = string.Join(
             ';',
-            entries.OrderBy(entry => entry.Key).Select(entry => $"{entry.Key}:{entry.Value.ObjectId}"));
+            entries.OrderBy(entry => entry.Key).Select(entry => $"{entry.Key}:{entry.Value.Mode}:{entry.Value.ObjectId}"));
         return Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes($"{worktreeFingerprint}|{descriptor}")));
     }
 }

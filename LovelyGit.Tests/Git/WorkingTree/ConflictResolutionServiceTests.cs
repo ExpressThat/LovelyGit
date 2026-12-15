@@ -43,7 +43,7 @@ public sealed class ConflictResolutionServiceTests(ConflictRepositoryFixture fix
         var opened = await ReadAsync(service, repository);
 
         await service.ResolveAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "shared.txt",
             opened.WorktreeFingerprint,
             "main\nfeature\n",
@@ -66,7 +66,7 @@ public sealed class ConflictResolutionServiceTests(ConflictRepositoryFixture fix
         var opened = await ReadAsync(service, repository);
 
         await service.ResolveAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "shared.txt",
             opened.WorktreeFingerprint,
             resultText: null,
@@ -86,7 +86,7 @@ public sealed class ConflictResolutionServiceTests(ConflictRepositoryFixture fix
         var opened = await ReadAsync(service, repository);
 
         await service.ResolveAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "shared.txt",
             opened.WorktreeFingerprint,
             resultText: null,
@@ -108,7 +108,7 @@ public sealed class ConflictResolutionServiceTests(ConflictRepositoryFixture fix
         await File.WriteAllTextAsync(path, "edited elsewhere");
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => service.ResolveAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "shared.txt",
             opened.WorktreeFingerprint,
             "resolved",
@@ -130,7 +130,7 @@ public sealed class ConflictResolutionServiceTests(ConflictRepositoryFixture fix
         var original = opened.Result.Text;
 
         var markerError = await Assert.ThrowsAsync<InvalidOperationException>(() => service.ResolveAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "shared.txt",
             opened.WorktreeFingerprint,
             "<<<<<<< ours\n=======\n>>>>>>> theirs",
@@ -163,7 +163,7 @@ public sealed class ConflictResolutionServiceTests(ConflictRepositoryFixture fix
         try
         {
             await Assert.ThrowsAnyAsync<Exception>(() => service.ResolveAsync(
-                repository.Path,
+                TestCheckout.At(repository.Path),
                 "shared.txt",
                 opened.WorktreeFingerprint,
                 "should roll back",
@@ -193,7 +193,7 @@ public sealed class ConflictResolutionServiceTests(ConflictRepositoryFixture fix
         cancellation.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.ResolveAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "shared.txt",
             opened.WorktreeFingerprint,
             "cancelled result",

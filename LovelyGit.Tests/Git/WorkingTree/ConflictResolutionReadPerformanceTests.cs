@@ -120,7 +120,7 @@ public sealed class ConflictResolutionReadPerformanceTests(ITestOutputHelper out
             var startedAt = Stopwatch.GetTimestamp();
 
             await service.ResolveAsync(
-                directory.FullName,
+                TestCheckout.At(directory.FullName),
                 "shared.txt",
                 opened.WorktreeFingerprint,
                 resolved,

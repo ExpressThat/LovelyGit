@@ -1,32 +1,42 @@
-using System.Buffers;
+using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 
 namespace ExpressThat.LovelyGit.Services.Git.WorkingTree;
 
+// Give Git its real object database and configuration, but a private worktree
+// and index. Only copy the selected file, never the rest of the checkout.
 internal sealed class ConflictToolSnapshot : IDisposable
 {
-    private readonly string _directory;
-    private readonly bool _targetExisted;
-    private readonly bool _indexExisted;
+    private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("lovelygit-merge-");
+    private bool _retain;
 
-    private ConflictToolSnapshot(string directory, bool targetExisted, bool indexExisted)
-    {
-        _directory = directory;
-        _targetExisted = targetExisted;
-        _indexExisted = indexExisted;
-    }
+    private ConflictToolSnapshot() { }
+
+    public string IndexDirectory => _directory.FullName;
+    public string IndexPath => Path.Combine(IndexDirectory, "index");
+    public string WorkTreeDirectory => Path.Combine(IndexDirectory, "worktree");
+
+    public IReadOnlyDictionary<string, string?> EnvironmentForGit(string gitDirectory) =>
+        new Dictionary<string, string?>
+        {
+            ["GIT_DIR"] = gitDirectory,
+            ["GIT_WORK_TREE"] = WorkTreeDirectory,
+            ["GIT_INDEX_FILE"] = IndexPath,
+            ["GIT_LITERAL_PATHSPECS"] = "1",
+        };
 
     public static async Task<ConflictToolSnapshot> CreateAsync(
-        string targetPath,
-        string indexPath,
-        CancellationToken cancellationToken)
+        GitRepositoryPaths paths, string path, CancellationToken token)
     {
-        var directory = Path.Combine(Path.GetTempPath(), $"lovelygit-merge-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(directory);
-        var snapshot = new ConflictToolSnapshot(directory, File.Exists(targetPath), File.Exists(indexPath));
+        var original = ConflictResultWriter.ResolveFile(paths.WorkTreeDirectory, path);
+        var snapshot = new ConflictToolSnapshot();
         try
         {
-            await CopyIfPresentAsync(targetPath, snapshot.TargetPath, cancellationToken).ConfigureAwait(false);
-            await CopyIfPresentAsync(indexPath, snapshot.IndexPath, cancellationToken).ConfigureAwait(false);
+            var target = WorkingTreePath.Resolve(snapshot.WorkTreeDirectory, path);
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            if (File.Exists(original))
+                await CopyAsync(original, target, token).ConfigureAwait(false);
+            await CopyAsync(Path.Combine(paths.WorktreeGitDirectory, "index"), snapshot.IndexPath, token)
+                .ConfigureAwait(false);
             return snapshot;
         }
         catch
@@ -36,78 +46,39 @@ internal sealed class ConflictToolSnapshot : IDisposable
         }
     }
 
-    public async Task RestoreAsync(string targetPath, string indexPath)
+    public static async Task CopyAsync(string source, string destination, CancellationToken token)
     {
-        await RestoreFileAsync(TargetPath, targetPath, _targetExisted).ConfigureAwait(false);
-        await RestoreFileAsync(IndexPath, indexPath, _indexExisted).ConfigureAwait(false);
+        await using var input = File.Open(source, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+        await using var output = File.Open(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        await input.CopyToAsync(output, token).ConfigureAwait(false);
+    }
+
+    public string PreserveResult(string target)
+    {
+        var recovery = Path.Combine(Path.GetTempPath(), $"lovelygit-merge-result-{Guid.NewGuid():N}.tmp");
+        try
+        {
+            File.Move(target, recovery);
+            return recovery;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // An editor may still hold the file open. Don't discard it on disposal.
+            _retain = true;
+            return target;
+        }
     }
 
     public void Dispose()
     {
-        if (Directory.Exists(_directory))
-        {
-            Directory.Delete(_directory, recursive: true);
-        }
-    }
-
-    private string TargetPath => Path.Combine(_directory, "target");
-    private string IndexPath => Path.Combine(_directory, "index");
-
-    private static async Task CopyIfPresentAsync(
-        string source,
-        string destination,
-        CancellationToken cancellationToken)
-    {
-        if (!File.Exists(source)) return;
-        await using var input = File.Open(source, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        await using var output = File.Create(destination);
-        await input.CopyToAsync(output, cancellationToken).ConfigureAwait(false);
-    }
-
-    private static async Task RestoreFileAsync(string snapshot, string destination, bool existed)
-    {
-        if (!existed)
-        {
-            if (File.Exists(destination)) File.Delete(destination);
-            return;
-        }
-
-        if (File.Exists(destination) && await FilesEqualAsync(snapshot, destination).ConfigureAwait(false))
-        {
-            return;
-        }
-
-        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-        await using var input = File.OpenRead(snapshot);
-        await using var output = File.Open(destination, FileMode.Create, FileAccess.Write, FileShare.None);
-        await input.CopyToAsync(output).ConfigureAwait(false);
-    }
-
-    private static async Task<bool> FilesEqualAsync(string leftPath, string rightPath)
-    {
-        if (new FileInfo(leftPath).Length != new FileInfo(rightPath).Length) return false;
-        await using var left = File.OpenRead(leftPath);
-        await using var right = File.Open(rightPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-        var leftBuffer = ArrayPool<byte>.Shared.Rent(16 * 1024);
-        var rightBuffer = ArrayPool<byte>.Shared.Rent(16 * 1024);
+        if (_retain) return;
         try
         {
-            while (true)
-            {
-                var leftCount = await left.ReadAsync(leftBuffer).ConfigureAwait(false);
-                var rightCount = await right.ReadAsync(rightBuffer).ConfigureAwait(false);
-                if (leftCount != rightCount) return false;
-                if (leftCount == 0) return true;
-                if (!leftBuffer.AsSpan(0, leftCount).SequenceEqual(rightBuffer.AsSpan(0, rightCount)))
-                {
-                    return false;
-                }
-            }
+            if (Directory.Exists(IndexDirectory)) _directory.Delete(recursive: true);
         }
-        finally
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            ArrayPool<byte>.Shared.Return(leftBuffer);
-            ArrayPool<byte>.Shared.Return(rightBuffer);
+            System.Diagnostics.Trace.TraceWarning("Could not remove temporary merge files: {0}", error);
         }
     }
 }

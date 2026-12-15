@@ -55,10 +55,20 @@ internal sealed class TestRepository : IDisposable
         return true;
     }
 
-    public TestRepository Copy()
+    private static readonly RepositoryTemplate<bool> Conflicted = new(
+        "lovelygit-conflicted-template-", directory =>
+        {
+            ConflictBranches.CopyInto(directory);
+            var repository = new TestRepository(directory, new GitCliService());
+            var result = repository.Service.MergeAsync(TestCheckout.At(repository.Path), "conflict", default)
+                .GetAwaiter().GetResult();
+            Assert.False(result.IsCompleted);
+            return true;
+        });
+
+    public static TestRepository CreateConflicted()
     {
-        var directory = Directory.CreateTempSubdirectory("lovelygit-integration-copy-");
-        CopyDirectory(_directory, directory);
+        var (directory, _) = Conflicted.CreateCopy("lovelygit-conflicted-");
         return new TestRepository(directory, new GitCliService());
     }
 
@@ -152,23 +162,4 @@ internal sealed class TestRepository : IDisposable
             Path,
             cancellationToken: CancellationToken.None);
     }
-
-    private static void CopyDirectory(DirectoryInfo source, DirectoryInfo destination)
-    {
-        foreach (var directory in source.EnumerateDirectories("*", SearchOption.AllDirectories))
-        {
-            Directory.CreateDirectory(System.IO.Path.Combine(
-                destination.FullName,
-                System.IO.Path.GetRelativePath(source.FullName, directory.FullName)));
-        }
-
-        foreach (var file in source.EnumerateFiles("*", SearchOption.AllDirectories))
-        {
-            var target = System.IO.Path.Combine(
-                destination.FullName,
-                System.IO.Path.GetRelativePath(source.FullName, file.FullName));
-            file.CopyTo(target);
-        }
-    }
-
 }

@@ -97,6 +97,14 @@ Choose the local branch you want to merge or rebase onto. LovelyGit reads its ex
 
 Merge, rebase, cherry-pick and revert reserve the selected checkout while Git runs. You can still work in another checkout. If the folder disappears after Git starts, reconnect the original folder and inspect its history and **Working Changes** before repeating the command. Git may already have applied changes.
 
+### Resolve a file with an external merge tool
+
+Choose **Open external merge tool** in the conflict editor. LovelyGit runs your configured Git merge tool with a temporary copy of the selected file and index. Tools that need other project files or scripts in the working directory may need an absolute path. Use a trusted tool because it can still access the repository's Git directory.
+
+Save and close the tool to let LovelyGit check the result and stage just that path. If you edited the file elsewhere, switched operations or disconnected the checkout, review the error before trying again. When LovelyGit cannot apply a completed merge, it shows the path to a temporary recovery copy. Copy it somewhere permanent before cleaning up temporary files, then compare it with the current file.
+
+If a save was interrupted and a `.lovelygit-backup-…` file remains beside the original, inspect it and the staged changes before deleting it. It can contain your previous draft.
+
 ### Continue or abort a paused Git operation
 
 Open **Working Changes** during a merge, cherry-pick, rebase or revert. Resolve and stage every conflict before choosing **Continue**. Git may pause again at another commit.

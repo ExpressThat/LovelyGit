@@ -1,3 +1,4 @@
+using ExpressThat.LovelyGit.Services.Git.Cli;
 using System.Text;
 using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 using ExpressThat.LovelyGit.Services.Git.WorkingTree.Models;
@@ -15,7 +16,7 @@ internal sealed partial class ConflictResolutionService
     }
 
     public async Task ResolveAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         string path,
         string expectedFingerprint,
         string? resultText,
@@ -24,26 +25,15 @@ internal sealed partial class ConflictResolutionService
         CancellationToken cancellationToken)
     {
         path = WorkingTreePath.NormalizeRelative(path);
-        var paths = await GitRepositoryDiscovery.ResolveRepositoryPathsAsync(
-            repositoryPath, cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        var paths = await resolve(cancellationToken).ConfigureAwait(false);
         var objectFormat = await GitRepositoryDiscovery.ReadObjectFormatAsync(
             paths.GitDirectory, cancellationToken)
             .ConfigureAwait(false);
         var entries = await ReadConflictEntriesAsync(
             paths.WorktreeGitDirectory, objectFormat, path, cancellationToken).ConfigureAwait(false);
-        var targetPath = WorkingTreePath.Resolve(paths.WorkTreeDirectory, path);
-        if (File.Exists(targetPath) && File.GetAttributes(targetPath).HasFlag(FileAttributes.ReparsePoint))
-        {
-            throw new InvalidOperationException("Symbolic-link conflicts are not supported yet.");
-        }
-
-        if (!string.Equals(
-                expectedFingerprint,
-                await ConflictFingerprintAsync(targetPath, entries, cancellationToken).ConfigureAwait(false),
-                StringComparison.Ordinal))
-        {
-            throw new InvalidOperationException("The result changed after the resolver opened. Reload it before resolving.");
-        }
+        var edit = new ConflictResultWriter(resolve, paths, path, objectFormat, expectedFingerprint, _indexService);
+        await edit.VerifyAsync(entries, cancellationToken).ConfigureAwait(false);
 
         var bytes = await SelectResultAsync(
             paths.GitDirectory,
@@ -53,49 +43,10 @@ internal sealed partial class ConflictResolutionService
             source,
             deleteResult,
             cancellationToken).ConfigureAwait(false);
-        var backupPath = targetPath + $".lovelygit-backup-{Guid.NewGuid():N}";
-        var temporaryPath = targetPath + $".lovelygit-result-{Guid.NewGuid():N}";
-        var hadOriginal = File.Exists(targetPath);
-        var staged = false;
-
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
-            if (bytes != null)
-            {
-                await File.WriteAllBytesAsync(temporaryPath, bytes, cancellationToken).ConfigureAwait(false);
-            }
-
-            try
-            {
-                if (hadOriginal)
-                {
-                    File.Move(targetPath, backupPath);
-                }
-
-                if (bytes != null)
-                {
-                    File.Move(temporaryPath, targetPath);
-                }
-
-                await _indexService.StageAsync(repositoryPath, [path], includeAll: false, cancellationToken)
-                    .ConfigureAwait(false);
-                staged = true;
-            }
-            catch
-            {
-                if (File.Exists(targetPath)) File.Delete(targetPath);
-                if (File.Exists(backupPath)) File.Move(backupPath, targetPath);
-                throw;
-            }
-        }
-        finally
-        {
-            if (File.Exists(temporaryPath)) File.Delete(temporaryPath);
-            if (staged && File.Exists(backupPath)) File.Delete(backupPath);
-        }
-
-        if (staged) _responseCache.Invalidate(repositoryPath, path);
+        await edit.ApplyAsync(bytes == null
+            ? null
+            : (file, token) => File.WriteAllBytesAsync(file, bytes, token), cancellationToken).ConfigureAwait(false);
+        _responseCache.Invalidate(paths.WorkTreeDirectory, path);
     }
 
     private static async Task<byte[]?> SelectResultAsync(

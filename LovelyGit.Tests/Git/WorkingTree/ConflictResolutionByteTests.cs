@@ -47,7 +47,7 @@ public sealed class ConflictResolutionByteTests
             CancellationToken.None);
 
         await service.ResolveAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "shared.txt",
             opened.WorktreeFingerprint,
             resultText,

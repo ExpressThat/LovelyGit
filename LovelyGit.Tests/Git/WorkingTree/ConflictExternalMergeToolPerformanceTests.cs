@@ -14,13 +14,13 @@ public sealed class ConflictExternalMergeToolPerformanceTests(
     {
         using var repository = fixture.CreateCopy();
         PackedRefFixture.AddBranches(repository.Path, await repository.GetHeadHashAsync(), 1_500);
-        var service = new ConflictExternalMergeToolService(new FailedTool());
+        var service = new ConflictExternalMergeToolService(new FailedTool(), repository.Git);
         GC.Collect();
         var allocatedBefore = GC.GetTotalAllocatedBytes(precise: true);
         var startedAt = Stopwatch.GetTimestamp();
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            service.OpenAsync(repository.Path, "shared.txt", CancellationToken.None));
+            service.OpenAsync(TestCheckout.At(repository.Path), "shared.txt", CancellationToken.None));
 
         var elapsed = Stopwatch.GetElapsedTime(startedAt);
         var allocated = GC.GetTotalAllocatedBytes(true) - allocatedBefore;
@@ -33,7 +33,8 @@ public sealed class ConflictExternalMergeToolPerformanceTests(
     private sealed class FailedTool : IConflictMergeToolRunner
     {
         public Task<ConflictMergeToolResult> RunAsync(
-            string repositoryPath,
+            ConflictToolSnapshot snapshot,
+            string gitDirectory,
             string path,
             CancellationToken cancellationToken) =>
             Task.FromResult(new ConflictMergeToolResult(1, string.Empty, "expected failure"));

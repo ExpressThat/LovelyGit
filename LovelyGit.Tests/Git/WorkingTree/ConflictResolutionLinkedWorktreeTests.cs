@@ -15,17 +15,18 @@ public sealed class ConflictResolutionLinkedWorktreeTests
         try
         {
             await CreateLinkedConflictAsync(repository, linkedPath);
-            var runner = new StubMergeToolRunner(async (root, path, cancellationToken) =>
+            var runner = new StubMergeToolRunner(async (snapshot, git, path, cancellationToken) =>
             {
                 await File.WriteAllTextAsync(
-                    Path.Combine(root, path), "resolved\n", cancellationToken);
-                await repository.GitCliService.ExecuteBufferedAsync(
-                    ["add", "--", path], root, cancellationToken: cancellationToken);
+                    Path.Combine(snapshot.WorkTreeDirectory, path), "resolved\n", cancellationToken);
+                await repository.GitCliService.CreateCommand(
+                    ["add", "--", path], snapshot.WorkTreeDirectory,
+                    environmentVariables: snapshot.EnvironmentForGit(git)).ExecuteAsync(cancellationToken);
                 return new ConflictMergeToolResult(0, string.Empty, string.Empty);
             });
 
-            await new ConflictExternalMergeToolService(runner).OpenAsync(
-                linkedPath, "shared.txt", CancellationToken.None);
+            await new ConflictExternalMergeToolService(runner, repository.GitCliService).OpenAsync(
+                TestCheckout.At(linkedPath), "shared.txt", CancellationToken.None);
 
             var unmerged = await repository.GitCliService.ExecuteBufferedAsync(
                 ["ls-files", "--unmerged"], linkedPath);
@@ -109,12 +110,13 @@ public sealed class ConflictResolutionLinkedWorktreeTests
             arguments, path, cancellationToken: CancellationToken.None);
 
     private sealed class StubMergeToolRunner(
-        Func<string, string, CancellationToken, Task<ConflictMergeToolResult>> run)
+        Func<ConflictToolSnapshot, string, string, CancellationToken, Task<ConflictMergeToolResult>> run)
         : IConflictMergeToolRunner
     {
         public Task<ConflictMergeToolResult> RunAsync(
-            string repositoryPath,
+            ConflictToolSnapshot snapshot,
+            string gitDirectory,
             string path,
-            CancellationToken cancellationToken) => run(repositoryPath, path, cancellationToken);
+            CancellationToken cancellationToken) => run(snapshot, gitDirectory, path, cancellationToken);
     }
 }
