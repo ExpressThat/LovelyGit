@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
 import { CommitDetailsRefs } from "@/components/CommitDetails/CommitDetailsRefs";
+import { expectFullyVisible } from "../checks";
 import { refs } from "../fixtures/commit";
 
 const meta = {
@@ -34,8 +35,8 @@ export const Filter: Story = {
 		await userEvent.clear(input);
 		await userEvent.type(input, "release-31");
 		const list = canvas.getByRole("list", { name: "All references" });
-		await expect(
+		await expectFullyVisible(
 			within(list).getByRole("img", { name: "Tag: release-31" }),
-		).toBeVisible();
+		);
 	},
 };
