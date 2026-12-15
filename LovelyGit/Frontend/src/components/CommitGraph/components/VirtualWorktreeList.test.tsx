@@ -52,6 +52,7 @@ function worktree(path: string): RepositoryWorktreeItem {
 	return {
 		branchName: null,
 		detachedHead: null,
+		isMain: false,
 		isCurrent: false,
 		isLocked: false,
 		lockReason: "",

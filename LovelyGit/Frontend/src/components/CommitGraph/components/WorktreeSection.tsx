@@ -76,10 +76,17 @@ export function WorktreeRow({
 	worktree: RepositoryWorktreeItem;
 }) {
 	const label = worktree.branchName ?? "Detached HEAD";
+	const open = () => {
+		if (!worktree.isCurrent && controller.busyPath === null) {
+			controller.manage("Open", worktree);
+		}
+	};
 	const title = [
 		label,
 		worktree.path,
+		worktree.isMain ? "Primary worktree" : null,
 		worktree.isCurrent ? "Current worktree" : null,
+		!worktree.isCurrent ? "Double-click or press Enter to open" : null,
 		worktree.isLocked
 			? `Locked${worktree.lockReason ? `: ${worktree.lockReason}` : ""}`
 			: null,
@@ -91,6 +98,7 @@ export function WorktreeRow({
 		<button
 			aria-label={[
 				`${label} worktree at ${worktree.path}`,
+				worktree.isMain ? "Primary worktree" : null,
 				worktree.isLocked
 					? `Locked${worktree.lockReason ? `: ${worktree.lockReason}` : ""}`
 					: null,
@@ -103,10 +111,15 @@ export function WorktreeRow({
 					? "bg-secondary text-secondary-foreground"
 					: "text-sidebar-foreground"
 			}`}
-			onDoubleClick={() => {
-				if (!worktree.isCurrent && controller.busyPath === null) {
-					controller.manage("Open", worktree);
-				}
+			onClick={(event) => {
+				// Keyboard and assistive activation produce a click without a pointer count.
+				if (event.detail === 0) open();
+			}}
+			onDoubleClick={open}
+			onKeyDown={(event) => {
+				if (event.key !== "Enter" && event.key !== " ") return;
+				event.preventDefault();
+				if (!event.repeat) open();
 			}}
 			title={title}
 			type="button"
@@ -122,9 +135,17 @@ export function WorktreeRow({
 						className="size-3 shrink-0 text-muted-foreground"
 					/>
 					<span className="truncate">{label}</span>
+					{worktree.isMain && (
+						<span className="shrink-0 rounded border border-border bg-muted px-1 text-[10px] font-medium text-foreground">
+							Primary
+						</span>
+					)}
 				</span>
-				<span className="truncate font-mono text-[10px] text-muted-foreground">
-					{worktree.path}
+				<span
+					dir="rtl"
+					className="truncate text-left font-mono text-[10px] text-muted-foreground"
+				>
+					<bdi dir="ltr">{worktree.path}</bdi>
 				</span>
 			</span>
 			{worktree.isLocked ? (
@@ -156,7 +177,7 @@ export function filterWorktrees(
 	}
 
 	return worktrees.filter((worktree) =>
-		`${worktree.branchName ?? ""} ${worktree.path} ${worktree.lockReason}`
+		`${worktree.branchName ?? "Detached HEAD"} ${worktree.path} ${worktree.lockReason} ${worktree.isMain ? "Primary" : ""}`
 			.toLocaleLowerCase()
 			.includes(normalizedQuery),
 	);

@@ -45,7 +45,11 @@ export function RemoveWorktreeDialog({
 	const needsConsent = Boolean(tabId && hasCommitDraft(draft));
 	const [approved, setApproved] = useState<CommitDraft | null>(null);
 	const blocked = Boolean(
-		draft.pending || draft.closing || worktree.isLocked || worktree.isCurrent,
+		draft.pending ||
+			draft.closing ||
+			worktree.isLocked ||
+			worktree.isCurrent ||
+			worktree.isMain,
 	);
 	const canRemove =
 		!isBusy && !blocked && (!needsConsent || approved === draft);
@@ -83,13 +87,15 @@ export function RemoveWorktreeDialog({
 					)}
 					{!isBusy && blocked && (
 						<p role="status" className="text-sm font-medium">
-							{draft.pending
-								? "A commit is running in this worktree. Wait for it to finish."
-								: draft.closing
-									? "This tab is already closing."
-									: worktree.isLocked
-										? "Unlock this worktree before removing it."
-										: "You cannot remove the current worktree."}
+							{worktree.isMain
+								? "You cannot remove the primary worktree."
+								: draft.pending
+									? "A commit is running in this worktree. Wait for it to finish."
+									: draft.closing
+										? "This tab is already closing."
+										: worktree.isLocked
+											? "Unlock this worktree before removing it."
+											: "You cannot remove the current worktree."}
 						</p>
 					)}
 					{needsConsent && (

@@ -67,6 +67,18 @@ Both sessions passed page-error and error-console checks. Local evidence include
 
 The native reservation coordinates commits, worktree removal and saved-tab changes for the same normalized path within this app process. The HEAD check compares a symbolic branch name or the exact detached commit ID. It does not detect a new commit on the same branch. External Git processes can also change the checkout after preflight. Git remains responsible for the actual deletion and its dirty-checkout rules.
 
+## Return to the primary checkout
+
+The desktop fixture used a normal checkout named MainDock and a linked ReviewDock with relative pointers in both directions. The linked checkout had its own branch and an untracked marker. The app used an isolated database.
+
+1. From ReviewDock, confirm the selected row matches the active branch and MainDock has the **Primary** badge. The folder names are visible at the ends of both long paths. The first design cut off both names. See `artifacts/access-primary-reload.png`.
+2. Open the primary context menu, confirm Lock and Remove are disabled, then press Escape. Focus returned to the primary row. Enter selected the existing tab without creating a third tab. A pointer click left the current tab unchanged. Space opened the other checkout. In CMG, use `press " "` for a literal space. The named Space key produced an empty key value in this run. See `artifacts/access-primary-menu.png` and `artifacts/access-primary-return.png`.
+3. Close MainDock, filter for its folder name and open it again through the context menu at 125% CSS zoom. Only MainDock matched. The fixture parent folder also contained the word primary, so that search matched both paths. The isolated Chromium story verifies the badge search without this shared prefix. See `artifacts/access-primary-filter-zoom.png`.
+4. Close ReviewDock and temporarily move its .git pointer aside. Opening the stale row showed an error, kept the main tab selected and registered no new tab. Restore the pointer and retry. The linked tab opened normally. See `artifacts/access-primary-disconnected.png` and `artifacts/access-primary-retry.png`.
+5. Switch to the light theme, request reduced motion through page-side emulation and navigate from the keyboard. The label and folder names remained legible. Both indexes, branch tips, HEAD references, link directions and the untracked marker remained intact. Both tabs were removed from the isolated database. CMG page-error and error-console gates passed. See `artifacts/access-primary-light.png`.
+
+Primary discovery checks the shared .git directory and local core settings. A separate Git directory or explicit worktree location may have no primary row. External processes can still replace a checkout between link validation and opening it.
+
 ## Limits
 
 The Chromium story for **BulkIndexActions** verifies forward and backward tab order. In WebView2, CMG’s Shift+Tab produced a Tab keydown with `shiftKey=false` and `defaultPrevented=false`. It moved forward. Verify reverse navigation with a physical keyboard before signing off that behavior.

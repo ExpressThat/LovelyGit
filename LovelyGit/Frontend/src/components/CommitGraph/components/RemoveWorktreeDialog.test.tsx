@@ -15,6 +15,7 @@ const worktree = {
 	path: "Z:/Lab/Dock",
 	branchName: "feature/dock",
 	detachedHead: null,
+	isMain: false,
 	isCurrent: false,
 	isLocked: false,
 	lockReason: "",
@@ -33,6 +34,22 @@ const props = { isBusy: false, worktree, onClose, onConfirm, tabId: id };
 afterEach(() => {
 	forgetCommitDraft(id);
 	vi.clearAllMocks();
+});
+
+it("cannot force removal of the primary checkout", async () => {
+	render(
+		<RemoveWorktreeDialog
+			{...props}
+			worktree={{ ...worktree, isMain: true }}
+		/>,
+	);
+	expect(await screen.findByRole("status")).toHaveTextContent(
+		"primary worktree",
+	);
+	expect(force()).toHaveAttribute("aria-disabled", "true");
+	expect(remove()).toBeDisabled();
+	await userEvent.setup().click(remove());
+	expect(onConfirm).not.toHaveBeenCalled();
 });
 
 it("requires fresh discard consent independent of force and preserves the draft on cancellation", async () => {

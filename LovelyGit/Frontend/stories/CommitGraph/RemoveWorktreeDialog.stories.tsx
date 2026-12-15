@@ -9,7 +9,7 @@ import {
 import { sampleRepository } from "../../.storybook/fixtureBridge";
 import { expectFits, expectFocused, expectFullyVisible } from "../checks";
 import { unsentDraft } from "../fixtures/unsentDraft";
-import { worktree } from "../fixtures/worktree";
+import { primaryWorktree, worktree } from "../fixtures/worktree";
 
 const meta = {
 	title: "Worktrees/RemoveWorktreeDialog",
@@ -32,6 +32,32 @@ const meta = {
 } satisfies Meta<typeof RemoveWorktreeDialog>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+export const ProtectedPrimary: Story = {
+	args: { worktree: primaryWorktree },
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"A stale request to remove the primary checkout cannot be confirmed. Escape keeps the checkout.",
+			},
+		},
+	},
+	play: async ({ canvasElement, userEvent, args }) => {
+		const body = within(canvasElement.ownerDocument.body);
+		await expectFullyVisible(await body.findByRole("alertdialog"));
+		await expect(body.getByRole("status")).toHaveTextContent(
+			"primary worktree",
+		);
+		await expect(
+			body.getByRole("button", { name: "Remove worktree" }),
+		).toBeDisabled();
+		await expectFocused(body.getByRole("button", { name: "Keep worktree" }));
+		await userEvent.keyboard("{Escape}");
+		await expect(args.onClose).toHaveBeenCalledOnce();
+		await expect(args.onConfirm).not.toHaveBeenCalled();
+	},
+};
 
 export const ReviewTwoRisks: Story = {
 	beforeEach: () => unsentDraft(),

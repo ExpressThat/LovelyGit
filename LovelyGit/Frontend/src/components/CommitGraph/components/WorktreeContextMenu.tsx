@@ -36,6 +36,7 @@ export function WorktreeContextMenu({
 	worktree: RepositoryWorktreeItem;
 }) {
 	const label = worktree.branchName ?? "Detached HEAD";
+	const protectedRow = disabled || worktree.isCurrent || worktree.isMain;
 	return (
 		<ContextMenu>
 			<ContextMenuTrigger
@@ -51,12 +52,16 @@ export function WorktreeContextMenu({
 			<ContextMenuContent aria-label={`${label} worktree at ${worktree.path}`}>
 				<ContextMenuGroup>
 					<ContextMenuLabel className="grid max-w-72 gap-0.5">
-						<span className="truncate font-medium">{label}</span>
+						<span className="truncate font-medium">
+							{worktree.isMain ? "Primary worktree · " : ""}
+							{label}
+						</span>
 						<span
-							className="truncate font-mono font-normal text-[10px] text-muted-foreground"
+							className="truncate text-left font-mono font-normal text-[10px] text-muted-foreground"
+							dir="rtl"
 							title={worktree.path}
 						>
-							{worktree.path}
+							<bdi dir="ltr">{worktree.path}</bdi>
 						</span>
 					</ContextMenuLabel>
 				</ContextMenuGroup>
@@ -85,7 +90,7 @@ export function WorktreeContextMenu({
 				<ContextMenuSeparator />
 				{worktree.isLocked ? (
 					<ContextMenuItem
-						disabled={disabled || worktree.isCurrent}
+						disabled={protectedRow}
 						onClick={() => onAction("Unlock", worktree)}
 					>
 						<LockKeyholeOpen aria-hidden="true" />
@@ -93,7 +98,7 @@ export function WorktreeContextMenu({
 					</ContextMenuItem>
 				) : (
 					<ContextMenuItem
-						disabled={disabled || worktree.isCurrent}
+						disabled={protectedRow}
 						onClick={() => onAction("Lock", worktree)}
 					>
 						<LockKeyhole aria-hidden="true" />
@@ -102,7 +107,7 @@ export function WorktreeContextMenu({
 				)}
 				<ContextMenuItem
 					className="text-foreground focus:bg-destructive/10 focus:text-foreground"
-					disabled={disabled || worktree.isCurrent || worktree.isLocked}
+					disabled={protectedRow || worktree.isLocked}
 					onClick={() => onAction("Remove", worktree)}
 				>
 					<Trash2 aria-hidden="true" className="text-destructive" />

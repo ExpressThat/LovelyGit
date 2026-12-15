@@ -8,5 +8,6 @@ internal sealed record GitWorktree(
     string LockReason)
 {
     public string AdminDirectory { get; init; } = string.Empty;
+    public bool IsMain { get; init; }
     public string Head { get; init; } = string.Empty;
 }

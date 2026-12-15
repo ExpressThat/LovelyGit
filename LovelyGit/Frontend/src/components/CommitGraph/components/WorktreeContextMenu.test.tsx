@@ -10,6 +10,21 @@ import type {
 import { WorktreeContextMenu } from "./WorktreeContextMenu";
 
 describe("WorktreeContextMenu", () => {
+	it("keeps the primary accessible but disables linked-only commands", async () => {
+		const onAction = vi.fn();
+		const primary = { ...linkedWorktree(), isMain: true };
+		renderMenu(primary, onAction);
+		fireEvent.contextMenu(screen.getByRole("button", { name: "worktree row" }));
+		for (const name of [/Lock worktree/, /Remove worktree/]) {
+			const item = await screen.findByRole("menuitem", { name });
+			expect(item).toHaveAttribute("aria-disabled", "true");
+			fireEvent.click(item);
+		}
+		expect(onAction).not.toHaveBeenCalled();
+		await userEvent.setup().click(screen.getByText("Open in LovelyGit"));
+		expect(onAction).toHaveBeenCalledExactlyOnceWith("Open", primary);
+	});
+
 	it("restores the invoking row when the menu is dismissed", async () => {
 		const user = userEvent.setup();
 		const onAction = vi.fn();
@@ -113,6 +128,7 @@ function linkedWorktree(): RepositoryWorktreeItem {
 	return {
 		branchName: "feature/worktree",
 		detachedHead: null,
+		isMain: false,
 		isCurrent: false,
 		isLocked: false,
 		lockReason: "",

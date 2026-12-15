@@ -203,6 +203,7 @@ function worktree(path: string) {
 	return {
 		branchName: null,
 		detachedHead: null,
+		isMain: false,
 		isCurrent: false,
 		isLocked: false,
 		lockReason: "",

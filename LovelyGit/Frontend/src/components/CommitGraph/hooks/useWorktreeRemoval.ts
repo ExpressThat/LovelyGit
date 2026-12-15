@@ -76,7 +76,12 @@ export function useWorktreeRemoval(
 			throw new Error(
 				"Open the worktree removal dialog again to review this checkout.",
 			);
-		if (worktree.isCurrent || worktree.isLocked || !reviewedHead(worktree))
+		if (
+			worktree.isMain ||
+			worktree.isCurrent ||
+			worktree.isLocked ||
+			!reviewedHead(worktree)
+		)
 			throw new Error("Choose an unlocked linked worktree with a valid HEAD.");
 		if (savedId(repositories, worktree.path) !== review.savedId)
 			throw new Error("The saved tab changed. Reopen the removal dialog.");

@@ -92,6 +92,18 @@ public sealed class GitWorktreeReaderTests
                 Assert.Equal("feature/worktree", worktree.BranchName);
             });
 
+        var fromLinked = await GitWorktreeReader.ReadAsync(
+            (await GitRepositoryDiscovery.ResolveRepositoryPathsAsync(
+                linkedPath, CancellationToken.None)).WorktreeGitDirectory,
+            linkedPath, CancellationToken.None);
+        Assert.Equal(2, fromLinked.Count);
+        Assert.True(fromLinked[0].IsCurrent);
+        Assert.Equal(linkedPath, fromLinked[0].Path);
+        Assert.False(fromLinked[0].IsMain);
+        Assert.True(fromLinked[1].IsMain);
+        Assert.Equal(repositoryPath, fromLinked[1].Path);
+        Assert.Equal(mainBranch, fromLinked[1].BranchName);
+
         var admin = Assert.Single(Directory.GetDirectories(Path.Combine(paths.GitDirectory, "worktrees")));
         var longReason = "Portable " + new string('é', 5_000);
         var lockPath = Path.Combine(admin, "locked");

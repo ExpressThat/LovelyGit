@@ -160,6 +160,7 @@ function linkedWorktree(): RepositoryWorktreeItem {
 	return {
 		branchName: "feature/demo",
 		detachedHead: null,
+		isMain: false,
 		isCurrent: false,
 		isLocked: false,
 		lockReason: "",

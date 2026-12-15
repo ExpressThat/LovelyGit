@@ -14,15 +14,22 @@ internal static class GitWorktreeReader
         var commonGitDirectory = await ResolveCommonGitDirectoryAsync(gitDirectory, cancellationToken)
             .ConfigureAwait(false);
         var currentPath = NormalizePath(currentWorkTreeDirectory);
+        var isMain = commonGitDirectory.Equals(gitDirectory, PrimaryWorktreePath.PathComparison);
+        var currentAdmin = isMain ? null : NormalizePath(gitDirectory);
         var worktrees = new List<GitWorktree>
         {
             ReadWorktree(
                 gitDirectory,
                 currentPath,
-                currentPath,
                 isCurrent: true,
+                isMain,
                 cancellationToken),
         };
+
+        var main = isMain ? null : await PrimaryWorktreePath.FindAsync(
+            commonGitDirectory, currentPath, cancellationToken).ConfigureAwait(false);
+        if (main != null)
+            worktrees.Add(ReadWorktree(commonGitDirectory, main, false, true, cancellationToken));
 
         var worktreesDirectory = Path.Combine(commonGitDirectory, "worktrees");
         if (Directory.Exists(worktreesDirectory))
@@ -33,7 +40,7 @@ internal static class GitWorktreeReader
                 foreach (var adminDirectory in adminDirectories)
                 {
                     var linked = ReadLinkedWorktree(
-                        adminDirectory, currentPath, cancellationToken);
+                        adminDirectory, currentAdmin, currentPath, main, cancellationToken);
                     if (linked != null)
                     {
                         worktrees.Add(linked);
@@ -54,7 +61,7 @@ internal static class GitWorktreeReader
                     (index, token) =>
                     {
                         linked[index] = ReadLinkedWorktree(
-                            adminDirectories[index], currentPath, token);
+                            adminDirectories[index], currentAdmin, currentPath, main, token);
                         return ValueTask.CompletedTask;
                     }).ConfigureAwait(false);
                 foreach (var worktree in linked)
@@ -70,26 +77,31 @@ internal static class GitWorktreeReader
         worktrees.Sort(static (left, right) =>
         {
             var currentOrder = right.IsCurrent.CompareTo(left.IsCurrent);
-            return currentOrder != 0
-                ? currentOrder
-                : StringComparer.OrdinalIgnoreCase.Compare(left.Path, right.Path);
+            if (currentOrder != 0) return currentOrder;
+            var mainOrder = right.IsMain.CompareTo(left.IsMain);
+            return mainOrder != 0 ? mainOrder : StringComparer.OrdinalIgnoreCase.Compare(left.Path, right.Path);
         });
         return worktrees;
     }
 
     private static GitWorktree? ReadLinkedWorktree(
         string adminDirectory,
+        string? currentAdmin,
         string currentWorkTreeDirectory,
+        string? main,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        // A manually moved checkout can still have a backlink to its former path.
+        if (adminDirectory.Equals(currentAdmin, PrimaryWorktreePath.PathComparison)) return null;
         var rawWorktreePath = ReadWorktreePath(adminDirectory, cancellationToken);
         if (string.IsNullOrWhiteSpace(rawWorktreePath))
         {
             return null;
         }
         var worktreePath = NormalizePath(rawWorktreePath);
-        if (worktreePath.Equals(currentWorkTreeDirectory, StringComparison.OrdinalIgnoreCase))
+        if (worktreePath.Equals(currentWorkTreeDirectory, PrimaryWorktreePath.PathComparison) ||
+            worktreePath.Equals(main, PrimaryWorktreePath.PathComparison))
         {
             return null;
         }
@@ -97,16 +109,16 @@ internal static class GitWorktreeReader
         return ReadWorktree(
             adminDirectory,
             worktreePath,
-            currentWorkTreeDirectory,
             isCurrent: false,
+            isMain: false,
             cancellationToken);
     }
 
     private static GitWorktree ReadWorktree(
         string gitDirectory,
         string worktreePath,
-        string currentWorkTreeDirectory,
         bool isCurrent,
+        bool isMain,
         CancellationToken cancellationToken)
     {
         var head = ReadTrimmed(Path.Combine(gitDirectory, "HEAD"), cancellationToken);
@@ -123,13 +135,12 @@ internal static class GitWorktreeReader
         return new GitWorktree(
             worktreePath,
             branchName,
-            isCurrent || worktreePath.Equals(
-                currentWorkTreeDirectory,
-                StringComparison.OrdinalIgnoreCase),
+            isCurrent,
             isLocked,
             lockReason)
         {
             AdminDirectory = gitDirectory,
+            IsMain = isMain,
             Head = head,
         };
     }

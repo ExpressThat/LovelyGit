@@ -26,6 +26,18 @@ vi.mock("@/lib/repositoryContext", () => ({
 describe("useWorktreeMutations", () => {
 	beforeEach(() => vi.clearAllMocks());
 
+	it("rejects primary checkout mutations before opening a dialog or calling Git", async () => {
+		const { result } = renderController(vi.fn());
+		const primary = { ...linkedWorktree(), isMain: true };
+		for (const action of ["Lock", "Unlock", "Remove"] as const) {
+			act(() => result.current.manage(action, primary));
+			await act(() => result.current.mutate(action, primary));
+		}
+		expect(sendRequestWithResponse).not.toHaveBeenCalled();
+		expect(result.current.lockTarget).toBeNull();
+		expect(result.current.removeTarget).toBeNull();
+	});
+
 	it("allows time for a native worktree destination picker", async () => {
 		vi.mocked(sendRequestWithResponse).mockResolvedValueOnce({
 			path: "C:/repo-demo",
@@ -224,6 +236,7 @@ function linkedWorktree(): RepositoryWorktreeItem {
 	return {
 		branchName: "feature/demo",
 		detachedHead: null,
+		isMain: false,
 		isCurrent: false,
 		isLocked: false,
 		lockReason: "",

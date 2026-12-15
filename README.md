@@ -27,6 +27,14 @@ If you have an unsent message, **Keep repository** preserves it. **Discard draft
 
 Drafts live in memory. Copy any text you need before quitting LovelyGit.
 
+### Switch between worktrees
+
+In **Refs → Worktrees**, the highlighted row is the active checkout. **Primary** marks the original checkout even if its branch has a different name or HEAD is detached. Filter for `primary` to find it from a linked checkout. Double-click a row or focus it and press Enter or Space. Opening a saved worktree returns to its tab. Your branch and local edits stay in place.
+
+Right-click a row to open, reveal or launch a terminal in that checkout. Lock, Unlock and Remove are unavailable for the current and primary rows. If a linked checkout has moved or another repository has taken its place, LovelyGit checks both Git pointers before opening it. Restore the correct folder or repair the worktree link with Git, then refresh.
+
+LovelyGit infers the primary path from an ordinary shared `.git` directory. It avoids guessing the parent of a bare repository or a separate Git directory.
+
 ### Remove a linked worktree
 
 From a different checkout, right-click the worktree in the sidebar and choose **Remove worktree…**. Check the path and branch. If HEAD is detached, create a branch first to keep its commits reachable. Git deletes the linked folder and its worktree metadata. LovelyGit closes the corresponding saved tab after Git succeeds.

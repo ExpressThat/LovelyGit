@@ -18,6 +18,7 @@ const target: RepositoryWorktreeItem = {
 	branchName: "feature/dock",
 	isCurrent: false,
 	detachedHead: null,
+	isMain: false,
 	isLocked: false,
 	lockReason: "",
 	path: "c:/Lab/Dock",

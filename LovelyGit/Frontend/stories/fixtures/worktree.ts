@@ -6,10 +6,18 @@ export const worktree: RepositoryWorktreeItem = {
 	branchName: "review",
 	path: sampleRepository.path ?? "Z:/Work/Harbor",
 	detachedHead: null,
+	isMain: false,
 	isCurrent: false,
 	isLocked: false,
 	lockReason: "",
 };
+export const primaryWorktree: RepositoryWorktreeItem = {
+	...worktree,
+	branchName: "trunk",
+	path: "Z:/Work/Team/Projects/Repositories/Harbor/Original checkout",
+	isMain: true,
+};
+
 export function worktreeController(): WorktreeMutationController {
 	return {
 		busyPath: null,

@@ -109,18 +109,7 @@ internal sealed class GitWorktreeCommandService
         {
             throw new InvalidOperationException("The worktree HEAD changed. Refresh and review the checkout again.");
         }
-        // A stale worktrees/<name>/gitdir can point at a folder that has been
-        // replaced by a different checkout. Check the reverse pointer too.
-        if (!File.Exists(Path.Combine(target, ".git")))
-        {
-            throw new InvalidOperationException("The linked worktree is missing or was replaced. Check the folder.");
-        }
-        var linked = await GitRepositoryDiscovery.ResolveRepositoryPathsAsync(target, cancellationToken);
-        if (!PathsEqual(linked.WorktreeGitDirectory, worktree.AdminDirectory) ||
-            !PathsEqual(linked.GitDirectory, paths.GitDirectory))
-        {
-            throw new InvalidOperationException("The folder no longer points to this linked worktree. Refresh the list.");
-        }
+        await ValidateLinkAsync(paths, worktree, cancellationToken).ConfigureAwait(false);
 
         await _operations.ExecuteRequiredBufferedAsync(
             "Remove worktree",
@@ -133,6 +122,26 @@ internal sealed class GitWorktreeCommandService
                 : "Commit or discard changes in the worktree, or explicitly choose force removal.",
             cancellationToken).ConfigureAwait(false);
         return target;
+    }
+
+    private static async Task ValidateLinkAsync(
+        GitRepositoryPaths paths,
+        GitWorktree worktree,
+        CancellationToken cancellationToken)
+    {
+        var target = worktree.Path;
+        // A stale worktrees/<name>/gitdir can point at a folder that has been
+        // replaced by a different checkout. Check the reverse pointer too.
+        if (!File.Exists(Path.Combine(target, ".git")))
+        {
+            throw new InvalidOperationException("The linked worktree is missing or was replaced. Check the folder.");
+        }
+        var linked = await GitRepositoryDiscovery.ResolveRepositoryPathsAsync(target, cancellationToken);
+        if (!PathsEqual(linked.WorktreeGitDirectory, worktree.AdminDirectory) ||
+            !PathsEqual(linked.GitDirectory, paths.GitDirectory))
+        {
+            throw new InvalidOperationException("The folder no longer points to this linked worktree. Refresh the list.");
+        }
     }
 
     private static bool IsDetachedHead(string value) =>
@@ -175,6 +184,15 @@ internal sealed class GitWorktreeCommandService
             throw new InvalidOperationException("The current worktree cannot be changed from this action.");
         }
 
+        if (!allowCurrent && worktree.IsMain)
+        {
+            throw new InvalidOperationException("The main worktree cannot be locked, unlocked or removed.");
+        }
+
+        // Open, Reveal and Terminal must never follow a stale link to another repository.
+        // Git can still lock or unlock the metadata of a disconnected portable checkout.
+        if (allowCurrent && !worktree.IsCurrent && !worktree.IsMain)
+            await ValidateLinkAsync(paths, worktree, cancellationToken).ConfigureAwait(false);
         return worktree;
     }
 

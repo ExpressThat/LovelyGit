@@ -112,6 +112,7 @@ internal sealed class RepositoryRefsService
             BranchName = worktree.BranchName,
             DetachedHead = worktree.BranchName == null ? worktree.Head : null,
             IsCurrent = worktree.IsCurrent,
+            IsMain = worktree.IsMain,
             IsLocked = worktree.IsLocked,
             LockReason = worktree.LockReason,
         };

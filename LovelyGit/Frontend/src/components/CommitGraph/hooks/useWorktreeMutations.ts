@@ -80,7 +80,13 @@ export function useWorktreeMutations({
 		worktree: RepositoryWorktreeItem,
 		options: WorktreeOptions = {},
 	) => {
-		if (!repositoryId || busyPath || running.current) return;
+		if (
+			!repositoryId ||
+			busyPath ||
+			running.current ||
+			isProtected(action, worktree)
+		)
+			return;
 		running.current = true;
 		setBusyPath(worktree.path);
 		const toastId = toast.loading(loadingMessage(action, worktree));
@@ -146,6 +152,7 @@ export function useWorktreeMutations({
 		action: WorktreeMutationAction,
 		worktree: RepositoryWorktreeItem,
 	) => {
+		if (isProtected(action, worktree)) return;
 		if (action === "Lock") setLockTarget(worktree);
 		else if (action === "Remove") removal.select(worktree);
 		else void mutate(action, worktree);
@@ -166,6 +173,16 @@ export function useWorktreeMutations({
 		setLockTarget,
 		setRemoveTarget: removal.select,
 	};
+}
+
+function isProtected(
+	action: WorktreeMutationAction,
+	worktree: RepositoryWorktreeItem,
+) {
+	return (
+		(worktree.isMain || worktree.isCurrent) &&
+		(action === "Remove" || action === "Lock" || action === "Unlock")
+	);
 }
 
 async function afterSuccess(
