@@ -66,18 +66,31 @@ public sealed partial class CommitGraphManager : IDisposable
             throw new ObjectDisposedException(nameof(CommitGraphManager));
         }
 
-        var session = await OpenTraversalSessionAsync(cursor, cancellationToken).ConfigureAwait(false);
-        var response = await ReadRowsAsync(session, Math.Max(limit, 0), true, cancellationToken)
-            .ConfigureAwait(false);
-        _repository.ClearObjectCaches();
-
-        if (!response.HasMore)
+        cancellationToken.ThrowIfCancellationRequested();
+        try
         {
-            _session = null;
-        }
+            var session = await OpenTraversalSessionAsync(cursor, cancellationToken).ConfigureAwait(false);
+            var response = await ReadRowsAsync(session, Math.Max(limit, 0), true, cancellationToken)
+                .ConfigureAwait(false);
+            if (!response.HasMore)
+            {
+                _session = null;
+            }
 
-        var nextCursor = new CommitGraphCursorState(response.HasMore ? session.RepositoryId : null, session.Offset);
-        return new CommitGraphPageResult(response, nextCursor);
+            var nextCursor = new CommitGraphCursorState(response.HasMore ? session.RepositoryId : null, session.Offset);
+            return new CommitGraphPageResult(response, nextCursor);
+        }
+        catch
+        {
+            // A partial page can already have changed lanes and dequeued commits.
+            // Rebuild from the caller's last completed cursor on retry.
+            _session = null;
+            throw;
+        }
+        finally
+        {
+            _repository.ClearObjectCaches();
+        }
     }
 
     public void Dispose()

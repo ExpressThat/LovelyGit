@@ -41,7 +41,71 @@ internal sealed class CommitGraphTraversalSession
     internal PriorityQueue<FrontierCommit, CommitGraphCommitPriority> TipFrontier { get; } =
         new(PriorityComparer.Instance);
 
-    public int PendingCount => ActiveFrontier.Count + TipFrontier.Count;
+    private Dictionary<GitObjectId, int>? _pendingChildren;
+    private Dictionary<GitObjectId, PendingFrontierCommit>? _deferred;
+
+    public int PendingCount => ActiveFrontier.Count + TipFrontier.Count + (_deferred?.Count ?? 0);
+
+    // Only competing candidates need ordering constraints. A linear walk needs no
+    // extra storage and no extra reads. Do not retain display text for queued tips.
+    public void TrackParents(CommitGraphParentSet parents)
+    {
+        for (var index = 0; index < parents.Count; index++)
+        {
+            var hash = parents[index];
+            _pendingChildren ??= new();
+            _pendingChildren[hash] = _pendingChildren.GetValueOrDefault(hash) + 1;
+        }
+    }
+
+    public bool DeferIfParent(PendingFrontierCommit pending)
+    {
+        var hash = pending.Commit.Hash;
+        if (_pendingChildren?.ContainsKey(hash) != true)
+        {
+            return false;
+        }
+
+        _deferred ??= new();
+        _deferred.Add(hash, pending);
+        return true;
+    }
+
+    public void ReleaseParents(CommitGraphParentSet parents)
+    {
+        if (_pendingChildren is not { Count: > 0 }) return;
+
+        for (var index = 0; index < parents.Count; index++)
+        {
+            var hash = parents[index];
+            if (!_pendingChildren.TryGetValue(hash, out var children)) continue;
+            if (children > 1)
+            {
+                _pendingChildren[hash] = children - 1;
+                continue;
+            }
+
+            _pendingChildren.Remove(hash);
+            if (_deferred != null && _deferred.Remove(hash, out var pending))
+            {
+                CommitGraphManager.RequeueCommit(this, pending);
+            }
+        }
+    }
+
+    // A missing object between pages or a corrupt cycle can leave only blocked
+    // parents. Resume by normal priority so the remaining history stays reachable.
+    public void RestoreDeferred()
+    {
+        if (_deferred is not { Count: > 0 }) return;
+
+        _pendingChildren?.Clear();
+        foreach (var pending in _deferred.Values)
+        {
+            CommitGraphManager.RequeueCommit(this, pending);
+        }
+        _deferred.Clear();
+    }
 
     public bool MarkSeen(GitObjectId hash)
     {

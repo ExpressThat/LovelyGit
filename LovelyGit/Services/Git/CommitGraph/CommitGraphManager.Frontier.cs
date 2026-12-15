@@ -8,9 +8,17 @@ public sealed partial class CommitGraphManager
         CommitGraphTraversalSession session,
         out GitObjectId hash)
     {
-        if (TryDequeueNextCommit(session, out var pending))
+        while (TryDequeueNextCommit(session, out var pending))
         {
+            if (session.DeferIfParent(pending)) continue;
             hash = pending.Commit.Hash;
+            return true;
+        }
+
+        session.RestoreDeferred();
+        if (TryDequeueNextCommit(session, out var restored))
+        {
+            hash = restored.Commit.Hash;
             return true;
         }
 

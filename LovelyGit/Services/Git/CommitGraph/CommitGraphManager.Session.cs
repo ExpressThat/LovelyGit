@@ -34,10 +34,12 @@ public sealed partial class CommitGraphManager
     private async Task<CommitGraphTraversalSession> CreateTraversalSessionAsync(CancellationToken cancellationToken)
     {
         var created = new CommitGraphTraversalSession(_repositoryId);
-        foreach (var head in await GetStartingCommitsAsync(cancellationToken).ConfigureAwait(false))
+        var heads = await GetStartingCommitsAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var head in heads)
         {
             if (created.MarkSeen(head.Hash))
             {
+                if (heads.Count > 1) created.TrackParents(GetGraphParents(head));
                 created.EnqueueTipFrontier(head.Hash, CommitGraphCommitPriority.FromCommit(head, IsStashRef(head)));
             }
         }

@@ -33,6 +33,7 @@ public sealed partial class CommitGraphManager
             var rowIndex = offset + rowCount;
             session.MarkProcessed(commit.Hash);
             var parents = GetGraphParents(commit, session.ProcessedHashes);
+            session.ReleaseParents(parents);
             await EnqueueParentsAsync(session, parents, collectRows, cancellationToken).ConfigureAwait(false);
 
             if (collectRows)
@@ -95,6 +96,10 @@ public sealed partial class CommitGraphManager
                 : await TryGetCommitHeaderAsync(parentId, cancellationToken).ConfigureAwait(false);
             if (parent != null)
             {
+                if (parents.Count > 1 || session.PendingCount > 0)
+                {
+                    session.TrackParents(GetGraphParents(parent));
+                }
                 session.EnqueueActiveFrontier(parentId, CommitGraphCommitPriority.FromCommit(parent));
             }
         }
