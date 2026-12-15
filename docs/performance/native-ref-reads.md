@@ -33,7 +33,7 @@
 
 ## Reference cache validation and resumed searches
 
-**Validate cached refs and resumed searches against the selected checkout** follows `f7ec5698`. Equal file sizes and modification times previously allowed replaced refs to keep their old targets. Native opens now use the parsed loose names and IDs together with SHA-256 digests of the packed file and stash log. The parser computes those digests from the bytes it actually consumes. Search retains this signature plus the HEAD text from the same open. It resolves the saved checkout and common directory again before continuing. No repository I/O runs inside the search service lock.
+**Validate cached refs and resumed searches against the selected checkout** (`06cad0a8`) follows `f7ec5698`. Equal file sizes and modification times previously allowed replaced refs to keep their old targets. Native opens now use the parsed loose names and IDs together with SHA-256 digests of the packed file and stash log. The parser computes those digests from the bytes it actually consumes. Search retains this signature plus the HEAD text from the same open. It resolves the saved checkout and common directory again before continuing. No repository I/O runs inside the search service lock.
 
 `RefSnapshotPerformanceTests` makes five warm cache checks against a disposable checkout with 4,000 branches through `PackedRefFixture` and 500 loose tags. Each check must return the same dictionary. The other case reads one loose ref with 2 MiB of whitespace and a split hash.
 
@@ -48,3 +48,16 @@ The first implementation allocated 1,832,960 bytes for five warm checks. Returni
 - The four-repository and 10,000-ref admission limits remain unchanged. Validating a cache entry reads packed and stash bytes, so the cost scales with their size and storage speed. The warm fixture does not measure a network volume or a large stash history. A changed packed file can require another read to parse its new entries.
 - Loose ref validation uses the existing 32-worker cap and at most the requested number of valid loose tags. Temporary lock files are ignored. A vanished file leaves the rest of the scan usable. Access errors still propagate, and a later retry can succeed.
 - Rewinding a loose or packed branch between the initial and deep searches in a 66-commit fixture removed the obsolete match and scanned the remaining 65 commits. Separate cases cover repointed and disconnected worktrees, unavailable metadata, interrupted reads, cancellation and retry.
+
+## Expanding a partial commit search
+
+**Resume the dialog's deeper search without rescanning earlier commits** follows `06cad0a8`. The initial dialog request asks for 50 results. **Search deeper** asks for 100. The previous session matcher required the same limit for both requests. That discarded the partially scanned history even when the repository and every filter were unchanged.
+
+`DeepCommitSearchPerformanceTests` uses an exclusive copy of the 66-commit fast-import fixture and 4,000 extra branches on its tip. An author filter matches all 66 commits. The initial response displays 50 of 64 matches. The measured second request returns all 66 in order, including the 14 that didn't fit in the initial response. The test covers native validation, traversal and result construction. It excludes rendering, seeding and the initial request.
+
+| Windows Debug sample | Second request | Managed allocation |
+| --- | ---: | ---: |
+| Reopen repository at the larger limit | 29.60 ms | 1,346,512 bytes |
+| Resume with retained candidate IDs | 8.67 ms | 138,288 bytes |
+
+The quick scan keeps at most 100 object IDs and sort priorities. It constructs display results only for requested rows. Reading the next header must succeed before the scan removes that commit from its queue. Separate tests cover retrying a missing parent, changing scope, shrinking the limit and ordering 120 equal-date matches by hash. A changed repository or query still forces a fresh search.

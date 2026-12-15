@@ -19,7 +19,7 @@ internal sealed partial class NativeCommitSearchSession
         if (_disposed || !string.Equals(_repositoryPath, Path.GetFullPath(repositoryPath), PathComparison)
             || _query != query.Trim() || _author != author.Trim() || _scope != scope.Trim()
             || _afterUnixSeconds != afterUnixSeconds || _beforeUnixSeconds != beforeUnixSeconds
-            || _resultLimit != Math.Clamp(limit, 1, NativeCommitSearchReader.MaximumResultLimit))
+            || _capacity < Math.Clamp(limit, 1, NativeCommitSearchReader.MaximumResultLimit))
             return false;
 
         try

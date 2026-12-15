@@ -14,6 +14,8 @@ public sealed partial class CommitSearchServiceSessionTests
         InitializeTemplate,
         prewarmCopies: 1);
 
+    internal static DirectoryInfo CopyHistory(string prefix) => Template.CreateCopy(prefix).Directory;
+
     [Fact]
     public async Task SearchAsync_RetainsConsumesAndExpiresPartialSessions()
     {

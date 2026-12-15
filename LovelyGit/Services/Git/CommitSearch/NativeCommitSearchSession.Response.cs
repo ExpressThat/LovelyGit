@@ -4,21 +4,33 @@ namespace ExpressThat.LovelyGit.Services.Git.CommitSearch;
 
 internal sealed partial class NativeCommitSearchSession
 {
-    private CommitSearchResponse BuildResponse() => new()
+    private async Task<CommitSearchResponse> BuildResponseAsync(int limit, CancellationToken token)
     {
-        Query = _query,
-        Author = _author,
-        Scope = _scope,
-        AfterUnixSeconds = _afterUnixSeconds,
-        BeforeUnixSeconds = _beforeUnixSeconds,
-        Results = _newestMatches.UnorderedItems.Select(item => item.Element)
-            .OrderByDescending(result => result.Date)
-            .ThenBy(result => result.Hash, StringComparer.Ordinal)
-            .ToList(),
-        ScannedCommitCount = _scannedCount,
-        MatchingCommitCount = _matchingCount,
-        IsPartial = HasPending,
-    };
+        // Materialize only the requested rows. Earlier matches remain eligible
+        // if the user expands the result limit while continuing this search.
+        var results = new List<CommitSearchResult>(Math.Min(limit, _newestMatches.Count));
+        var candidates = _newestMatches.UnorderedItems.OrderByDescending(
+            item => item.Priority, NativeCommitSearchReader.SearchResultPriorityComparer.Instance);
+        foreach (var candidate in candidates.Take(limit))
+        {
+            token.ThrowIfCancellationRequested();
+            var commit = await _repository.GetCommitAsync(candidate.Element, token).ConfigureAwait(false);
+            results.Add(NativeCommitSearchReader.ToResult(commit, _query));
+        }
+
+        return new CommitSearchResponse
+        {
+            Query = _query,
+            Author = _author,
+            Scope = _scope,
+            AfterUnixSeconds = _afterUnixSeconds,
+            BeforeUnixSeconds = _beforeUnixSeconds,
+            Results = results,
+            ScannedCommitCount = _scannedCount,
+            MatchingCommitCount = _matchingCount,
+            IsPartial = HasPending,
+        };
+    }
 
     private CommitSearchResponse BuildDirectResponse() => new()
     {

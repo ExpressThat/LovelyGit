@@ -13,13 +13,13 @@ internal sealed partial class NativeCommitSearchSession : IDisposable
     private readonly string _scope;
     private readonly long? _afterUnixSeconds;
     private readonly long? _beforeUnixSeconds;
-    private readonly int _resultLimit;
+    private readonly int _capacity;
     private readonly byte[] _queryUtf8;
     private readonly byte[] _authorUtf8;
     private readonly Stack<GitObjectId> _primaryHistory = [];
     private readonly Queue<GitObjectId> _otherHistory;
     private readonly NativeCommitSearchSeenSet _seen;
-    private readonly PriorityQueue<CommitSearchResult, NativeCommitSearchReader.SearchResultPriority>
+    private readonly PriorityQueue<GitObjectId, NativeCommitSearchReader.SearchResultPriority>
         _newestMatches = new(NativeCommitSearchReader.SearchResultPriorityComparer.Instance);
     private readonly CommitSearchResult? _directResult;
     private int _scannedCount;
@@ -34,7 +34,7 @@ internal sealed partial class NativeCommitSearchSession : IDisposable
         string scope,
         long? afterUnixSeconds,
         long? beforeUnixSeconds,
-        int resultLimit,
+        int capacity,
         CommitSearchResult? directResult,
         IReadOnlyList<GitCommit> startingCommits)
     {
@@ -45,7 +45,7 @@ internal sealed partial class NativeCommitSearchSession : IDisposable
         _scope = scope;
         _afterUnixSeconds = afterUnixSeconds;
         _beforeUnixSeconds = beforeUnixSeconds;
-        _resultLimit = resultLimit;
+        _capacity = capacity;
         _queryUtf8 = Encoding.UTF8.GetBytes(query);
         _authorUtf8 = Encoding.UTF8.GetBytes(author);
         _directResult = directResult;
@@ -117,7 +117,8 @@ internal sealed partial class NativeCommitSearchSession : IDisposable
         int maximumCommits,
         TimeSpan maximumDuration,
         CancellationToken cancellationToken,
-        int? responsiveMatchScanCount = null)
+        int? responsiveMatchScanCount = null,
+        int? responseLimit = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         cancellationToken.ThrowIfCancellationRequested();
@@ -145,15 +146,19 @@ internal sealed partial class NativeCommitSearchSession : IDisposable
             }
         }
 
-        return BuildResponse();
+        var limit = Math.Clamp(responseLimit ?? _capacity, 1, _capacity);
+        return await BuildResponseAsync(limit, cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask ScanNextAsync(CancellationToken cancellationToken)
     {
         var followsHead = _primaryHistory.Count > 0;
-        var hash = followsHead ? _primaryHistory.Pop() : _otherHistory.Dequeue();
+        var hash = followsHead ? _primaryHistory.Peek() : _otherHistory.Peek();
         var header = await _repository.GetCommitSearchHeaderAsync(
             hash, _queryUtf8, _query, _authorUtf8, _author, cancellationToken).ConfigureAwait(false);
+        // A failed or cancelled read must leave this commit available to retry.
+        if (followsHead) _primaryHistory.Pop();
+        else _otherHistory.Dequeue();
         _scannedCount++;
         var matches = (header.TextMatches
                 || (_query.Length > 0
@@ -161,24 +166,17 @@ internal sealed partial class NativeCommitSearchSession : IDisposable
             && header.AuthorMatches
             && (_afterUnixSeconds == null || header.AuthorUnixSeconds >= _afterUnixSeconds.Value)
             && (_beforeUnixSeconds == null || header.AuthorUnixSeconds < _beforeUnixSeconds.Value);
-        if (matches) await AddMatchAsync(hash, header.AuthorUnixSeconds, cancellationToken)
-            .ConfigureAwait(false);
+        if (matches) AddMatch(hash, header.AuthorUnixSeconds);
         AddParents(header, followsHead);
     }
 
-    private async Task AddMatchAsync(
-        GitObjectId hash,
-        long authorUnixSeconds,
-        CancellationToken cancellationToken)
+    private void AddMatch(GitObjectId hash, long authorUnixSeconds)
     {
         _matchingCount++;
         var priority = new NativeCommitSearchReader.SearchResultPriority(
             authorUnixSeconds, hash.Value);
-        if (!NativeCommitSearchReader.ShouldMaterialize(
-            _newestMatches, priority, _resultLimit)) return;
-        if (_newestMatches.Count >= _resultLimit) _newestMatches.Dequeue();
-        var commit = await _repository.GetCommitAsync(hash, cancellationToken).ConfigureAwait(false);
-        _newestMatches.Enqueue(NativeCommitSearchReader.ToResult(commit, _query), priority);
+        if (_newestMatches.Count < _capacity) _newestMatches.Enqueue(hash, priority);
+        else _newestMatches.EnqueueDequeue(hash, priority);
     }
 
     private void AddParents(GitCommitSearchHeader header, bool followsHead)

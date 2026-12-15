@@ -76,8 +76,11 @@ internal sealed class CommitSearchService : IDisposable
                 session = null;
             }
             source.Token.ThrowIfCancellationRequested();
+            // The dialog initially displays 50 results, then requests 100.
+            // Reserve room for their IDs from the first scan onward.
+            var capacity = deep ? limit : NativeCommitSearchReader.MaximumResultLimit;
             session ??= await NativeCommitSearchSession.OpenAsync(
-                repositoryPath, query, author, scope, afterUnixSeconds, beforeUnixSeconds, limit, source.Token)
+                repositoryPath, query, author, scope, afterUnixSeconds, beforeUnixSeconds, capacity, source.Token)
                 .ConfigureAwait(false);
             var response = await session.ScanAsync(
                 deep
@@ -87,7 +90,8 @@ internal sealed class CommitSearchService : IDisposable
                     ? NativeCommitSearchReader.DeepMaximumDuration
                     : NativeCommitSearchReader.DefaultMaximumDuration,
                 source.Token,
-                deep ? null : NativeCommitSearchReader.DefaultResponsiveMatchScanCount)
+                deep ? null : NativeCommitSearchReader.DefaultResponsiveMatchScanCount,
+                responseLimit: limit)
                 .ConfigureAwait(false);
             source.Token.ThrowIfCancellationRequested();
             if (response.IsPartial && TryRetain(repositoryId, source, session))

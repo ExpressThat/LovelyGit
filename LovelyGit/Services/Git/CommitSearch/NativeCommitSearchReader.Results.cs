@@ -7,14 +7,6 @@ internal static partial class NativeCommitSearchReader
 {
     private const int PreviewLength = 180;
 
-    internal static bool ShouldMaterialize(
-        PriorityQueue<CommitSearchResult, SearchResultPriority> results,
-        SearchResultPriority priority,
-        int limit) =>
-        results.Count < limit
-        || !results.TryPeek(out _, out var oldest)
-        || SearchResultPriorityComparer.Instance.Compare(priority, oldest) > 0;
-
     internal static CommitSearchResult ToResult(GitCommit commit, string query)
     {
         var subject = string.IsNullOrWhiteSpace(commit.Subject)
