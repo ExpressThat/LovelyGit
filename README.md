@@ -29,6 +29,12 @@ To inspect a release, right-click its tag in **Tags** or the graph and choose **
 
 Creating, signing, deleting or pushing a tag reserves that checkout until Git finishes. If LovelyGit says another operation is running, wait for it to finish and retry. You can keep working in other checkouts. If the folder goes missing, [reconnect the original repository](#recover-a-missing-repository) before retrying.
 
+### Stage or unstage individual files
+
+In **Working Changes**, select the files you want to stage or unstage. If a file has become a directory, refresh the list and choose its individual files. LovelyGit checks the whole selection before sending it to Git, even when a directory exists only in the index or the current commit. An initialized, tracked submodule can still be staged as a single entry.
+
+If another process changed the index or HEAD during the check, review the refreshed list before retrying. If the checkout disappeared while Git was running, reconnect the original checkout and inspect **Working Changes** first. Git may already have applied the selection.
+
 ### Stage part of a file
 
 Open a file in **Working Changes** and choose a changed line or hunk. You can stage a later insertion while leaving earlier edits unstaged. In the combined view, the replacement button moves the old and new lines together.

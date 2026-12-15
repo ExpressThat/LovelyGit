@@ -23,11 +23,23 @@ public sealed class GitIndexPathReaderPerformanceTests(ITestOutputHelper output)
 
         var targeted = Measure(() => reader.ReadEntriesForPathAsync(
             gitDirectory, GitObjectFormat.Sha1, target, CancellationToken.None).GetAwaiter().GetResult());
+        var paths = new GitRepositoryPaths(gitDirectory, gitDirectory, directory.Path);
+        var git = new ExpressThat.LovelyGit.Services.Git.Cli.GitCliService();
+        string[] selection = [target, "src/file-050000.txt", "src/file-000000.txt"];
+        var validation = Measure(() =>
+        {
+            IndexFileSelection.ValidateAsync(git, _ => ValueTask.FromResult(paths), paths, selection, false, default)
+                .GetAwaiter().GetResult();
+            return selection;
+        });
         var full = Measure(() => reader.ReadAsync(
             gitDirectory, GitObjectFormat.Sha1, CancellationToken.None).GetAwaiter().GetResult());
 
         output.WriteLine($"Targeted: {targeted.Elapsed.TotalMilliseconds:N1} ms, {targeted.Allocated:N0} bytes");
         output.WriteLine($"Full: {full.Elapsed.TotalMilliseconds:N1} ms, {full.Allocated:N0} bytes");
+        output.WriteLine($"Selection: {validation.Elapsed.TotalMilliseconds:N1} ms, {validation.Allocated:N0} bytes");
+        Assert.True(validation.Allocated < full.Allocated * 0.05,
+            $"Selection allocated {validation.Allocated:N0} vs full read {full.Allocated:N0} bytes.");
         Assert.Equal(target, Assert.Single((IReadOnlyList<GitIndexEntry>)targeted.Result).Path);
         Assert.True(
             targeted.Allocated < full.Allocated * 0.05,

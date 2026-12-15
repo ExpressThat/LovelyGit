@@ -46,7 +46,8 @@ internal static partial class GitObjectParsers
         GitObjectId treeId,
         GitObjectFormat objectFormat,
         GitObjectData data,
-        string prefix)
+        string prefix,
+        bool directoriesOnly = false)
     {
         if (data.Kind != GitObjectKind.Tree)
         {
@@ -68,7 +69,7 @@ internal static partial class GitObjectParsers
                 throw new InvalidDataException("Tree entry has no mode terminator.");
             }
 
-            var mode = Encoding.ASCII.GetString(data.Data, modeStart, index - modeStart);
+            var modeLength = index - modeStart;
             index++;
 
             var nameStart = index;
@@ -82,7 +83,7 @@ internal static partial class GitObjectParsers
                 throw new InvalidDataException("Tree entry has no name terminator.");
             }
 
-            var name = Encoding.UTF8.GetString(data.Data, nameStart, index - nameStart);
+            var nameLength = index - nameStart;
             index++;
 
             var hashLength = GitObjectId.GetByteLength(objectFormat);
@@ -91,6 +92,14 @@ internal static partial class GitObjectParsers
                 throw new InvalidDataException("Tree entry object id is truncated.");
             }
 
+            var modeBytes = data.Data.AsSpan(modeStart, modeLength);
+            if (directoriesOnly && !modeBytes.SequenceEqual("40000"u8))
+            {
+                index += hashLength;
+                continue;
+            }
+            var mode = Encoding.ASCII.GetString(modeBytes);
+            var name = Encoding.UTF8.GetString(data.Data, nameStart, nameLength);
             var objectId = GitObjectId.FromBytes(data.Data.AsSpan(index, hashLength), objectFormat);
             index += hashLength;
 

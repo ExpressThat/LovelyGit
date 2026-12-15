@@ -87,5 +87,6 @@ internal sealed partial class WorkingTreeIndexService
             throw new InvalidOperationException(
                 $"Git could not apply the selection. Refresh the diff and try again. {detail}".TrimEnd());
         }
+        await resolve.RecheckAfterGitAsync(repositoryPaths).ConfigureAwait(false);
     }
 }

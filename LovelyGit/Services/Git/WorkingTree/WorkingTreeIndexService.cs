@@ -18,18 +18,32 @@ internal sealed partial class WorkingTreeIndexService
         _maintenanceScheduler = maintenanceScheduler;
     }
 
-    public async Task StageAsync(
-        string repositoryPath,
-        IReadOnlyList<string> paths,
-        bool includeAll,
+    public Task StageAsync(
+        string repositoryPath, IReadOnlyList<string> paths, bool includeAll, CancellationToken cancellationToken) =>
+        UpdateFilesAsync(FromPath(repositoryPath), paths, includeAll, reverse: false, cancellationToken);
+
+    public Task UnstageAsync(
+        string repositoryPath, IReadOnlyList<string> paths, bool includeAll, CancellationToken cancellationToken) =>
+        UpdateFilesAsync(FromPath(repositoryPath), paths, includeAll, reverse: true, cancellationToken);
+
+    internal async Task UpdateFilesAsync(
+        ResolveSavedCheckout resolve, IReadOnlyList<string> paths, bool includeAll, bool reverse,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var normalizedPaths = includeAll ? null : GitPathspecs.Normalize(paths);
-        var repositoryPaths = await GitRepositoryDiscovery
-            .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
-            .ConfigureAwait(false);
-        await StageVerifiedAsync(repositoryPaths, normalizedPaths, cancellationToken).ConfigureAwait(false);
+        var selected = includeAll ? null : GitPathspecs.Normalize(paths);
+        var repository = await resolve(cancellationToken).ConfigureAwait(false);
+        if (selected != null)
+        {
+            await IndexFileSelection.ValidateAsync(_gitCliService, resolve, repository, selected, reverse, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        if (reverse)
+            await UnstageVerifiedAsync(repository, selected, cancellationToken).ConfigureAwait(false);
+        else
+            await StageVerifiedAsync(repository, selected, cancellationToken).ConfigureAwait(false);
+        await resolve.RecheckAfterGitAsync(repository).ConfigureAwait(false);
     }
 
     internal async Task StageVerifiedAsync(
@@ -55,18 +69,10 @@ internal sealed partial class WorkingTreeIndexService
             .ConfigureAwait(false);
     }
 
-    public async Task UnstageAsync(
-        string repositoryPath,
-        IReadOnlyList<string> paths,
-        bool includeAll,
-        CancellationToken cancellationToken)
+    private async Task UnstageVerifiedAsync(
+        GitRepositoryPaths repositoryPaths, IReadOnlyList<string>? normalizedPaths, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var normalizedPaths = includeAll ? null : GitPathspecs.Normalize(paths);
-        var repositoryPaths = await GitRepositoryDiscovery
-            .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
-            .ConfigureAwait(false);
-
         if (normalizedPaths == null)
         {
             await _gitCliService

@@ -37,13 +37,11 @@ internal sealed class UnstageWorkingTreeFilesCommandResolver : CommandResponder<
 
         try
         {
-            await _knownGitRepositorysRepository.WithVerifiedCheckoutAsync(command.Arguments.RepositoryId, async resolve =>
-            {
-                var paths = await resolve(CancellationToken.None).ConfigureAwait(false);
-                await _workingTreeIndexService.UnstageAsync(
-                    paths.WorkTreeDirectory, command.Arguments.Paths, command.Arguments.IncludeAll, CancellationToken.None)
-                    .ConfigureAwait(false);
-            }).ConfigureAwait(false);
+            var args = command.Arguments;
+            await _knownGitRepositorysRepository.WithVerifiedCheckoutAsync(args.RepositoryId, resolve =>
+                _workingTreeIndexService.UpdateFilesAsync(
+                    resolve, args.Paths, args.IncludeAll, reverse: true, CancellationToken.None))
+                .ConfigureAwait(false);
             return Success(command);
         }
         catch (Exception ex)

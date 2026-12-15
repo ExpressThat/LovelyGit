@@ -6,7 +6,7 @@ namespace ExpressThat.LovelyGit.Services.Git.Cli;
 internal static class GitPathspecs
 {
     private static readonly Encoding Encoding = Encoding.UTF8;
-    private static readonly byte[] Nul = [0];
+    private const int BatchSize = 32 * 1024;
 
     public static IReadOnlyList<string> Normalize(IReadOnlyList<string> paths)
     {
@@ -45,22 +45,42 @@ internal static class GitPathspecs
         IReadOnlyList<string> paths,
         CancellationToken cancellationToken)
     {
-        foreach (var path in paths)
+        cancellationToken.ThrowIfCancellationRequested();
+        if (paths.Count == 0) return;
+        var size = paths.Count == 1 ? Encoding.GetMaxByteCount(paths[0].Length) + 1 : BatchSize;
+        var buffer = ArrayPool<byte>.Shared.Rent(size);
+        try
         {
-            var maximumLength = Encoding.GetMaxByteCount(path.Length);
-            var buffer = ArrayPool<byte>.Shared.Rent(maximumLength);
-            try
+            var used = 0;
+            foreach (var path in paths)
             {
-                var length = Encoding.GetBytes(path, buffer);
-                await stream.WriteAsync(buffer.AsMemory(0, length), cancellationToken)
-                    .ConfigureAwait(false);
-            }
-            finally
-            {
-                ArrayPool<byte>.Shared.Return(buffer);
+                cancellationToken.ThrowIfCancellationRequested();
+                var required = Encoding.GetMaxByteCount(path.Length) + 1;
+                if (required > buffer.Length - used)
+                {
+                    required = Encoding.GetByteCount(path) + 1;
+                    if (required > buffer.Length - used && used > 0)
+                    {
+                        await stream.WriteAsync(buffer.AsMemory(0, used), cancellationToken).ConfigureAwait(false);
+                        used = 0;
+                    }
+                    if (required > buffer.Length)
+                    {
+                        var larger = ArrayPool<byte>.Shared.Rent(required);
+                        ArrayPool<byte>.Shared.Return(buffer);
+                        buffer = larger;
+                    }
+                }
+
+                used += Encoding.GetBytes(path, buffer.AsSpan(used));
+                buffer[used++] = 0;
             }
 
-            await stream.WriteAsync(Nul, cancellationToken).ConfigureAwait(false);
+            await stream.WriteAsync(buffer.AsMemory(0, used), cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
         }
     }
 

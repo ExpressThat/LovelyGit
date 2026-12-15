@@ -13,14 +13,31 @@ internal sealed partial class GitIndexReader
         string path,
         CancellationToken cancellationToken)
     {
-        var indexPath = Path.Combine(gitDirectory, "index");
-        if (!File.Exists(indexPath))
-        {
-            return Task.FromResult<IReadOnlyList<GitIndexEntry>>([]);
-        }
-
-        cancellationToken.ThrowIfCancellationRequested();
         path = NormalizePath(path);
+        var target = Encoding.UTF8.GetBytes(path);
+        var matches = new List<GitIndexEntry>(3);
+        ScanPaths(gitDirectory, objectFormat, Visit, cancellationToken);
+        return Task.FromResult<IReadOnlyList<GitIndexEntry>>(matches);
+
+        bool Visit(ReadOnlySpan<byte> name, ReadOnlySpan<byte> entryBytes, ushort flags, ushort extendedFlags)
+        {
+            var comparison = name.SequenceCompareTo(target);
+            if (comparison == 0)
+                matches.Add(CreateEntry(path, objectFormat, entryBytes, flags, extendedFlags));
+            return comparison <= 0;
+        }
+    }
+
+    internal delegate bool VisitPath(
+        ReadOnlySpan<byte> name, ReadOnlySpan<byte> entryBytes, ushort flags, ushort extendedFlags);
+
+    internal static bool ScanPaths(
+        string gitDirectory, GitObjectFormat objectFormat, VisitPath visit, CancellationToken cancellationToken,
+        bool checkExtensions = false)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var indexPath = Path.Combine(gitDirectory, "index");
+        if (!File.Exists(indexPath)) return false;
         using var stream = new FileStream(indexPath, new FileStreamOptions
         {
             Access = FileAccess.Read,
@@ -30,16 +47,6 @@ internal sealed partial class GitIndexReader
             Share = FileShare.ReadWrite | FileShare.Delete,
         });
         using var reader = new PooledSequentialReader(stream);
-        var entries = ReadEntriesForPath(reader, objectFormat, path, cancellationToken);
-        return Task.FromResult<IReadOnlyList<GitIndexEntry>>(entries);
-    }
-
-    private static List<GitIndexEntry> ReadEntriesForPath(
-        PooledSequentialReader reader,
-        GitObjectFormat objectFormat,
-        string targetPath,
-        CancellationToken cancellationToken)
-    {
         Span<byte> header = stackalloc byte[12];
         reader.ReadExactly(header);
         if (!header[..4].SequenceEqual("DIRC"u8))
@@ -54,11 +61,25 @@ internal sealed partial class GitIndexReader
         }
 
         var count = BinaryPrimitives.ReadUInt32BigEndian(header.Slice(8, 4));
-        var target = Encoding.UTF8.GetBytes(targetPath);
-        var pathBuffer = ArrayPool<byte>.Shared.Rent(Math.Max(256, target.Length + 1));
+        var pathBuffer = ArrayPool<byte>.Shared.Rent(256);
         try
         {
-            return ReadEntries(reader, objectFormat, version, count, targetPath, target, ref pathBuffer, cancellationToken);
+            ReadEntries(reader, objectFormat, version, count, visit, ref pathBuffer, cancellationToken);
+            if (!checkExtensions) return false;
+            // Selection scans visit every entry. A required extension such as
+            // link or sdir means Git must supply the complete set of names.
+            var end = stream.Length - GitObjectId.GetByteLength(objectFormat);
+            Span<byte> extension = stackalloc byte[8];
+            while (end - reader.Position >= extension.Length)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                reader.ReadExactly(extension);
+                if (extension[0] is < (byte)'A' or > (byte)'Z') return true;
+                var length = BinaryPrimitives.ReadUInt32BigEndian(extension[4..]);
+                if (length > end - reader.Position) throw new InvalidDataException("Invalid index extension length.");
+                reader.Skip(length);
+            }
+            return false;
         }
         finally
         {
@@ -66,17 +87,15 @@ internal sealed partial class GitIndexReader
         }
     }
 
-    private static List<GitIndexEntry> ReadEntries(
+    private static void ReadEntries(
         PooledSequentialReader reader,
         GitObjectFormat objectFormat,
         uint version,
         uint count,
-        string targetPath,
-        byte[] target,
+        VisitPath visit,
         ref byte[] pathBuffer,
         CancellationToken cancellationToken)
     {
-        var matches = new List<GitIndexEntry>(3);
         var hashLength = GitObjectId.GetByteLength(objectFormat);
         var fixedLength = 40 + hashLength + 2;
         Span<byte> fixedBytes = stackalloc byte[74];
@@ -100,14 +119,8 @@ internal sealed partial class GitIndexReader
                 ? ReadVersion4Path(reader, ref pathBuffer, previousPathLength)
                 : ReadPaddedPath(reader, ref pathBuffer, flags, entryStart);
             previousPathLength = pathLength;
-            var comparison = pathBuffer.AsSpan(0, pathLength).SequenceCompareTo(target);
-            if (comparison > 0) break;
-            if (comparison != 0) continue;
-
-            matches.Add(CreateEntry(targetPath, objectFormat, entryBytes, flags, extendedFlags));
+            if (!visit(pathBuffer.AsSpan(0, pathLength), entryBytes, flags, extendedFlags)) break;
         }
-
-        return matches;
     }
 
     private static GitIndexEntry CreateEntry(
