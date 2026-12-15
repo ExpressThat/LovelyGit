@@ -16,14 +16,41 @@ internal sealed partial class WorkingTreeWatcherService
         }
     }
 
-    private void EnsureParentWatch(WatchedLocation location)
+    private void EnsureParentWatch(WatchedLocation location, bool verifyParent = false)
     {
-        if (location.Parent != null || !Path.IsPathFullyQualified(location.Path)) return;
-        var path = Path.TrimEndingDirectorySeparator(location.Path);
-        if (Path.GetDirectoryName(path) is { } parent)
+        if (!Path.IsPathFullyQualified(location.Path)) return;
+        if (location.Parent is { } current)
         {
-            location.Parent = WatchEntry(location, parent, NotifyFilters.DirectoryName, false, Path.GetFileName(path));
+            if (!location.WatchingAncestor && (!verifyParent || Directory.Exists(current.Path))) return;
+            location.Parent = null;
+            current.Dispose();
         }
+
+        location.Parent = WatchDirectoryEntry(location, location.Path, out var watchingAncestor);
+        location.WatchingAncestor = watchingAncestor;
+    }
+
+    // When several levels are missing, follow just the next directory name.
+    // Never install a recursive watcher on an unrelated ancestor or volume.
+    private FileSystemWatcher? WatchDirectoryEntry(WatchedLocation location, string directory,
+        out bool watchingAncestor)
+    {
+        watchingAncestor = false;
+        var child = Path.TrimEndingDirectorySeparator(directory);
+        while (Path.GetDirectoryName(child) is { } parent)
+        {
+            if (Directory.Exists(parent))
+            {
+                var watcher = WatchEntry(location, parent, NotifyFilters.DirectoryName, false, Path.GetFileName(child));
+                // A restore can race the gap between inspecting and arming the parent.
+                if (watcher != null && watchingAncestor && Directory.Exists(child))
+                    QueueLocationChange(location);
+                return watcher;
+            }
+            child = parent;
+            watchingAncestor = true;
+        }
+        return null;
     }
 
     // During recovery, keep only the watches needed to notice the missing inputs.
@@ -36,6 +63,7 @@ internal sealed partial class WorkingTreeWatcherService
         {
             Track(location.Path, true, ".git", Path.Combine(".git", "HEAD"),
                 Path.Combine(".git", "objects"), Path.Combine(".git", "commondir"));
+            if (common != null && !common.Equals(marker, PathComparison)) TrackExternal(common, "objects");
             return;
         }
 
@@ -52,12 +80,13 @@ internal sealed partial class WorkingTreeWatcherService
         void TrackExternal(string directory, params string[] names)
         {
             if (Directory.Exists(directory)) Track(directory, false, names);
-            else if (Path.GetDirectoryName(directory) is { } parent)
-                Track(parent, false, Path.GetFileName(directory));
+            else if (WatchDirectoryEntry(location, directory, out _) is { } watcher)
+                location.Recovery.Add(watcher);
         }
 
         void Track(string parent, bool recursive, params string[] names)
         {
+            if (!Directory.Exists(parent)) return;
             var filters = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite;
             var watcher = WatchEntry(location, parent, filters, recursive, names);
             if (watcher != null) location.Recovery.Add(watcher);
@@ -67,7 +96,6 @@ internal sealed partial class WorkingTreeWatcherService
     private FileSystemWatcher? WatchEntry(WatchedLocation location, string parent, NotifyFilters filters,
         bool recursive, params string[] names)
     {
-        if (!Directory.Exists(parent)) return null;
         FileSystemWatcher? watcher = null;
         try
         {
@@ -115,6 +143,7 @@ internal sealed partial class WorkingTreeWatcherService
 
     private void QueueLocationChange(WatchedLocation location, FileSystemWatcher? failed = null)
     {
+        Task pending;
         lock (_lock)
         {
             if (_disposed || _location != location) return;
@@ -124,9 +153,10 @@ internal sealed partial class WorkingTreeWatcherService
                 else if (!location.Recovery.Remove(failed)) return;
                 failed.Dispose();
             }
-            if (location.Pending) return;
-            location.Pending = true;
+            if (location.Pending != null) return;
+            pending = Task.Delay(WorkTreeDebounceDelay);
+            location.Pending = pending;
         }
-        _ = RefreshLocationAsync(location);
+        _ = RefreshLocationAsync(location, pending);
     }
 }

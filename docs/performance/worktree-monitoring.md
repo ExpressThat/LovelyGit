@@ -22,6 +22,12 @@ Run the official gate with `--filter FullyQualifiedName~WorkingTreeWatcherStartu
 - While a checkout is unavailable, recovery watches cover the saved folder, its Git pointer and reachable metadata locations. Temporary watches are released on recovery, deselection or disposal. A healthy regular Windows checkout still uses two watchers and retains no per-ref table.
 - The Git CLI is never required for these checks. A disconnected volume or inaccessible parent still requires focus or manual retry if Windows cannot supply a filesystem event.
 
+### Restoring a directory tree
+
+In **Recover saved checkouts and linked metadata when ancestor folders return** (after `f4dcd811`), `RepositoryPathRecoveryTests` starts with two missing directories above the selected checkout. The old code registered zero watches, and all four restore tests failed. A single nonrecursive watch now follows the next missing name, even if the whole project returns in one rename. A linked worktree can also wait for its external admin or common directory. The tests check the saved repository ID, file and graph notifications, unrelated names, tab switches and release of all watches.
+
+This adds no polling or Git process. The first attempt let the queued ancestor event reopen an already recovered checkout and lose the first edit after a manual retry. The retry now supersedes that pending refresh. Three healthy select/deselect pairs took 1.92 ms and allocated 16,440 bytes in the full Windows Debug suite.
+
 ## Bounded Git directory pointers
 
 **Reject damaged Git directory pointers and watch for repairs** follows `8332902a`. Repository discovery and the worktree list now share the same `commondir` reader. A malformed pointer leaves the selected tab recoverable. The watcher keeps the admin directory so it can detect an in-place repair even at startup.

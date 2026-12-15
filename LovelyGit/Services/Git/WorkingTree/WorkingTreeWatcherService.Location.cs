@@ -16,6 +16,7 @@ internal sealed partial class WorkingTreeWatcherService
         public Guid Id { get; } = id;
         public string Path { get; } = path;
         public FileSystemWatcher? Parent { get; set; }
+        public bool WatchingAncestor { get; set; }
         public List<FileSystemWatcher> Recovery { get; } = [];
 
         public void StopRecovery()
@@ -24,7 +25,7 @@ internal sealed partial class WorkingTreeWatcherService
             Recovery.Clear();
         }
 
-        public bool Pending { get; set; }
+        public Task? Pending { get; set; }
     }
 
     public async Task SwitchActiveRepositoryAsync(Guid? repositoryId)
@@ -124,11 +125,17 @@ internal sealed partial class WorkingTreeWatcherService
                 if (_disposed || _location?.Id != id || _location.Path != path) return;
                 if (!available)
                 {
+                    EnsureParentWatch(_location, verifyParent: true);
                     var paths = _metadata?.Paths;
                     if (_activeRepositoryId == id) StopActiveWatchersCore();
                     WatchForMetadata(_location, paths?.WorktreeGitDirectory, paths?.GitDirectory);
                     return;
                 }
+                // A successful retry can open the restored checkout before the
+                // ancestor notification fires. Reopening it again would discard
+                // the first batch of edits made after the retry.
+                if (_location.WatchingAncestor && Directory.Exists(path))
+                    _location.Pending = null;
                 EnsureParentWatch(_location);
                 if (_activeRepositoryId == id) return;
             }
@@ -140,21 +147,21 @@ internal sealed partial class WorkingTreeWatcherService
         }
     }
 
-    private async Task RefreshLocationAsync(WatchedLocation location)
+    private async Task RefreshLocationAsync(WatchedLocation location, Task pending)
     {
         try
         {
             // A rename and a watcher error can both describe the same move.
-            await Task.Delay(WorkTreeDebounceDelay).ConfigureAwait(false);
+            await pending.ConfigureAwait(false);
             await _switchGate.WaitAsync().ConfigureAwait(false);
             try
             {
                 lock (_lock)
                 {
-                    if (_disposed || _location != location) return;
-                    location.Pending = false;
+                    if (_disposed || _location != location || location.Pending != pending) return;
+                    location.Pending = null;
                     StopActiveWatchersCore();
-                    EnsureParentWatch(location);
+                    EnsureParentWatch(location, verifyParent: true);
                 }
 
                 if (Directory.Exists(location.Path))
