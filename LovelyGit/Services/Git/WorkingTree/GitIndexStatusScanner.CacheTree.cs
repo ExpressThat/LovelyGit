@@ -5,38 +5,31 @@ namespace ExpressThat.LovelyGit.Services.Git.WorkingTree;
 
 internal sealed partial class GitIndexStatusScanner
 {
-    private static GitObjectId? TryReadCacheTreeRootId(
+    private static (GitObjectId? Root, bool RequiresGit) ReadStatusExtensions(
         byte[] indexBytes,
-        int extensionOffset,
+        int offset,
         int hashLength,
         GitObjectFormat objectFormat)
     {
+        GitObjectId? root = null;
         var checksumOffset = indexBytes.Length - hashLength;
-        while (extensionOffset + 8 <= checksumOffset)
+        while (checksumOffset - offset >= 8)
         {
-            var signature = indexBytes.AsSpan(extensionOffset, 4);
-            var rawSize = BinaryPrimitives.ReadUInt32BigEndian(indexBytes.AsSpan(extensionOffset + 4, 4));
-            if (rawSize > int.MaxValue)
-            {
-                return null;
-            }
-
-            var size = (int)rawSize;
-            extensionOffset += 8;
-            if (extensionOffset + size > checksumOffset)
-            {
-                return null;
-            }
+            var signature = indexBytes.AsSpan(offset, 4);
+            var size = BinaryPrimitives.ReadUInt32BigEndian(indexBytes.AsSpan(offset + 4, 4));
+            offset += 8;
+            // Lowercase signatures such as link (split index) and sdir (sparse index)
+            // change the meaning of the entries. A TREE extension can precede them.
+            if (signature[0] is < (byte)'A' or > (byte)'Z' || size > checksumOffset - offset)
+                return (null, true);
 
             if (signature.SequenceEqual("TREE"u8))
-            {
-                return TryReadCacheTreeRootId(indexBytes.AsSpan(extensionOffset, size), hashLength, objectFormat);
-            }
+                root = TryReadCacheTreeRootId(indexBytes.AsSpan(offset, (int)size), hashLength, objectFormat);
 
-            extensionOffset += size;
+            offset += (int)size;
         }
 
-        return null;
+        return (root, false);
     }
 
     private static GitObjectId? TryReadCacheTreeRootId(

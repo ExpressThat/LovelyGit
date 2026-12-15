@@ -43,6 +43,7 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
                 return;
             }
 
+            ForgetParentCore();
             notification = new WorkingTreeChangedNotification
             {
                 RepositoryId = _activeRepositoryId.Value,
@@ -127,6 +128,7 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
 
     private void StopActiveWatchersCore()
     {
+        ForgetParentCore();
         _location?.StopRecovery();
         _notificationsSuppressed = false;
         _workTreeDebounceTimer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
@@ -154,6 +156,7 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
         _activeRepositoryPath = null;
         _activeGitDirectory = null;
         _activeWorkTreeDirectory = null;
+        _ignoreRevision++;
         _ignoreMatcher = null;
         _headSnapshot = null;
         _workTreeSnapshot = null;

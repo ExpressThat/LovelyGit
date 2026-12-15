@@ -15,6 +15,7 @@ internal sealed partial class WorkingTreeWatcherService
                 return;
             }
 
+            ForgetParentCore();
             _notificationsSuppressed = suppressed;
             if (suppressed)
             {

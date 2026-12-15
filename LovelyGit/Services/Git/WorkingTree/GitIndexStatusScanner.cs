@@ -16,25 +16,26 @@ internal sealed partial class GitIndexStatusScanner
         bool collectRootTracking = true)
     {
         var indexPath = Path.Combine(gitDirectory, "index");
-        if (!File.Exists(indexPath))
+        var indexInfo = new FileInfo(indexPath);
+        if (!indexInfo.Exists)
         {
-            return new GitIndexStatusScan(new WorkingTreeChangesResponse(), null, [], []);
+            return new GitIndexStatusScan(new WorkingTreeChangesResponse(), null, []);
         }
 
         var bytes = await File.ReadAllBytesAsync(indexPath, cancellationToken).ConfigureAwait(false);
-        var result = Scan(
+        return Scan(
             bytes,
+            indexInfo.LastWriteTimeUtc,
             workTreeDirectory,
             objectFormat,
             cancellationToken,
             includeTrackedChanges,
             collectRootTracking);
-        bytes = [];
-        return result;
     }
 
     private static GitIndexStatusScan Scan(
         byte[] bytes,
+        DateTime indexModifiedUtc,
         string workTreeDirectory,
         GitObjectFormat objectFormat,
         CancellationToken cancellationToken,
@@ -56,7 +57,6 @@ internal sealed partial class GitIndexStatusScanner
         var hashLength = GitObjectId.GetByteLength(objectFormat);
         var response = new WorkingTreeChangesResponse();
         var rootTrackedFiles = new HashSet<string>(StringComparer.Ordinal);
-        var rootTrackedDirectories = new HashSet<string>(StringComparer.Ordinal);
         var offset = 12;
         var previousPath = string.Empty;
         string? previousUnmergedPath = null;
@@ -68,13 +68,13 @@ internal sealed partial class GitIndexStatusScanner
             previousPath = entry.Path;
             if (collectRootTracking)
             {
-                AddRootTracking(entry.Path, rootTrackedFiles, rootTrackedDirectories);
+                rootTrackedFiles.Add(entry.Path);
             }
             if (entry.Stage == 0)
             {
-                if (includeTrackedChanges)
+                if (includeTrackedChanges && !TryAddWorkTreeChange(response, entry, workTreeDirectory, indexModifiedUtc))
                 {
-                    AddWorkTreeChange(response, entry, workTreeDirectory);
+                    return new GitIndexStatusScan(response, null, rootTrackedFiles, RequiresGitStatus: true);
                 }
 
                 continue;
@@ -87,11 +87,8 @@ internal sealed partial class GitIndexStatusScanner
             }
         }
 
-        return new GitIndexStatusScan(
-            response,
-            TryReadCacheTreeRootId(bytes, offset, hashLength, objectFormat),
-            rootTrackedFiles,
-            rootTrackedDirectories);
+        var extensions = ReadStatusExtensions(bytes, offset, hashLength, objectFormat);
+        return new GitIndexStatusScan(response, extensions.Root, rootTrackedFiles, extensions.RequiresGit);
     }
 
     private static GitIndexStatusEntry ReadEntry(
@@ -107,12 +104,11 @@ internal sealed partial class GitIndexStatusScanner
         }
 
         var entryStart = offset;
-        offset += 8;
-        var mtimeSeconds = BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(offset, 4));
-        offset += 8;
-        offset += 20;
-        var fileSize = BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(offset, 4));
-        offset += 4 + hashLength;
+        var mtimeSeconds = BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(entryStart + 8, 4));
+        var nanoseconds = BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(entryStart + 12, 4));
+        var mode = BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(entryStart + 24, 4));
+        var fileSize = BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(entryStart + 36, 4));
+        offset = entryStart + 40 + hashLength;
         var flags = BinaryPrimitives.ReadUInt16BigEndian(bytes.AsSpan(offset, 2));
         offset += 2;
         ushort extendedFlags = 0;
@@ -129,7 +125,9 @@ internal sealed partial class GitIndexStatusScanner
             path.Replace('\\', '/'),
             (flags >> 12) & 0x3,
             fileSize,
-            DateTimeOffset.FromUnixTimeSeconds(mtimeSeconds),
+            DateTimeOffset.FromUnixTimeSeconds(mtimeSeconds).UtcDateTime.AddTicks(nanoseconds / 100),
+            mode,
+            (flags & 0x8000) != 0,
             (extendedFlags & 0x4000) != 0,
             (extendedFlags & 0x2000) != 0);
     }
@@ -187,41 +185,6 @@ internal sealed partial class GitIndexStatusScanner
         } while ((current & 0x80) != 0);
 
         return value;
-    }
-
-    private static void AddWorkTreeChange(
-        WorkingTreeChangesResponse response,
-        GitIndexStatusEntry entry,
-        string workTreeDirectory)
-    {
-        if (entry.SkipWorkTree || entry.IntentToAdd)
-        {
-            return;
-        }
-
-        var path = Path.Combine(workTreeDirectory, entry.Path.Replace('/', Path.DirectorySeparatorChar));
-        FileInfo info;
-        try
-        {
-            info = new FileInfo(path);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            response.Unstaged.Add(Create(entry.Path, "Modified", WorkingTreeChangeGroup.Unstaged));
-            return;
-        }
-
-        if (!info.Exists)
-        {
-            response.Unstaged.Add(Create(entry.Path, "Deleted", WorkingTreeChangeGroup.Unstaged));
-            return;
-        }
-
-        if (entry.FileSize != info.Length
-            || Math.Abs((info.LastWriteTimeUtc - entry.ModifiedTime.UtcDateTime).TotalSeconds) >= 1)
-        {
-            response.Unstaged.Add(Create(entry.Path, "Modified", WorkingTreeChangeGroup.Unstaged));
-        }
     }
 
     private static WorkingTreeChangedFile Create(

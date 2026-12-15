@@ -1,139 +1,95 @@
+using System.IO.Enumeration;
+using System.Text.RegularExpressions;
 using ExpressThat.LovelyGit.Services.Git.WorkingTree.Models;
 
 namespace ExpressThat.LovelyGit.Services.Git.WorkingTree;
 
 internal sealed partial class WorkingTreeStatusListService
 {
+    private static readonly EnumerationOptions AllEntries = new()
+    {
+        AttributesToSkip = 0,
+        IgnoreInaccessible = false,
+    };
+
     private async Task<UntrackedFileScanResult> FindUntrackedFilesAsync(
         string workTreeDirectory,
         string gitDirectory,
-        HashSet<string> rootTrackedFiles,
-        HashSet<string> rootTrackedDirectories,
-        CancellationToken cancellationToken,
-        bool scanTrackedDirectories = true)
+        HashSet<string> tracked,
+        CancellationToken cancellationToken)
     {
-        var matcher = await GitIgnoreMatcher
-            .LoadAsync(workTreeDirectory, gitDirectory, cancellationToken)
-            .ConfigureAwait(false);
-        var files = new List<WorkingTreeChangedFile>();
-        var pending = new Stack<string>();
-        pending.Push(workTreeDirectory);
-        var visitedDirectories = 0;
-
-        while (pending.Count > 0)
+        try
         {
-            if (visitedDirectories >= _maxNativeUntrackedDirectories)
+            var matcher = await GitIgnoreMatcher
+                .LoadAsync(workTreeDirectory, gitDirectory, cancellationToken)
+                .ConfigureAwait(false);
+            var files = new List<WorkingTreeChangedFile>();
+            var pending = new Stack<(string Relative, GitIgnoreMatcher Rules)>();
+            pending.Push((string.Empty, matcher));
+            var visited = 0;
+            while (pending.TryPop(out var current))
             {
-                return new UntrackedFileScanResult(files, IsComplete: false);
-            }
-
-            cancellationToken.ThrowIfCancellationRequested();
-            visitedDirectories++;
-            var directory = pending.Pop();
-            foreach (var file in SafeEnumerateFiles(directory))
-            {
-                AddUntrackedFile(workTreeDirectory, rootTrackedFiles, matcher, files, file);
-                // Only an extra eligible file proves overflow, even in the last directory.
-                if (files.Count > MaxNativeUntrackedFiles)
+                cancellationToken.ThrowIfCancellationRequested();
+                if (++visited > _maxNativeUntrackedDirectories) return Incomplete;
+                var root = current.Relative.Length == 0;
+                var directory = root ? workTreeDirectory : Path.Combine(workTreeDirectory, current.Relative);
+                var rules = root ? matcher : await current.Rules
+                    .ForDirectoryAsync(directory, current.Relative, cancellationToken)
+                    .ConfigureAwait(false);
+                foreach (var entry in Entries(directory, current.Relative))
                 {
-                    return new UntrackedFileScanResult(files, IsComplete: false);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    // Git decides whether a nested marker belongs to a repository or worktree.
+                    if (entry.IsGitMarker)
+                    {
+                        if (!root) return Incomplete;
+                        continue;
+                    }
+
+                    if (entry.IsLink) return Incomplete;
+                    if (entry.IsDirectory)
+                    {
+                        if (rules.IsIgnoredEntry(entry.Path, true)) continue;
+                        if (visited + pending.Count >= _maxNativeUntrackedDirectories) return Incomplete;
+                        pending.Push((entry.Path, rules));
+                        continue;
+                    }
+
+                    if (tracked.Contains(entry.Path) || rules.IsIgnoredEntry(entry.Path, false)) continue;
+                    // Only an extra eligible file proves overflow, even in the last directory.
+                    if (files.Count == MaxNativeUntrackedFiles) return Incomplete;
+                    files.Add(Create(entry.Path, null, "Added", WorkingTreeChangeGroup.Untracked));
                 }
             }
 
-            foreach (var childDirectory in SafeEnumerateDirectories(directory))
-            {
-                AddPendingDirectory(
-                    workTreeDirectory,
-                    rootTrackedDirectories,
-                    matcher,
-                    pending,
-                    childDirectory,
-                    scanTrackedDirectories);
-            }
+            return new UntrackedFileScanResult(files, IsComplete: true);
         }
-
-        files.Sort((left, right) => string.Compare(left.Path, right.Path, StringComparison.Ordinal));
-        return new UntrackedFileScanResult(files, IsComplete: true);
-    }
-
-    private static void AddUntrackedFile(
-        string workTreeDirectory,
-        HashSet<string> rootTrackedFiles,
-        GitIgnoreMatcher matcher,
-        List<WorkingTreeChangedFile> files,
-        string path)
-    {
-        var relative = NormalizeWorkTreePath(workTreeDirectory, path);
-        if (relative.Equals(".git", StringComparison.Ordinal)
-            || relative.StartsWith(".git/", StringComparison.Ordinal)
-            || rootTrackedFiles.Contains(relative)
-            || matcher.IsIgnored(relative, isDirectory: false))
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException
+            or RegexParseException or RegexMatchTimeoutException)
         {
-            return;
-        }
-
-        files.Add(Create(relative, null, "Added", WorkingTreeChangeGroup.Untracked));
-    }
-
-    private static void AddPendingDirectory(
-        string workTreeDirectory,
-        HashSet<string> rootTrackedDirectories,
-        GitIgnoreMatcher matcher,
-        Stack<string> pending,
-        string path,
-        bool scanTrackedDirectories)
-    {
-        var relative = NormalizeWorkTreePath(workTreeDirectory, path);
-        if (relative.Equals(".git", StringComparison.Ordinal)
-            || relative.StartsWith(".git/", StringComparison.Ordinal)
-            || matcher.IsIgnored(relative, isDirectory: true))
-        {
-            return;
-        }
-
-        if (!scanTrackedDirectories && IsInTrackedRoot(relative, rootTrackedDirectories))
-        {
-            return;
-        }
-
-        pending.Push(path);
-    }
-
-    private static bool IsInTrackedRoot(string relative, HashSet<string> trackedDirectories)
-    {
-        var slash = relative.IndexOf('/');
-        var root = slash < 0 ? relative : relative[..slash];
-        return trackedDirectories.Contains(root);
-    }
-
-    private static string NormalizeWorkTreePath(string workTreeDirectory, string path) =>
-        Path.GetRelativePath(workTreeDirectory, path).Replace('\\', '/');
-
-    private static IEnumerable<string> SafeEnumerateFiles(string directory)
-    {
-        try
-        {
-            return Directory.EnumerateFiles(directory);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return [];
+            // A failed traversal cannot establish a clean checkout. Use the porcelain path.
+            cancellationToken.ThrowIfCancellationRequested();
+            return Incomplete;
         }
     }
 
-    private static IEnumerable<string> SafeEnumerateDirectories(string directory)
-    {
-        try
+    private static FileSystemEnumerable<WorkTreeEntry> Entries(string directory, string parent) =>
+        new(directory, (ref FileSystemEntry entry) =>
         {
-            return Directory.EnumerateDirectories(directory);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return [];
-        }
-    }
+            var name = entry.FileName;
+            var relative = parent.Length == 0 ? name.ToString() : string.Concat(parent, "/", name);
+            return new WorkTreeEntry(
+                relative,
+                name.Equals(".git", StringComparison.OrdinalIgnoreCase),
+                entry.IsDirectory,
+                (entry.Attributes & FileAttributes.ReparsePoint) != 0);
+        }, AllEntries);
 
-    private sealed record UntrackedFileScanResult(
+    private readonly record struct WorkTreeEntry(string Path, bool IsGitMarker, bool IsDirectory, bool IsLink);
+
+    private static UntrackedFileScanResult Incomplete => new([], IsComplete: false);
+
+    private readonly record struct UntrackedFileScanResult(
         List<WorkingTreeChangedFile> Files,
         bool IsComplete);
 }

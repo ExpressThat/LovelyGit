@@ -52,13 +52,17 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
     private void OnFileChanged(object sender, FileSystemEventArgs eventArgs)
     {
         if (HandleMetadata(sender, eventArgs)) return;
-        if (IsIgnoredWorkTreePath(eventArgs.FullPath))
+        if (eventArgs is RenamedEventArgs || Path.GetFileName(eventArgs.FullPath.AsSpan()).Equals(".git", PathComparison))
         {
-            return;
+            lock (_lock) ForgetParentCore();
         }
+        var handling = ClassifyWorkTreePath(eventArgs.FullPath);
+        if (eventArgs is RenamedEventArgs renamed && ClassifyWorkTreePath(renamed.OldFullPath) != handling)
+            handling = PathHandling.Refresh;
+        if (handling == PathHandling.Ignore) return;
 
         if (!OperatingSystem.IsWindows()) TryAddCreatedWorkTreeDirectoryWatcher(sender, eventArgs.FullPath);
-        QueueInvalidation(CreateObservedChange(eventArgs), sender);
+        QueueInvalidation(handling == PathHandling.Observe ? CreateObservedChange(eventArgs) : null, sender);
     }
 
     // On Windows a second handle to a child directory blocks renaming the

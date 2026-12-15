@@ -29,3 +29,20 @@ In a disposable Windows repository with 1,001 untracked text files at the root, 
 The preliminary count also declines full preloading above 1,000 missing root entries. A root directory may represent many paths, and ignored entries can overestimate the count. Git supplies the exact count and paged status in that case. Nested overflow still falls back to Git when the root estimate is small.
 
 `WorkingTreeStatusBoundaryTests` checks all paths at exactly 1,000 and 1,001 files. With the fix, CMG verified ranges 1–250 and 1,001–1,001 in the real WebView, including the last file. Cancelling the last page's discard confirmation preserved every file and its contents.
+
+## Native status and ignore rules
+
+Baseline `8879ac49`. The change is in “Reconcile native status with Git and reuse ignore checks within watcher bursts”.
+
+| Fixture | Before | After |
+| --- | --- | --- |
+| 10,000 calls to match `src/widgets/deep/nested/keep.tmp` against three rules | 2,640,000 bytes | 0 measured bytes |
+| 5,000 watcher classifications in one three-level directory with nested-rule detection enabled | 15,120,000 bytes, 679.81 ms | 3,024 bytes, 0.82 ms |
+
+Both fixtures use current-thread allocation counters in Debug on Windows. The watcher comparison measures the first correct implementation in this change against the same checks with one cached parent. The baseline revision lacked nested-rule detection. The timing covers classification only. It excludes OS notification delivery, debounce and the subsequent status scan. The separate Release performance run measured 1.17 ms and 3,024 bytes for the watcher fixture, and zero bytes for the ignore lookup loop. No fixed timing assertion depends on the development machine.
+
+The native walker enumerates each directory once. It keeps rules for the current subtree, evaluates the nearest source and last matching rule first, and prunes excluded directories. Matching an already normalized path uses spans for parent segments and filename checks. Tracking the index no longer builds a second set of every parent path. Watchers remember a single directory decision and discard it on notification, rule changes, renames, suppression or repository switch. A nested rule or checkout defers updates to the debounced scan to avoid speculative rows from ignored paths.
+
+A same-size edit with an ambiguous timestamp now costs a Git status process. The same applies to Gitlinks, intent-to-add, special file types and mandatory index extensions. In the progressive workflow one complete Git response satisfies both phases. Clear native cases still use metadata checks. A nested checkout, unsupported regex or failed directory traversal defers the untracked result to Git. A failed Git command surfaces an error instead of an incomplete success.
+
+Reproduce with `WorkingTreeStatParityTests`, `WorkingTreeIgnoreParityTests`, `WorkingTreeWatcherIgnoreTests`, `GitIgnoreMatcherPerformanceTests` and `WorkingTreeWatcherStartupTests`. The parity fixtures use disposable repositories and Git porcelain output. Include an equal-timestamp edit, a timestamp-only touch, an unborn branch, a split index, a dirty Gitlink, ignore negation and a same-stamp ignore file replacement when revisiting the fast path.

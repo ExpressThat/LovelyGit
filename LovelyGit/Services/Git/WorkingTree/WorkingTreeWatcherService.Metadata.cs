@@ -121,7 +121,11 @@ internal sealed partial class WorkingTreeWatcherService
             QueueLocationChange(location);
             return true;
         }
-        if ((change & MetadataChange.IgnoreRules) != 0) _ = RefreshIgnoreMatcherAsync();
+        if ((change & (MetadataChange.IgnoreRules | MetadataChange.Config)) != 0)
+        {
+            lock (_lock) ForgetParentCore();
+            _ = RefreshIgnoreMatcherAsync(sender, (change & MetadataChange.Config) != 0);
+        }
         if ((change & (MetadataChange.Head | MetadataChange.HeadRemoved |
                        MetadataChange.Refs | MetadataChange.Worktrees | MetadataChange.Config)) != 0)
             QueueGraphInvalidation(sender, change);

@@ -7,12 +7,14 @@ internal sealed record GitIndexStatusScan(
     WorkingTreeChangesResponse Response,
     GitObjectId? RootTreeId,
     HashSet<string> RootTrackedFiles,
-    HashSet<string> RootTrackedDirectories);
+    bool RequiresGitStatus = false);
 
 internal readonly record struct GitIndexStatusEntry(
     string Path,
     int Stage,
     uint FileSize,
-    DateTimeOffset ModifiedTime,
+    DateTime ModifiedUtc,
+    uint Mode,
+    bool AssumeUnchanged,
     bool SkipWorkTree,
     bool IntentToAdd);

@@ -2,13 +2,16 @@ namespace ExpressThat.LovelyGit.Services.Git.WorkingTree;
 
 internal sealed partial class GitIgnoreMatcher
 {
-    private readonly List<GitIgnoreRule> _rules;
-    private readonly GitIgnoreSourceStamp[] _sourceStamps;
+    private readonly List<GitIgnoreRule> _rules = [];
+    private readonly GitIgnoreMatcher? _parent;
+    private readonly bool _ignoreCase;
+    private string? _configuredExcludes;
+    private GitIgnoreSourceStamp[] _sourceStamps = [];
 
-    private GitIgnoreMatcher(List<GitIgnoreRule> rules, GitIgnoreSourceStamp[] sourceStamps)
+    private GitIgnoreMatcher(bool ignoreCase, GitIgnoreMatcher? parent = null)
     {
-        _rules = rules;
-        _sourceStamps = sourceStamps;
+        _ignoreCase = ignoreCase;
+        _parent = parent;
     }
 
     public static async Task<GitIgnoreMatcher> LoadAsync(
@@ -16,40 +19,55 @@ internal sealed partial class GitIgnoreMatcher
         string gitDirectory,
         CancellationToken cancellationToken)
     {
-        var rules = new List<GitIgnoreRule>();
+        cancellationToken.ThrowIfCancellationRequested();
         var sources = new List<GitIgnoreSourceStamp>();
-        var repositoryConfig = Path.Combine(workTreeDirectory, ".git", "config");
-        var userConfig = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-            ".gitconfig");
+        var repositoryConfig = Path.Combine(gitDirectory, "config");
+        var userConfig = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".gitconfig");
         sources.Add(GitIgnoreSourceStamp.Read(repositoryConfig));
         sources.Add(GitIgnoreSourceStamp.Read(userConfig));
-        var globalExcludes = await LoadGlobalExcludeRulesAsync(
-                repositoryConfig,
-                userConfig,
-                rules,
-                cancellationToken)
+        var local = await GitIgnoreConfigValueReader.ReadAsync(repositoryConfig, cancellationToken).ConfigureAwait(false);
+        var global = local is { ExcludesFile: not null, IgnoreCase: not null }
+            ? default
+            : await GitIgnoreConfigValueReader.ReadAsync(userConfig, cancellationToken).ConfigureAwait(false);
+        var matcher = new GitIgnoreMatcher(local.IgnoreCase ?? global.IgnoreCase ?? false);
+        var excludes = local.ExcludesFile ?? global.ExcludesFile;
+        matcher._configuredExcludes = excludes;
+        if (!string.IsNullOrWhiteSpace(excludes))
+        {
+            await AddSourceAsync(ExpandPath(excludes)).ConfigureAwait(false);
+        }
+
+        await AddSourceAsync(Path.Combine(gitDirectory, "info", "exclude")).ConfigureAwait(false);
+        await AddSourceAsync(Path.Combine(workTreeDirectory, ".gitignore")).ConfigureAwait(false);
+        matcher._sourceStamps = sources.ToArray();
+        return matcher;
+
+        async Task AddSourceAsync(string path)
+        {
+            var stamp = GitIgnoreSourceStamp.Read(path);
+            sources.Add(stamp);
+            if (stamp.Exists && !IsLinkedIgnoreFile(path))
+                await matcher.LoadRulesFromFileAsync(path, string.Empty, matcher._rules, cancellationToken)
+                    .ConfigureAwait(false);
+        }
+    }
+
+    internal bool HasSameConfig(GitIgnoreMatcher other) =>
+        _ignoreCase == other._ignoreCase && _configuredExcludes == other._configuredExcludes;
+
+    // A pending sibling retains its own parent rules even when another subtree loads overrides.
+    internal async ValueTask<GitIgnoreMatcher> ForDirectoryAsync(
+        string directory,
+        string relativeDirectory,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var path = Path.Combine(directory, ".gitignore");
+        if (!File.Exists(path) || IsLinkedIgnoreFile(path)) return this;
+        var child = new GitIgnoreMatcher(_ignoreCase, this);
+        await child.LoadRulesFromFileAsync(path, relativeDirectory, child._rules, cancellationToken)
             .ConfigureAwait(false);
-        if (globalExcludes != null)
-        {
-            sources.Add(GitIgnoreSourceStamp.Read(globalExcludes));
-        }
-
-        var infoExcludePath = Path.Combine(gitDirectory, "info", "exclude");
-        sources.Add(GitIgnoreSourceStamp.Read(infoExcludePath));
-        if (File.Exists(infoExcludePath))
-        {
-            await LoadRulesFromFileAsync(infoExcludePath, string.Empty, rules, cancellationToken).ConfigureAwait(false);
-        }
-
-        var rootGitIgnorePath = Path.Combine(workTreeDirectory, ".gitignore");
-        sources.Add(GitIgnoreSourceStamp.Read(rootGitIgnorePath));
-        if (File.Exists(rootGitIgnorePath))
-        {
-            await LoadRulesFromFileAsync(rootGitIgnorePath, string.Empty, rules, cancellationToken).ConfigureAwait(false);
-        }
-
-        return new GitIgnoreMatcher(rules, sources.ToArray());
+        return child;
     }
 
     public async Task LoadRulesForDirectoryAsync(
@@ -64,113 +82,42 @@ internal sealed partial class GitIgnoreMatcher
         }
 
         var gitIgnorePath = Path.Combine(workTreeDirectory, relativeDirectory.Replace('/', Path.DirectorySeparatorChar), ".gitignore");
-        if (File.Exists(gitIgnorePath))
+        if (File.Exists(gitIgnorePath) && !IsLinkedIgnoreFile(gitIgnorePath))
         {
             await LoadRulesFromFileAsync(gitIgnorePath, relativeDirectory, _rules, cancellationToken).ConfigureAwait(false);
         }
     }
 
+    private static bool IsLinkedIgnoreFile(string path) =>
+        Path.GetFileName(path) == ".gitignore" && (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
+
     public bool IsIgnored(string relativePath, bool isDirectory)
     {
-        relativePath = NormalizePath(relativePath).TrimStart('/');
-        var parentIgnored = false;
-        foreach (var parent in EnumerateParents(relativePath))
+        var path = NormalizePath(relativePath).AsSpan();
+        var start = 0;
+        while (start < path.Length)
         {
-            if (IsIgnoredCore(parent, true, allowNegation: false))
-            {
-                parentIgnored = true;
-                break;
-            }
+            var length = path[start..].IndexOf('/');
+            if (length < 0) break;
+            var end = start + length;
+            if (IsIgnoredEntry(path[..end], true)) return true;
+            start = end + 1;
         }
-
-        var ignored = parentIgnored;
-
-        foreach (var rule in _rules)
-        {
-            if (parentIgnored && rule.IsNegation)
-            {
-                continue;
-            }
-
-            if (!rule.IsMatch(relativePath, isDirectory))
-            {
-                continue;
-            }
-
-            ignored = !rule.IsNegation;
-        }
-
-        return ignored;
+        return IsIgnoredEntry(path, isDirectory);
     }
 
-    private bool IsIgnoredCore(string relativePath, bool isDirectory, bool allowNegation)
+    // The directory walker already pruned excluded parents. Resolve only this entry,
+    // checking the closest ignore file first and its last matching rule first.
+    internal bool IsIgnoredEntry(ReadOnlySpan<char> path, bool isDirectory)
     {
-        var ignored = false;
-        foreach (var rule in _rules)
+        for (var scope = this; scope != null; scope = scope._parent)
         {
-            if (!allowNegation && rule.IsNegation)
+            for (var i = scope._rules.Count - 1; i >= 0; i--)
             {
-                continue;
-            }
-
-            if (rule.IsMatch(relativePath, isDirectory))
-            {
-                ignored = !rule.IsNegation;
+                var rule = scope._rules[i];
+                if (rule.IsMatch(path, isDirectory)) return !rule.IsNegation;
             }
         }
-
-        return ignored;
+        return false;
     }
-
-    private static IEnumerable<string> EnumerateParents(string relativePath)
-    {
-        var index = relativePath.IndexOf('/');
-        while (index >= 0)
-        {
-            yield return relativePath[..index];
-            index = relativePath.IndexOf('/', index + 1);
-        }
-    }
-
-    private static async Task<string?> LoadGlobalExcludeRulesAsync(
-        string repositoryConfig,
-        string userConfig,
-        List<GitIgnoreRule> rules,
-        CancellationToken cancellationToken)
-    {
-        var excludesFile = await TryReadConfigValueAsync(
-                repositoryConfig,
-                "core",
-                "excludesfile",
-                cancellationToken)
-            .ConfigureAwait(false);
-        excludesFile ??= await TryReadConfigValueAsync(
-                userConfig,
-                "core",
-                "excludesfile",
-                cancellationToken)
-            .ConfigureAwait(false);
-
-        if (string.IsNullOrWhiteSpace(excludesFile))
-        {
-            return null;
-        }
-
-        excludesFile = ExpandPath(excludesFile);
-        if (File.Exists(excludesFile))
-        {
-            await LoadRulesFromFileAsync(excludesFile, string.Empty, rules, cancellationToken).ConfigureAwait(false);
-        }
-
-        return excludesFile;
-    }
-
-    private static async Task<string?> TryReadConfigValueAsync(
-        string path,
-        string sectionName,
-        string keyName,
-        CancellationToken cancellationToken)
-        => await GitIgnoreConfigValueReader.ReadAsync(
-            path, sectionName, keyName, cancellationToken).ConfigureAwait(false);
-
 }

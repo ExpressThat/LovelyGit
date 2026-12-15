@@ -4,13 +4,13 @@ namespace ExpressThat.LovelyGit.Services.Git.WorkingTree;
 
 internal sealed partial class GitIgnoreMatcher
 {
-    private static async Task LoadRulesFromFileAsync(
+    private async Task LoadRulesFromFileAsync(
         string path,
         string baseDirectory,
         List<GitIgnoreRule> rules,
         CancellationToken cancellationToken)
     {
-        var state = new RuleParseState(baseDirectory, rules);
+        var state = new RuleParseState(baseDirectory, rules, _ignoreCase);
         await PooledTextLineReader.ReadAsync(
                 path,
                 state,
@@ -75,14 +75,14 @@ internal sealed partial class GitIgnoreMatcher
 
     private sealed class RuleParseState(
         string baseDirectory,
-        List<GitIgnoreRule> rules)
+        List<GitIgnoreRule> rules, bool ignoreCase)
     {
         public void ProcessLine(ReadOnlySpan<char> line)
         {
             var parsed = ParsePattern(line);
             if (parsed == null) return;
             rules.Add(GitIgnoreRule.Create(
-                parsed.Value.Pattern, baseDirectory, parsed.Value.IsNegation));
+                parsed.Value.Pattern, baseDirectory, parsed.Value.IsNegation, ignoreCase));
         }
     }
 

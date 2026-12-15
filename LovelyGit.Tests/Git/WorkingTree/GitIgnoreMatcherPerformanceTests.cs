@@ -71,6 +71,28 @@ public sealed class GitIgnoreMatcherPerformanceTests(ITestOutputHelper output)
         Assert.True(allocated < 5_000_000, $"Ignore load allocated {allocated:N0} bytes.");
     }
 
+    [Fact]
+    public async Task RepeatedNestedLookupsDoNotAllocateParentPaths()
+    {
+        using var root = TemporaryDirectory.Create("lovelygit-ignore-paths-");
+        var git = Directory.CreateDirectory(Path.Combine(root.Path, ".git"));
+        File.WriteAllText(Path.Combine(git.FullName, "config"), "[core]\n");
+        File.WriteAllText(Path.Combine(root.Path, ".gitignore"), "build/\n*.tmp\n!keep.tmp\n");
+        var matcher = await GitIgnoreMatcher.LoadAsync(root.Path, git.FullName, CancellationToken.None);
+        const string path = "src/widgets/deep/nested/keep.tmp";
+        Assert.False(matcher.IsIgnored(path, false));
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var ignored = 0;
+        for (var i = 0; i < 10_000; i++)
+        {
+            if (matcher.IsIgnored(path, false)) ignored++;
+        }
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        output.WriteLine($"Nested lookup allocations: {allocated:N0} bytes");
+        Assert.Equal(0, ignored);
+        Assert.True(allocated < 1024, $"Nested lookups allocated {allocated:N0} bytes");
+    }
+
     private static string BuildConfig()
     {
         var config = new StringBuilder(1_000_000).AppendLine("[core]")

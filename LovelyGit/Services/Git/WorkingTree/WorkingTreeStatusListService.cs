@@ -76,13 +76,22 @@ internal sealed partial class WorkingTreeStatusListService
                 cancellationToken,
                 collectRootTracking: !trackedOnly)
             .ConfigureAwait(false);
+        if (fullScan.RequiresGitStatus)
+        {
+            return await GetPorcelainChangesFromWorktreeAsync(
+                paths.WorkTreeDirectory, trackedOnly: false, cancellationToken).ConfigureAwait(false);
+        }
+
         var headTreeId = await ReadHeadTreeIdAsync(
                 paths.WorktreeGitDirectory,
                 paths.GitDirectory,
                 objectFormat,
                 cancellationToken)
             .ConfigureAwait(false);
-        if (HasStagedChanges(fullScan, headTreeId))
+        // Before the first commit there need not be a cache tree to compare against HEAD.
+        var unbornIndex = headTreeId == null && trackedEntryCount > 0
+            && File.Exists(Path.Combine(paths.WorktreeGitDirectory, "HEAD"));
+        if (unbornIndex || HasStagedChanges(fullScan, headTreeId))
         {
             var staged = await TryGetStagedChangesAsync(
                     paths.WorkTreeDirectory,
@@ -108,7 +117,6 @@ internal sealed partial class WorkingTreeStatusListService
                 paths.WorkTreeDirectory,
                 paths.GitDirectory,
                 fullScan.RootTrackedFiles,
-                fullScan.RootTrackedDirectories,
                 cancellationToken)
             .ConfigureAwait(false);
         if (!untracked.IsComplete)
@@ -118,8 +126,6 @@ internal sealed partial class WorkingTreeStatusListService
 
         var response = fullScan.Response;
         response.Untracked.AddRange(untracked.Files);
-        fullScan.RootTrackedFiles.Clear();
-        fullScan.RootTrackedDirectories.Clear();
         Sort(response.Staged);
         Sort(response.Unstaged);
         Sort(response.Untracked);

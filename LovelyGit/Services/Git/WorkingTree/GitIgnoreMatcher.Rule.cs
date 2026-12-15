@@ -13,6 +13,7 @@ internal sealed partial class GitIgnoreMatcher
         private readonly string _basePrefix;
         private readonly bool _anchored;
         private readonly bool _directoryOnly;
+        private readonly StringComparison _comparison;
 
         private GitIgnoreRule(
             Regex? regex,
@@ -21,7 +22,8 @@ internal sealed partial class GitIgnoreMatcher
             string basePrefix,
             bool anchored,
             bool isNegation,
-            bool directoryOnly)
+            bool directoryOnly,
+            bool ignoreCase)
         {
             _regex = regex;
             _literal = literal;
@@ -30,11 +32,12 @@ internal sealed partial class GitIgnoreMatcher
             _anchored = anchored;
             IsNegation = isNegation;
             _directoryOnly = directoryOnly;
+            _comparison = ignoreCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         }
 
         public bool IsNegation { get; }
 
-        public static GitIgnoreRule Create(string pattern, string baseDirectory, bool isNegation)
+        public static GitIgnoreRule Create(string pattern, string baseDirectory, bool isNegation, bool ignoreCase)
         {
             var directoryOnly = pattern.EndsWith("/", StringComparison.Ordinal);
             pattern = pattern.TrimEnd('/');
@@ -48,40 +51,44 @@ internal sealed partial class GitIgnoreMatcher
             {
                 return new GitIgnoreRule(
                     null, null, pattern[1..], basePrefix, anchored,
-                    isNegation, directoryOnly);
+                    isNegation, directoryOnly, ignoreCase);
             }
 
             if (pattern.IndexOf('*') < 0 && pattern.IndexOf('?') < 0 &&
                 pattern.IndexOf('[') < 0 && pattern.IndexOf('\\') < 0)
             {
                 return new GitIgnoreRule(
-                    null, pattern, null, basePrefix, anchored, isNegation, directoryOnly);
+                    null, pattern, null, basePrefix, anchored, isNegation, directoryOnly, ignoreCase);
             }
 
-            var prefix = string.IsNullOrEmpty(baseDirectory)
-                ? string.Empty
-                : Regex.Escape(baseDirectory.Trim('/') + "/");
-            var regexPattern = anchored || prefix.Length > 0
-                ? "^" + prefix + (anchored ? string.Empty : "(?:.*/)?") + ConvertGlob(pattern)
-                : "^(?:.*/)?" + ConvertGlob(pattern);
-
-            regexPattern += "(?:/.*)?$";
+            var regexPattern = "\\A" + ConvertGlob(pattern) + "\\z";
+            var options = RegexOptions.CultureInvariant | RegexOptions.Compiled | RegexOptions.Singleline;
+            if (ignoreCase) options |= RegexOptions.IgnoreCase;
             return new GitIgnoreRule(
-                new Regex(regexPattern, RegexOptions.CultureInvariant | RegexOptions.Compiled),
+                new Regex(regexPattern, options, TimeSpan.FromMilliseconds(100)),
                 null,
                 null,
                 basePrefix,
                 anchored,
                 isNegation,
-                directoryOnly);
+                directoryOnly,
+                ignoreCase);
         }
 
-        public bool IsMatch(string relativePath, bool isDirectory)
+        public bool IsMatch(ReadOnlySpan<char> path, bool isDirectory)
         {
             if (_directoryOnly && !isDirectory) return false;
-            if (_literal != null) return IsLiteralMatch(relativePath.AsSpan());
-            if (_suffix != null) return IsSuffixMatch(relativePath.AsSpan());
-            return _regex!.IsMatch(relativePath);
+            if (_basePrefix.Length > 0)
+            {
+                if (!path.StartsWith(_basePrefix, _comparison)) return false;
+                path = path[_basePrefix.Length..];
+            }
+
+            if (!_anchored) path = path[(path.LastIndexOf('/') + 1)..];
+            if (_literal != null) return path.Equals(_literal, _comparison);
+            if (_suffix != null)
+                return (!_anchored || !path.Contains('/')) && path.EndsWith(_suffix, _comparison);
+            return _regex!.IsMatch(path);
         }
 
         private static bool IsSimpleSuffixGlob(string pattern) =>
@@ -89,57 +96,6 @@ internal sealed partial class GitIgnoreMatcher
             pattern.IndexOf('*', 1) < 0 && pattern.IndexOf('?') < 0 &&
             pattern.IndexOf('[') < 0 && pattern.IndexOf('\\') < 0 &&
             pattern.IndexOf('/') < 0;
-
-        private bool IsLiteralMatch(ReadOnlySpan<char> path)
-        {
-            if (_basePrefix.Length > 0)
-            {
-                if (!path.StartsWith(_basePrefix, StringComparison.Ordinal)) return false;
-                path = path[_basePrefix.Length..];
-            }
-            if (_anchored) return MatchesAt(path, 0);
-            var start = 0;
-            while (true)
-            {
-                if (MatchesAt(path, start)) return true;
-                var separator = path[start..].IndexOf('/');
-                if (separator < 0) return false;
-                start += separator + 1;
-            }
-        }
-
-        private bool MatchesAt(ReadOnlySpan<char> path, int start)
-        {
-            var literal = _literal.AsSpan();
-            if (start + literal.Length > path.Length ||
-                !path.Slice(start, literal.Length).SequenceEqual(literal)) return false;
-            var end = start + literal.Length;
-            return end == path.Length || path[end] == '/';
-        }
-
-        private bool IsSuffixMatch(ReadOnlySpan<char> path)
-        {
-            if (_basePrefix.Length > 0)
-            {
-                if (!path.StartsWith(_basePrefix, StringComparison.Ordinal)) return false;
-                path = path[_basePrefix.Length..];
-            }
-            if (_anchored) return FirstSegment(path).EndsWith(_suffix, StringComparison.Ordinal);
-            while (true)
-            {
-                var separator = path.IndexOf('/');
-                var segment = separator < 0 ? path : path[..separator];
-                if (segment.EndsWith(_suffix, StringComparison.Ordinal)) return true;
-                if (separator < 0) return false;
-                path = path[(separator + 1)..];
-            }
-        }
-
-        private static ReadOnlySpan<char> FirstSegment(ReadOnlySpan<char> path)
-        {
-            var separator = path.IndexOf('/');
-            return separator < 0 ? path : path[..separator];
-        }
 
         private static string ConvertGlob(string pattern)
         {
@@ -176,7 +132,10 @@ internal sealed partial class GitIgnoreMatcher
                     var end = pattern.IndexOf(']', i + 1);
                     if (end > i)
                     {
-                        builder.Append(pattern.AsSpan(i, end - i + 1));
+                        if (pattern[i + 1] == '!' && end > i + 2)
+                            builder.Append("[^/").Append(pattern.AsSpan(i + 2, end - i - 2)).Append(']');
+                        else
+                            builder.Append(pattern.AsSpan(i, end - i + 1));
                         i = end;
                     }
                     else
