@@ -41,12 +41,13 @@ internal sealed class RepositoryRefsService
         var objectFormat = await GitRepositoryDiscovery
             .ReadObjectFormatAsync(paths.GitDirectory, cancellationToken)
             .ConfigureAwait(false);
+        // The worktree scan below already reads the selected HEAD. The shared
+        // directory may describe a different checkout that is offline.
         var summaryTask = GitRefSummaryReader.ReadAsync(
-            paths.GitDirectory, objectFormat, GitRefReader.DefaultTagLimit, cancellationToken);
+            paths.GitDirectory, objectFormat, GitRefReader.DefaultTagLimit, cancellationToken, includeHead: false);
         var remoteUrlTask = GitRemoteConfigReader.ReadPrimaryRemoteUrlAsync(
             paths.GitDirectory, cancellationToken);
-        var worktreesTask = GitWorktreeReader.ReadAsync(
-            paths.WorktreeGitDirectory, paths.WorkTreeDirectory, cancellationToken);
+        var worktreesTask = GitWorktreeReader.ReadAsync(paths, cancellationToken);
         var stashesTask = GitStashReader.ReadAsync(
             paths.GitDirectory, objectFormat, cancellationToken);
         var upstreamsTask = GitBranchUpstreamConfigReader.ReadAsync(
@@ -73,7 +74,7 @@ internal sealed class RepositoryRefsService
             Refs = summary.Refs.Select(reference => ToItem(reference, remoteUrl)).ToList(),
             TagLimit = GitRefReader.DefaultTagLimit,
             IsTagLimitReached = loadedTagCount >= GitRefReader.DefaultTagLimit,
-            Worktrees = worktrees.Select(ToItem).ToList(),
+            Worktrees = worktrees.Where(item => item.UnavailableReason == null).Select(ToItem).ToList(),
             Stashes = stashes.Select(ToItem).ToList(),
             BranchUpstreams = upstreams
                 .Select(upstream => new RepositoryBranchUpstreamItem

@@ -29,3 +29,13 @@ Run the official gate with `--filter FullyQualifiedName~WorkingTreeWatcherStartu
 The oversized-pointer tests feed each reader a valid path followed by 256 KiB of spaces. Previously the readers decoded the entire file and silently trimmed the padding. They now check the file length before allocating the input buffer, reject pointers larger than 128 KiB and decode valid UTF-8 paths without removing spaces from directory names. The limit leaves room for extended Windows paths. Each accepted pointer needs a byte array of its file length and a decoded path. No Git process is started.
 
 In the regular checkout fixture above, three watcher select/deselect pairs took 1.86–1.90 ms with 16,680 bytes allocated before this check. Two full runs after the change recorded 1.92–1.96 ms and 16,392 bytes. This is a check on ordinary checkout overhead. The fixture does not read a linked worktree pointer.
+
+## Independent worktree rows
+
+**Isolate damaged worktrees and bound sidebar metadata reads** follows `78f63ff7`. The refs panel reuses the resolved common directory and reads the selected branch from the worktree list. It no longer opens the primary HEAD twice. One inaccessible sibling cannot cancel the remaining parallel reads.
+
+`RepositoryRefsPerformanceTests.LargeWorktreeMetadataRead_RemainsResponsive` times ten warm native list reads in a disposable repository with 200 linked registrations and 100 lock notes. On Windows Debug the focused runs recorded 157.66 ms and 3,315,920 allocated bytes before the change, then 99.02 ms and 3,307,360 bytes afterwards. This measures the native list, excluding rendering and fixture setup.
+
+- Open each required metadata file once, size the read from its handle, and reuse the list capacity. Keep the small read on the stack. The unusual larger input uses one bounded array. The 4 KiB HEAD limit matches repository validation. Backlinks and lock notes have a 128 KiB limit.
+- The earlier candidate decoded a lock note before trimming its newline and grew the result list incrementally. It allocated 3,374,088 bytes on the same fixture. Trim ASCII padding before decoding and reserve room for the known registrations.
+- A missing or malformed backlink produces no usable path. Conflicting rows and unreadable sibling HEADs reserve their paths for command validation but stay out of the sidebar. A lock with an unreadable reason remains a lock. The 256 KiB malformed-input checks cover both notes and backlinks.

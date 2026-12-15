@@ -6,7 +6,8 @@ internal static class GitRefSummaryReader
         string gitDirectory,
         GitObjectFormat objectFormat,
         int maxTags,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool includeHead = true)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var looseRefs = await GitLooseRefFileEnumerator.ReadSummaryRefsAsync(
@@ -40,8 +41,9 @@ internal static class GitRefSummaryReader
                 .ConfigureAwait(false);
         }
         await ReadStashRefAsync(gitDirectory, objectFormat, refs, cancellationToken).ConfigureAwait(false);
-        var currentBranchName = await GitRefReader.ResolveHeadBranchNameAsync(gitDirectory, cancellationToken)
-            .ConfigureAwait(false);
+        var currentBranchName = includeHead
+            ? await GitRefReader.ResolveHeadBranchNameAsync(gitDirectory, cancellationToken).ConfigureAwait(false)
+            : null;
 
         var orderedPrefixes = remotePrefixes.ToArray();
         Array.Sort(orderedPrefixes, StringComparer.Ordinal);

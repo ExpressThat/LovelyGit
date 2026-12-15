@@ -52,19 +52,30 @@ internal static class RepositoryRootCheck
         }
 
         if (value.StartsWith("ref: ", StringComparison.Ordinal))
-        {
-            var name = value[5..];
-            return name.StartsWith("refs/", StringComparison.Ordinal) &&
-                   !name.EndsWith('.') &&
-                   !name.Contains("..", StringComparison.Ordinal) &&
-                   !name.Contains("@{", StringComparison.Ordinal) &&
-                   !name.Any(c => c <= ' ' || c == 127 || c is '~' or '^' or ':' or '?' or '*' or '[' or '\\') &&
-                   name.Split('/').All(part => part.Length > 0 && !part.StartsWith('.') &&
-                       !part.EndsWith(".lock", StringComparison.Ordinal));
-        }
+            return IsValidSymbolicHead(value);
 
         var format = await GitRepositoryDiscovery.ReadObjectFormatAsync(paths.GitDirectory, CancellationToken.None)
             .ConfigureAwait(false);
         return GitObjectId.TryParse(value.AsSpan(), format, out _);
+    }
+
+    internal static bool IsValidSymbolicHead(ReadOnlySpan<char> value)
+    {
+        if (!value.StartsWith("ref: refs/") || value[^1] == '.' ||
+            value.Contains("..", StringComparison.Ordinal) ||
+            value.Contains("@{", StringComparison.Ordinal)) return false;
+
+        var name = value["ref: refs/".Length..];
+        foreach (var c in name)
+        {
+            if (c <= ' ' || c == 127 || c is '~' or '^' or ':' or '?' or '*' or '[' or '\\')
+                return false;
+        }
+        foreach (var range in name.Split('/'))
+        {
+            var part = name[range];
+            if (part.IsEmpty || part[0] == '.' || part.EndsWith(".lock")) return false;
+        }
+        return !name.IsEmpty;
     }
 }

@@ -37,7 +37,7 @@ internal sealed class GitWorktreeCommandService
         }
 
         var existing = await GitWorktreeReader
-            .ReadAsync(paths.WorktreeGitDirectory, paths.WorkTreeDirectory, cancellationToken)
+            .ReadAsync(paths, cancellationToken)
             .ConfigureAwait(false);
         if (existing.Any(worktree => PathsEqual(worktree.Path, destination)))
         {
@@ -175,10 +175,12 @@ internal sealed class GitWorktreeCommandService
     {
         var target = NormalizePath(worktreePath);
         var worktrees = await GitWorktreeReader
-            .ReadAsync(paths.WorktreeGitDirectory, paths.WorkTreeDirectory, cancellationToken)
+            .ReadAsync(paths, cancellationToken)
             .ConfigureAwait(false);
         var worktree = worktrees.FirstOrDefault(candidate => PathsEqual(candidate.Path, target))
             ?? throw new InvalidOperationException("The selected worktree no longer exists.");
+        if (worktree.UnavailableReason is { } reason)
+            throw new InvalidOperationException(reason);
         if (!allowCurrent && worktree.IsCurrent)
         {
             throw new InvalidOperationException("The current worktree cannot be changed from this action.");
