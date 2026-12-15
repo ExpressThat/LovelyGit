@@ -21,7 +21,7 @@ public sealed class GitStashCommandServiceTests
             CancellationToken.None);
 
         await stashService.StashChangesAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "LovelyGit test stash",
             includeUntracked: false,
             CancellationToken.None);
@@ -34,7 +34,7 @@ public sealed class GitStashCommandServiceTests
             ["status", "--short"],
             repository.Path,
             cancellationToken: CancellationToken.None);
-        var stashes = await StashCommandResolver.TryReadStashesAsync(repository.Path);
+        var stashes = await StashCommandResolver.TryReadStashesAsync(TestCheckout.At(repository.Path));
 
         Assert.Contains("LovelyGit test stash", stashList.StandardOutput);
         Assert.Contains("LovelyGit test stash", Assert.Single(stashes!).Message);
@@ -53,7 +53,7 @@ public sealed class GitStashCommandServiceTests
             CancellationToken.None);
 
         await stashService.StashChangesAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "LovelyGit test stash",
             includeUntracked: true,
             CancellationToken.None);
@@ -72,7 +72,7 @@ public sealed class GitStashCommandServiceTests
         await AssertInvalidDoesNotMutateAsync(path =>
             new GitStashCommandService(new GitOperationService(new GitCliService()))
                 .StashChangesAsync(
-                path,
+                TestCheckout.At(path),
                 " ",
                 includeUntracked: false,
                 CancellationToken.None));
@@ -83,7 +83,7 @@ public sealed class GitStashCommandServiceTests
     {
         var missing = Path.Combine(Path.GetTempPath(), $"missing-stash-{Guid.NewGuid():N}");
 
-        Assert.Null(await StashCommandResolver.TryReadStashesAsync(missing));
+        Assert.Null(await StashCommandResolver.TryReadStashesAsync(TestCheckout.At(missing)));
     }
 
     [Fact]
@@ -93,7 +93,7 @@ public sealed class GitStashCommandServiceTests
         var stashService = new GitStashCommandService(repository.GitOperationService);
         await CreateTrackedStashAsync(repository, stashService);
 
-        await stashService.ApplyStashAsync(repository.Path, "stash", CancellationToken.None, TopHash(repository));
+        await stashService.ApplyStashAsync(TestCheckout.At(repository.Path), "stash", CancellationToken.None, TopHash(repository));
 
         Assert.Contains("changed", await File.ReadAllTextAsync(repository.TrackedPath));
         Assert.Contains("LovelyGit action stash", await StashListAsync(repository));
@@ -106,7 +106,7 @@ public sealed class GitStashCommandServiceTests
         var stashService = new GitStashCommandService(repository.GitOperationService);
         await CreateTrackedStashAsync(repository, stashService);
 
-        await stashService.PopStashAsync(repository.Path, "stash", CancellationToken.None, TopHash(repository));
+        await stashService.PopStashAsync(TestCheckout.At(repository.Path), "stash", CancellationToken.None, TopHash(repository));
 
         Assert.Contains("changed", await File.ReadAllTextAsync(repository.TrackedPath));
         Assert.Equal(string.Empty, (await StashListAsync(repository)).Trim());
@@ -119,7 +119,7 @@ public sealed class GitStashCommandServiceTests
         var stashService = new GitStashCommandService(repository.GitOperationService);
         await CreateTrackedStashAsync(repository, stashService);
 
-        await stashService.DropStashAsync(repository.Path, "stash", CancellationToken.None, TopHash(repository));
+        await stashService.DropStashAsync(TestCheckout.At(repository.Path), "stash", CancellationToken.None, TopHash(repository));
 
         Assert.Equal(string.Empty, (await StashListAsync(repository)).Trim());
         Assert.DoesNotContain("changed", await File.ReadAllTextAsync(repository.TrackedPath));
@@ -135,7 +135,7 @@ public sealed class GitStashCommandServiceTests
         await RunGitAsync(repository, ["commit", "-am", "Later"]);
 
         await stashService.BranchFromStashAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "stash@{0}",
             "recover/stashed-work",
             CancellationToken.None,
@@ -158,7 +158,7 @@ public sealed class GitStashCommandServiceTests
 
         await Assert.ThrowsAsync<GitOperationException>(() =>
             stashService.BranchFromStashAsync(
-                repository.Path,
+                TestCheckout.At(repository.Path),
                 "stash@{0}",
                 originalBranch,
                 CancellationToken.None,
@@ -180,7 +180,7 @@ public sealed class GitStashCommandServiceTests
         await AssertInvalidDoesNotMutateAsync(path =>
             new GitStashCommandService(new GitOperationService(new GitCliService()))
                 .BranchFromStashAsync(
-                path,
+                TestCheckout.At(path),
                 selector,
                 branchName,
                 CancellationToken.None));
@@ -212,7 +212,7 @@ public sealed class GitStashCommandServiceTests
     {
         await File.AppendAllTextAsync(repository.TrackedPath, "changed", CancellationToken.None);
         await stashService.StashChangesAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             "LovelyGit action stash",
             includeUntracked: false,
             CancellationToken.None);

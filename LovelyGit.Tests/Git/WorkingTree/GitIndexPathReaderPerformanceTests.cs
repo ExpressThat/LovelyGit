@@ -28,7 +28,7 @@ public sealed class GitIndexPathReaderPerformanceTests(ITestOutputHelper output)
         string[] selection = [target, "src/file-050000.txt", "src/file-000000.txt"];
         var validation = Measure(() =>
         {
-            IndexFileSelection.ValidateAsync(git, _ => ValueTask.FromResult(paths), paths, selection, false, default)
+            IndexFileSelection.ValidateAsync(git, _ => ValueTask.FromResult(paths), paths, selection, IndexSelectionAction.Stage, default)
                 .GetAwaiter().GetResult();
             return selection;
         });

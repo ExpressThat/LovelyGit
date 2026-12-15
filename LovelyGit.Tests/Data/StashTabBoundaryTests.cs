@@ -4,6 +4,8 @@ using ExpressThat.LovelyGit.Services.Git.Stashes;
 using ExpressThat.LovelyGit.Services.NativeMessaging;
 using ExpressThat.LovelyGit.Services.NativeMessaging.CommandResolvers.WorkingTree;
 using ExpressThat.LovelyGit.Services.NativeMessaging.Commands;
+using LovelyGit.Tests.Git;
+using LovelyGit.Tests.Git.Stashes;
 
 namespace LovelyGit.Tests.Data;
 
@@ -40,7 +42,8 @@ public sealed class StashTabBoundaryTests
             Name = "Review",
             Path = fixture.RepositoryPath,
         });
-        var git = Directory.CreateDirectory(Path.Combine(fixture.RepositoryPath, ".git"));
+        InitializedRepositoryTemplate.CopyInto(new DirectoryInfo(fixture.RepositoryPath));
+        var before = GitFiles(fixture.RepositoryPath);
         var command = Command(repo.Id, action);
         var resolver = Resolver(fixture);
         var stale = await resolver.Resolve(command);
@@ -51,7 +54,7 @@ public sealed class StashTabBoundaryTests
         Assert.True(response.IsSuccess);
         Assert.True(response.Result!.SelectionChanged);
         Assert.Null(response.Result.Stashes);
-        Assert.Empty(git.EnumerateFileSystemInfos());
+        Assert.Equal(before, GitFiles(fixture.RepositoryPath));
 
         var offline = Path.Combine(fixture.RootPath, "offline");
         Directory.Move(fixture.RepositoryPath, offline);
@@ -60,14 +63,129 @@ public sealed class StashTabBoundaryTests
         Assert.False(string.IsNullOrWhiteSpace(unavailable.ErrorMessage));
         Assert.Equal(command.CommandUniqueId, unavailable.CommandUniqueId);
         Assert.False(Directory.Exists(fixture.RepositoryPath));
-        Assert.Empty(Directory.GetFileSystemEntries(Path.Combine(offline, ".git")));
+        Assert.Equal(before, GitFiles(offline));
         Assert.Equal(repo, Assert.Single(await fixture.Repositories.GetAllAsync()));
     }
+
+    [Theory]
+    [InlineData(StashAction.Create)]
+    [InlineData(StashAction.Apply)]
+    [InlineData(StashAction.Pop)]
+    [InlineData(StashAction.Branch)]
+    [InlineData(StashAction.Drop)]
+    public async Task BusyCheckoutPreservesFilesIndexBranchesAndStashesUntilRetry(StashAction action)
+    {
+        using var fixture = new KnownRepositoryFixture();
+        var root = fixture.RepositoryPath;
+        var history = StashHistoryFixture.History.CopyInto(new DirectoryInfo(root));
+        var repo = await fixture.Repositories.RegisterAsync(root);
+        var command = Command(repo.Id, action, history.Newest);
+        var resolver = Resolver(fixture);
+        var file = Path.Combine(root, "tracked.txt");
+        if (action == StashAction.Create) File.WriteAllText(file, "pending edit");
+        var before = StashHistoryFixture.Snapshot(root);
+
+        await fixture.Repositories.CommitAsync(repo.Id, async _ =>
+        {
+            var response = await resolver.Resolve(command);
+            Assert.Equal(command.CommandUniqueId, response.CommandUniqueId);
+            Assert.Equal(command.CommandType, response.CommandType);
+            Assert.Equal(before, StashHistoryFixture.Snapshot(root));
+            Assert.False(response.IsSuccess);
+            Assert.Contains("already running", response.ErrorMessage);
+        });
+
+        var result = Assert.IsType<CommandResponse<StashCommandResponse>>(await resolver.Resolve(command));
+        Assert.True(result.IsSuccess);
+        Assert.False(result.Result!.SelectionChanged);
+        var entries = result.Result.Stashes!;
+        Assert.Equal(action switch
+        {
+            StashAction.Create => 3,
+            StashAction.Apply => 2,
+            _ => 1,
+        }, entries.Count);
+        Assert.Equal(history.Original, entries[^1].CommitHash);
+        Assert.Equal(action is StashAction.Drop or StashAction.Create ? "base" : "newer", File.ReadAllText(file));
+        Assert.Equal(action == StashAction.Branch, File.Exists(Path.Combine(root, ".git", "refs", "heads", "recovered")));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SameStashesInReplacementCheckoutAreNeverTouched(bool afterApply)
+    {
+        using var fixture = new KnownRepositoryFixture();
+        var root = fixture.RepositoryPath;
+        var original = Path.Combine(fixture.RootPath, "original");
+        var history = StashHistoryFixture.History.CopyInto(new DirectoryInfo(root));
+        var repo = await fixture.Repositories.RegisterAsync(root);
+        var service = new GitStashCommandService(new GitOperationService(new GitCliService()));
+        string[]? replacement = null;
+        var checks = 0;
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            fixture.Repositories.WithVerifiedCheckoutAsync(repo.Id, resolve =>
+            {
+                ResolveSavedCheckout swap = token =>
+                {
+                    if (++checks == (afterApply ? 3 : 2))
+                    {
+                        Directory.Move(root, original);
+                        StashHistoryFixture.History.CopyInto(Directory.CreateDirectory(root));
+                        replacement = StashHistoryFixture.Snapshot(root);
+                    }
+                    return resolve(token);
+                };
+                return service.PopStashAsync(swap, "stash", default, history.Newest);
+            }));
+
+        Assert.Contains("different checkout", error.Message);
+        Assert.Equal(afterApply, error.Message.Contains("already applied", StringComparison.Ordinal));
+        Assert.NotNull(replacement);
+        Assert.Equal(replacement, StashHistoryFixture.Snapshot(root));
+        Assert.Equal(afterApply ? "newer" : "base", File.ReadAllText(Path.Combine(original, "tracked.txt")));
+        var saved = await StashCommandResolver.TryReadStashesAsync(TestCheckout.At(original));
+        Assert.Equal([history.Newest, history.Original], saved!.Select(item => item.CommitHash));
+
+        Directory.Move(root, Path.Combine(fixture.RootPath, "replacement"));
+        Directory.Move(original, root);
+        await fixture.Repositories.WithVerifiedCheckoutAsync(repo.Id, resolve =>
+            service.DropStashAsync(resolve, "stash", default, history.Newest));
+        var remaining = await StashCommandResolver.TryReadStashesAsync(TestCheckout.At(root));
+        Assert.Equal(history.Original, Assert.Single(remaining!).CommitHash);
+    }
+
+    [Fact]
+    public async Task IncompleteGitFolderCannotMasqueradeAsAnEmptyStashList()
+    {
+        using var fixture = new KnownRepositoryFixture();
+        var root = fixture.RepositoryPath;
+        var git = Directory.CreateDirectory(Path.Combine(root, ".git"));
+        var repo = await fixture.Repositories.AddAsync(new KnownGitRepository
+        {
+            Id = Guid.NewGuid(),
+            Name = "Incomplete",
+            Path = root,
+        });
+        var command = Command(repo.Id, StashAction.Pop);
+
+        var response = await Resolver(fixture).Resolve(command);
+        Assert.False(response.IsSuccess);
+        Assert.Equal(command.CommandUniqueId, response.CommandUniqueId);
+        Assert.False(string.IsNullOrWhiteSpace(response.ErrorMessage));
+        Assert.Empty(git.EnumerateFileSystemInfos());
+    }
+
+    private static string[] GitFiles(string root) =>
+        Directory.EnumerateFiles(Path.Combine(root, ".git"), "*", SearchOption.AllDirectories)
+            .Select(path => Path.GetRelativePath(root, path) + ":" + Convert.ToHexString(File.ReadAllBytes(path)))
+            .Order().ToArray();
 
     private static StashCommandResolver Resolver(KnownRepositoryFixture fixture) =>
         new(new GitStashCommandService(new GitOperationService(new GitCliService())), fixture.Repositories);
 
-    private static NativeCommand<StashCommandArguments> Command(Guid id, StashAction action) =>
+    private static NativeCommand<StashCommandArguments> Command(Guid id, StashAction action, string? hash = null) =>
         new()
         {
             CommandType = NativeMessageType.ManageStash,
@@ -77,8 +195,8 @@ public sealed class StashTabBoundaryTests
                 RepositoryId = id,
                 Action = action,
                 Selector = "stash@{0}",
-                ExpectedCommitHash = new string('a', 40),
-                BranchName = "recover",
+                ExpectedCommitHash = hash ?? new string('a', 40),
+                BranchName = "recovered",
             },
         };
 }

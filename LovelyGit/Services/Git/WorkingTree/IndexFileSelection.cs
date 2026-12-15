@@ -7,20 +7,28 @@ using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser.Refs;
 
 namespace ExpressThat.LovelyGit.Services.Git.WorkingTree;
 
+internal enum IndexSelectionAction
+{
+    Stage,
+    Unstage,
+    Stash,
+}
+
 // Even a literal Git pathspec matches descendants. Check the sources used by
-// add (worktree and index) or reset (index and HEAD) before sending any paths.
+// add (worktree and index), reset (index and HEAD) or stash (all three).
 internal static class IndexFileSelection
 {
     public static async Task ValidateAsync(
         GitCliService git, ResolveSavedCheckout resolve, GitRepositoryPaths paths,
-        IReadOnlyList<string> files, bool reverse, CancellationToken token)
+        IReadOnlyList<string> files, IndexSelectionAction action, CancellationToken token)
     {
         var format = await GitRepositoryDiscovery.ReadObjectFormatAsync(paths.GitDirectory, token)
             .ConfigureAwait(false);
         var index = Path.Combine(paths.WorktreeGitDirectory, "index");
         var before = ReadIndexStamp(index, format);
-        var gitlinks = await CheckIndexAsync(git, paths, files, format, reverse, token).ConfigureAwait(false);
-        if (reverse)
+        var gitlinks = await CheckIndexAsync(git, paths, files, format, action == IndexSelectionAction.Stage, token)
+            .ConfigureAwait(false);
+        if (action != IndexSelectionAction.Stage)
         {
             var head = await GitHeadReader.ResolveAsync(paths.WorktreeGitDirectory, paths.GitDirectory, format, token)
                 .ConfigureAwait(false);
@@ -30,11 +38,15 @@ internal static class IndexFileSelection
             var current = await GitHeadReader.ResolveAsync(paths.WorktreeGitDirectory, paths.GitDirectory, format, token)
                 .ConfigureAwait(false);
             if (head != current)
-                throw new InvalidOperationException("HEAD changed. Refresh before unstaging.");
+                throw new InvalidOperationException("HEAD changed. Refresh and select the files again.");
         }
         else
         {
             await resolve.RecheckAsync(paths, token).ConfigureAwait(false);
+        }
+
+        if (action != IndexSelectionAction.Unstage)
+        {
             foreach (var file in files)
             {
                 token.ThrowIfCancellationRequested();
@@ -65,7 +77,7 @@ internal static class IndexFileSelection
     }
 
     private static async Task<HashSet<string>?> CheckIndexAsync(
-        GitCliService git, GitRepositoryPaths paths, IReadOnlyList<string> files, GitObjectFormat format, bool reverse,
+        GitCliService git, GitRepositoryPaths paths, IReadOnlyList<string> files, GitObjectFormat format, bool allowGitlinks,
         CancellationToken token)
     {
         var prefixes = new byte[files.Count][];
@@ -104,7 +116,7 @@ internal static class IndexFileSelection
 
         void CheckName(ReadOnlySpan<byte> name, bool isGitlink)
         {
-            if (!reverse && isGitlink)
+            if (allowGitlinks && isGitlink)
                 (gitlinks ??= new(StringComparer.Ordinal)).Add(Encoding.UTF8.GetString(name));
             while (cursor < prefixes.Length)
             {
@@ -154,9 +166,9 @@ internal static class IndexFileSelection
         using var store = new GitObjectStore(paths.GitDirectory, format);
         var commit = await store.ReadObjectAsync(head, token).ConfigureAwait(false);
         if (commit.Kind != GitObjectKind.Commit)
-            throw new InvalidDataException("Cannot verify the current commit before unstaging.");
+            throw new InvalidDataException("Cannot verify the current commit for the selected files.");
         var root = GitObjectParsers.ParseCommitTraversalHeader(head, commit.Data).TreeHash
-            ?? throw new InvalidDataException("Cannot verify the current tree before unstaging.");
+            ?? throw new InvalidDataException("Cannot verify the current tree for the selected files.");
         var selected = new HashSet<string>(files, StringComparer.Ordinal);
         var parents = new HashSet<string>(StringComparer.Ordinal);
         foreach (var file in files)

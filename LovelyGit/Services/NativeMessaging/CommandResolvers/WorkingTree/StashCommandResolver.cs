@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using ExpressThat.LovelyGit.Services.Data.Repositorys;
+using ExpressThat.LovelyGit.Services.Git.Cli;
 using ExpressThat.LovelyGit.Services.Git.Stashes;
 using ExpressThat.LovelyGit.Services.Git.CommitGraph.Models;
 using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
@@ -39,33 +40,29 @@ internal sealed class StashCommandResolver : CommandResponder<StashCommandArgume
 
         try
         {
-            var foundRepo = await _knownRepositories.TryFindByIdAsync(arguments.RepositoryId);
-            if (foundRepo == null || string.IsNullOrWhiteSpace(foundRepo.Path))
-                return Failure(command, KnownGitRepositorysRepository.MissingRepositoryMessage);
-            if (arguments.Action == StashAction.Branch)
+            return await _knownRepositories.WithVerifiedCheckoutAsync(arguments.RepositoryId, async resolve =>
             {
-                await _stashCommands.BranchFromStashAsync(
-                    foundRepo.Path,
-                    arguments.Selector,
-                    arguments.BranchName,
-                    CancellationToken.None,
-                    arguments.ExpectedCommitHash).ConfigureAwait(false);
-            }
-            else
-            {
-                await _stashCommands.ExecuteAsync(
-                    foundRepo.Path,
-                    arguments.Action,
-                    arguments.Selector,
-                    arguments.Message,
-                    arguments.IncludeUntracked,
-                    arguments.RestoreIndex,
-                    arguments.SelectedOnly,
-                    arguments.Paths,
-                    CancellationToken.None,
-                    arguments.ExpectedCommitHash).ConfigureAwait(false);
-            }
-            return Result(command, await TryReadStashesAsync(foundRepo.Path).ConfigureAwait(false), false);
+                var paths = arguments.Action == StashAction.Branch
+                    ? await _stashCommands.BranchFromStashAsync(
+                        resolve,
+                        arguments.Selector,
+                        arguments.BranchName,
+                        CancellationToken.None,
+                        arguments.ExpectedCommitHash).ConfigureAwait(false)
+                    : await _stashCommands.ExecuteAsync(
+                        resolve,
+                        arguments.Action,
+                        arguments.Selector,
+                        arguments.Message,
+                        arguments.IncludeUntracked,
+                        arguments.RestoreIndex,
+                        arguments.SelectedOnly,
+                        arguments.Paths,
+                        CancellationToken.None,
+                        arguments.ExpectedCommitHash).ConfigureAwait(false);
+
+                return Result(command, await TryReadStashesAsync(resolve, paths).ConfigureAwait(false), false);
+            }).ConfigureAwait(false);
         }
         catch (StashSelectionChangedException)
         {
@@ -89,16 +86,17 @@ internal sealed class StashCommandResolver : CommandResponder<StashCommandArgume
             Result = new StashCommandResponse { Stashes = stashes, SelectionChanged = selectionChanged },
         };
 
-    internal static async Task<List<RepositoryStashItem>?> TryReadStashesAsync(string repositoryPath)
+    internal static async Task<List<RepositoryStashItem>?> TryReadStashesAsync(
+        ResolveSavedCheckout resolve, GitRepositoryPaths? verified = null)
     {
         try
         {
-            var paths = await GitRepositoryDiscovery.ResolveRepositoryPathsAsync(
-                repositoryPath, CancellationToken.None).ConfigureAwait(false);
+            var paths = verified ?? await resolve(default).ConfigureAwait(false);
             var objectFormat = await GitRepositoryDiscovery.ReadObjectFormatAsync(
                 paths.GitDirectory, CancellationToken.None).ConfigureAwait(false);
             var stashes = await GitStashReader.ReadAsync(
                 paths.GitDirectory, objectFormat, CancellationToken.None).ConfigureAwait(false);
+            await resolve.RecheckAsync(paths, default).ConfigureAwait(false);
             return stashes.Select(stash => new RepositoryStashItem
             {
                 Selector = stash.Selector,

@@ -72,7 +72,7 @@ public sealed class GitSelectiveStashTests
         Assert.Throws<InvalidOperationException>(() =>
         {
             _ = service.ExecuteAsync(
-                "not-a-repository",
+                TestCheckout.At("not-a-repository"),
                 StashAction.Create,
                 selector: null,
                 message: null,
@@ -92,7 +92,7 @@ public sealed class GitSelectiveStashTests
         Assert.Throws<InvalidOperationException>(() =>
         {
             _ = service.ExecuteAsync(
-                "not-a-repository",
+                TestCheckout.At("not-a-repository"),
                 StashAction.Create,
                 selector: null,
                 message: null,
@@ -112,7 +112,7 @@ public sealed class GitSelectiveStashTests
         Assert.Throws<InvalidOperationException>(() =>
         {
             _ = service.ExecuteAsync(
-                "not-a-repository",
+                TestCheckout.At("not-a-repository"),
                 StashAction.Create,
                 selector: null,
                 message: null,
@@ -146,7 +146,7 @@ public sealed class GitSelectiveStashTests
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             new GitStashCommandService(new GitOperationService(new GitCliService())).ExecuteAsync(
-                missingPath,
+                TestCheckout.At(missingPath),
                 StashAction.Create,
                 selector: null,
                 message: "Selective stash",
@@ -159,13 +159,59 @@ public sealed class GitSelectiveStashTests
         Assert.False(Directory.Exists(missingPath));
     }
 
+    [Fact]
+    public async Task SelectedFileThatBecameADirectoryNeverStashesItsChildren()
+    {
+        using var repository = TemporaryGitRepository.Create();
+        File.WriteAllText(repository.TrackedPath, "keep this edit");
+        var folder = Directory.CreateDirectory(Path.Combine(repository.Path, "former-file"));
+        var child = Path.Combine(folder.FullName, "private.txt");
+        File.WriteAllText(child, "never selected");
+
+        var error = await Record.ExceptionAsync(() =>
+            CreateAsync(repository, ["tracked.txt", "former-file"], includeUntracked: true));
+
+        Assert.Equal("never selected", File.ReadAllText(child));
+        Assert.Equal("keep this edit", File.ReadAllText(repository.TrackedPath));
+        Assert.False(File.Exists(Path.Combine(repository.Path, ".git", "refs", "stash")));
+        Assert.Contains("directory", Assert.IsType<InvalidOperationException>(error).Message);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MissingFolderStillCannotCaptureDescendantsFromIndexOrHead(bool headOnly)
+    {
+        using var repository = TemporaryGitRepository.Create();
+        var folder = Directory.CreateDirectory(Path.Combine(repository.Path, "hidden"));
+        var file = Path.Combine(folder.FullName, "child");
+        File.WriteAllText(file, "hidden");
+        await RunGitAsync(repository, ["add", "hidden/child"]);
+        if (headOnly) await RunGitAsync(repository, ["commit", "-m", "tracked child"]);
+        File.Delete(file);
+        folder.Delete();
+        if (headOnly) await RunGitAsync(repository, ["add", "-A"]);
+        File.WriteAllText(repository.TrackedPath, "unrelated edit");
+        var index = Path.Combine(repository.Path, ".git", "index");
+        var before = File.ReadAllBytes(index);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            CreateAsync(repository, ["hidden", "tracked.txt"], includeUntracked: false));
+
+        Assert.Contains("hidden", error.Message);
+        Assert.Equal(before, File.ReadAllBytes(index));
+        Assert.False(Directory.Exists(folder.FullName));
+        Assert.Equal("unrelated edit", File.ReadAllText(repository.TrackedPath));
+        Assert.False(File.Exists(Path.Combine(repository.Path, ".git", "refs", "stash")));
+    }
+
     private static Task CreateAsync(
         TemporaryGitRepository repository,
         IReadOnlyList<string> paths,
         bool includeUntracked,
         CancellationToken cancellationToken = default) =>
         new GitStashCommandService(repository.GitOperationService).ExecuteAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             StashAction.Create,
             selector: null,
             message: "Selective stash",

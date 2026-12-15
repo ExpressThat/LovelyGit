@@ -1,5 +1,7 @@
 using CliWrap;
 using CliWrap.Buffered;
+using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
+using ExpressThat.LovelyGit.Services.Git.WorkingTree;
 
 namespace ExpressThat.LovelyGit.Services.Git.Cli;
 
@@ -11,6 +13,10 @@ internal sealed class GitOperationService
     {
         _gitCliService = gitCliService;
     }
+
+    internal Task ValidateStashSelectionAsync(
+        ResolveSavedCheckout resolve, GitRepositoryPaths paths, IReadOnlyList<string> files, CancellationToken token) =>
+        IndexFileSelection.ValidateAsync(_gitCliService, resolve, paths, files, IndexSelectionAction.Stash, token);
 
     internal Task<string> ReadTransferConfigAsync(string directory, CancellationToken token) =>
         _gitCliService.ReadTransferConfigAsync(directory, token);

@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser.Refs;
 using CliWrap;
 using ExpressThat.LovelyGit.Services.Git.Cli;
 using ExpressThat.LovelyGit.Services.Git.Branches;
@@ -18,8 +17,8 @@ internal sealed partial class GitStashCommandService
         _gitOperationService = gitOperationService;
     }
 
-    public Task ExecuteAsync(
-        string repositoryPath,
+    public Task<GitRepositoryPaths> ExecuteAsync(
+        ResolveSavedCheckout resolve,
         StashAction action,
         string? selector,
         string? message,
@@ -46,17 +45,16 @@ internal sealed partial class GitStashCommandService
         var arguments = action switch
         {
             StashAction.Create => BuildCreateArguments(message, includeUntracked, selectedPaths.Count > 0),
-            StashAction.Apply => BuildExistingArguments("apply", selector, restoreIndex, quiet: true),
-            StashAction.Pop => BuildExistingArguments("pop", selector, restoreIndex, quiet: true),
+            StashAction.Apply or StashAction.Pop => BuildExistingArguments("apply", selector, restoreIndex, quiet: true),
             StashAction.Drop => BuildExistingArguments("drop", selector, restoreIndex: false, quiet: true),
             _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
         };
 
-        return RunAsync(repositoryPath, action, arguments, selectedPaths, cancellationToken, expectedCommitHash);
+        return RunAsync(resolve, action, arguments, selectedPaths, cancellationToken, expectedCommitHash);
     }
 
     public Task StashChangesAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         string message,
         bool includeUntracked,
         CancellationToken cancellationToken)
@@ -67,7 +65,7 @@ internal sealed partial class GitStashCommandService
         }
 
         return ExecuteAsync(
-            repositoryPath,
+            resolve,
             StashAction.Create,
             selector: null,
             message,
@@ -79,28 +77,28 @@ internal sealed partial class GitStashCommandService
     }
 
     public Task ApplyStashAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         string selector,
         CancellationToken cancellationToken,
         string expectedCommitHash) =>
-        ExecuteAsync(repositoryPath, StashAction.Apply, NormalizeAlias(selector), null, false, false, false, null, cancellationToken, expectedCommitHash);
+        ExecuteAsync(resolve, StashAction.Apply, NormalizeAlias(selector), null, false, false, false, null, cancellationToken, expectedCommitHash);
 
     public Task PopStashAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         string selector,
         CancellationToken cancellationToken,
         string expectedCommitHash) =>
-        ExecuteAsync(repositoryPath, StashAction.Pop, NormalizeAlias(selector), null, false, false, false, null, cancellationToken, expectedCommitHash);
+        ExecuteAsync(resolve, StashAction.Pop, NormalizeAlias(selector), null, false, false, false, null, cancellationToken, expectedCommitHash);
 
     public Task DropStashAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         string selector,
         CancellationToken cancellationToken,
         string expectedCommitHash) =>
-        ExecuteAsync(repositoryPath, StashAction.Drop, NormalizeAlias(selector), null, false, false, false, null, cancellationToken, expectedCommitHash);
+        ExecuteAsync(resolve, StashAction.Drop, NormalizeAlias(selector), null, false, false, false, null, cancellationToken, expectedCommitHash);
 
-    public Task BranchFromStashAsync(
-        string repositoryPath,
+    public Task<GitRepositoryPaths> BranchFromStashAsync(
+        ResolveSavedCheckout resolve,
         string? selector,
         string? branchName,
         CancellationToken cancellationToken,
@@ -118,11 +116,11 @@ internal sealed partial class GitStashCommandService
             restoreIndex: false,
             quiet: false).ToList();
         arguments.Insert(2, normalizedBranchName);
-        return RunAsync(repositoryPath, StashAction.Branch, arguments, [], cancellationToken, expectedCommitHash);
+        return RunAsync(resolve, StashAction.Branch, arguments, [], cancellationToken, expectedCommitHash);
     }
 
-    private async Task RunAsync(
-        string repositoryPath,
+    private async Task<GitRepositoryPaths> RunAsync(
+        ResolveSavedCheckout resolve,
         StashAction action,
         IReadOnlyList<string> arguments,
         IReadOnlyList<string> selectedPaths,
@@ -130,31 +128,45 @@ internal sealed partial class GitStashCommandService
         string? expectedCommitHash)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var paths = await GitRepositoryDiscovery
-            .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
-            .ConfigureAwait(false);
+        var paths = await resolve(cancellationToken).ConfigureAwait(false);
         if (!_mutating.TryAdd(paths.GitDirectory, 0))
             throw new InvalidOperationException("Another stash operation is running. Wait and try again.");
         try
         {
-            if (action != StashAction.Create)
-            {
-                if (!GitObjectId.TryParse(expectedCommitHash, out var expected) ||
-                    !TryGetStashIndex(arguments[^1], out var index) ||
-                    !GitStashReview.Matches(paths.GitDirectory, index, expected, cancellationToken))
-                    throw new StashSelectionChangedException();
-                if (action == StashAction.Apply)
-                {
-                    // Apply accepts the immutable object ID. Pop, drop and branch need the reflog selector.
-                    arguments = [.. arguments.SkipLast(1), expected.Value];
-                }
-            }
-            await ExecuteGitAsync(paths, action, arguments, selectedPaths, cancellationToken).ConfigureAwait(false);
+            if (action == StashAction.Create)
+                await CreateAsync(resolve, paths, arguments, selectedPaths, cancellationToken).ConfigureAwait(false);
+            else
+                await RunReviewedAsync(resolve, paths, action, arguments, expectedCommitHash, cancellationToken)
+                    .ConfigureAwait(false);
+            return paths;
         }
         finally
         {
             _mutating.TryRemove(paths.GitDirectory, out _);
         }
+    }
+
+    private async Task CreateAsync(
+        ResolveSavedCheckout resolve, GitRepositoryPaths paths, IReadOnlyList<string> arguments,
+        IReadOnlyList<string> selectedPaths, CancellationToken token)
+    {
+        if (selectedPaths.Count > 0)
+            await _gitOperationService.ValidateStashSelectionAsync(resolve, paths, selectedPaths, token)
+                .ConfigureAwait(false);
+        else
+            await resolve.RecheckAsync(paths, token).ConfigureAwait(false);
+
+        // Git exits zero for an empty selection. A successful save appends to the reflog,
+        // even if an identical stash already has the same object ID.
+        var log = Path.Combine(paths.GitDirectory, "logs", "refs", "stash");
+        var before = new FileInfo(log);
+        var length = before.Exists ? before.Length : 0;
+        await ExecuteGitAsync(paths, StashAction.Create, arguments, selectedPaths, token).ConfigureAwait(false);
+        await resolve.RecheckAfterGitAsync(paths).ConfigureAwait(false);
+        var after = new FileInfo(log);
+        if (!after.Exists || after.Length <= length)
+            throw new InvalidOperationException(
+                "Could not verify a new stash. Check the stash list, selected files and whether untracked files are included.");
     }
 
     private async Task ExecuteGitAsync(

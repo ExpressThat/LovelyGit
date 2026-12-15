@@ -35,7 +35,8 @@ internal sealed partial class WorkingTreeIndexService
         var repository = await resolve(cancellationToken).ConfigureAwait(false);
         if (selected != null)
         {
-            await IndexFileSelection.ValidateAsync(_gitCliService, resolve, repository, selected, reverse, cancellationToken)
+            var action = reverse ? IndexSelectionAction.Unstage : IndexSelectionAction.Stage;
+            await IndexFileSelection.ValidateAsync(_gitCliService, resolve, repository, selected, action, cancellationToken)
                 .ConfigureAwait(false);
         }
 
