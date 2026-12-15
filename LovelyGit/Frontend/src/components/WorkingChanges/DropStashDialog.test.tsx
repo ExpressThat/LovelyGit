@@ -26,8 +26,11 @@ describe("DropStashDialog", () => {
 			/>,
 		);
 
+		expect(screen.getByText(target.message)).toBeVisible();
+		expect(screen.getByText(target.commitHash)).toBeVisible();
 		await userEvent.click(screen.getByRole("button", { name: "Delete stash" }));
 		expect(onConfirm).toHaveBeenCalledWith(target);
+		expect(onTargetChange).not.toHaveBeenCalled();
 
 		await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
 		expect(onTargetChange).toHaveBeenCalledWith(null);

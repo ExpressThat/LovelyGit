@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
-using ExpressThat.LovelyGit.Services.Data.Models;
 using ExpressThat.LovelyGit.Services.Data.Repositorys;
 using ExpressThat.LovelyGit.Services.Git.Stashes;
 using ExpressThat.LovelyGit.Services.Git.CommitGraph.Models;
@@ -38,21 +37,19 @@ internal sealed class StashCommandResolver : CommandResponder<StashCommandArgume
             return Failure(command, "RepositoryId is required.");
         }
 
-        KnownGitRepository foundRepo = await _knownRepositories.FindByIdAsync(arguments.RepositoryId);
-        if (foundRepo == null || string.IsNullOrWhiteSpace(foundRepo.Path))
-        {
-            return Failure(command, "Known repository not found.");
-        }
-
         try
         {
+            var foundRepo = await _knownRepositories.TryFindByIdAsync(arguments.RepositoryId);
+            if (foundRepo == null || string.IsNullOrWhiteSpace(foundRepo.Path))
+                return Failure(command, KnownGitRepositorysRepository.MissingRepositoryMessage);
             if (arguments.Action == StashAction.Branch)
             {
                 await _stashCommands.BranchFromStashAsync(
                     foundRepo.Path,
                     arguments.Selector,
                     arguments.BranchName,
-                    CancellationToken.None).ConfigureAwait(false);
+                    CancellationToken.None,
+                    arguments.ExpectedCommitHash).ConfigureAwait(false);
             }
             else
             {
@@ -65,9 +62,14 @@ internal sealed class StashCommandResolver : CommandResponder<StashCommandArgume
                     arguments.RestoreIndex,
                     arguments.SelectedOnly,
                     arguments.Paths,
-                    CancellationToken.None).ConfigureAwait(false);
+                    CancellationToken.None,
+                    arguments.ExpectedCommitHash).ConfigureAwait(false);
             }
-            return Success(command, await TryReadStashesAsync(foundRepo.Path).ConfigureAwait(false));
+            return Result(command, await TryReadStashesAsync(foundRepo.Path).ConfigureAwait(false), false);
+        }
+        catch (StashSelectionChangedException)
+        {
+            return Result(command, null, true);
         }
         catch (Exception ex)
         {
@@ -75,15 +77,16 @@ internal sealed class StashCommandResolver : CommandResponder<StashCommandArgume
         }
     }
 
-    private static CommandResponseBase Success(
+    private static CommandResponseBase Result(
         NativeCommand<StashCommandArguments> command,
-        List<RepositoryStashItem>? stashes) =>
+        List<RepositoryStashItem>? stashes,
+        bool selectionChanged) =>
         new CommandResponse<StashCommandResponse>
         {
             CommandUniqueId = command.CommandUniqueId,
             CommandType = command.CommandType,
             IsSuccess = true,
-            Result = new StashCommandResponse { Stashes = stashes },
+            Result = new StashCommandResponse { Stashes = stashes, SelectionChanged = selectionChanged },
         };
 
     internal static async Task<List<RepositoryStashItem>?> TryReadStashesAsync(string repositoryPath)

@@ -40,6 +40,25 @@ describe("StashInspectionFileList", () => {
 		expect(onSelect).toHaveBeenCalledWith(untracked);
 	});
 
+	it("names line changes and distinguishes binary files with unsafe display characters", () => {
+		const binary = inspectionFile("a\u202eb.png", "Added", "Tracked");
+		binary.file.isBinary = true;
+		const select = vi.fn();
+		render(
+			<StashInspectionFileList
+				files={[tracked, binary]}
+				onSelect={select}
+				selected={null}
+			/>,
+		);
+		expect(screen.getByTitle("tracked.txt")).toHaveAccessibleName(
+			/1 additions, 0 deletions/,
+		);
+		expect(screen.getByTitle("a[U+202E]b.png")).toHaveAccessibleName(/Binary/);
+		expect(screen.getByTitle("a[U+202E]b.png")).not.toHaveAccessibleName(
+			/additions/,
+		);
+	});
 	it("bounds a large stash while retaining its complete scroll range", () => {
 		const files = Array.from({ length: 2_000 }, (_, index) =>
 			inspectionFile(

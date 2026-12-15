@@ -63,6 +63,14 @@ The confirmation button stays disabled while LovelyGit checks the files. It read
 
 Git restores tracked files first. LovelyGit checks the untracked files again before asking Git to remove them. If the second step fails, the tracked files may already have been restored. Check **Working Changes** before retrying.
 
+### Review a saved stash
+
+Open **Ctrl+K** and choose **Manage Stashes**, or select **Stash** in working changes. Use **Inspect** to read a diff without changing any files. **Apply** keeps the saved entry. **Pop** removes it on success. **Branch** restores the work on a new branch from its original base.
+
+Stash numbers change when entries are added or removed. Check the message and commit ID before confirming **Delete stash**. LovelyGit checks the selected commit again before sending the command to Git. If the number now refers to different work, the action stops and the list refreshes. Select the intended stash again. Avoid editing the stash list from another client while Git is running.
+
+If the checkout goes offline, restore access and select **Reload saved stashes**. After a timeout, check the working tree and the stash list before repeating an action.
+
 ### Recover a missing repository
 
 If the open repository folder disappears, the tab shows **Repository unavailable**. When the folder returns to its saved path, LovelyGit rechecks it and reloads the graph, file changes and sync counts. If the whole drive or parent folder was offline, reconnect it and switch back to LovelyGit or select **Try again**.

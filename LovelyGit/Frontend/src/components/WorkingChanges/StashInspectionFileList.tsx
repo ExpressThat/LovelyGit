@@ -1,7 +1,9 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { type CSSProperties, useRef } from "react";
+import { CommitChangedFileStats } from "@/components/CommitDetails/CommitChangedFileStats";
 import { File, FilePlus2, FileX2 } from "@/components/icons/lovelyIcons";
 import { Button } from "@/components/ui/button";
+import { gitTextForDisplay } from "@/lib/gitTextDisplay";
 import type { StashInspectionFile } from "./useStashInspection";
 
 const ROW_HEIGHT = 48;
@@ -98,6 +100,7 @@ function stashFileButton(
 	key?: string,
 	style?: CSSProperties,
 ) {
+	const path = gitTextForDisplay(item.file.path);
 	return (
 		<Button
 			aria-current={selected === item ? "true" : undefined}
@@ -105,26 +108,21 @@ function stashFileButton(
 			key={key ?? `${item.source}:${item.file.status}:${item.file.path}`}
 			onClick={() => onSelect(item)}
 			style={style}
-			title={item.file.path}
+			title={path}
 			variant="ghost"
 		>
 			<FileStatus status={item.file.status} />
 			<span className="min-w-0 flex-1 text-left">
-				<span className="block truncate font-mono text-xs">
-					{item.file.path}
-				</span>
+				<span className="block truncate font-mono text-xs">{path}</span>
 				<span className="block text-[10px] uppercase text-muted-foreground">
 					{item.source} · {item.file.status}
 				</span>
 			</span>
-			<span className="shrink-0 font-mono text-[10px]">
-				<span className="text-emerald-600 dark:text-emerald-400">
-					+{item.file.additions}
-				</span>{" "}
-				<span className="text-red-600 dark:text-red-400">
-					-{item.file.deletions}
-				</span>
-			</span>
+			{item.file.isBinary ? (
+				<span className="text-muted-foreground text-xs">Binary</span>
+			) : (
+				<CommitChangedFileStats file={item.file} visible />
+			)}
 		</Button>
 	);
 }

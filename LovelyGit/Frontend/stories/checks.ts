@@ -59,3 +59,23 @@ export function parentOf(element: HTMLElement) {
 	if (!parent) throw new Error("Expected a mounted element with a parent");
 	return parent;
 }
+
+export async function expectZoomedDialogFits(dialog: HTMLElement) {
+	const doc = dialog.ownerDocument;
+	const view = doc.defaultView;
+	if (!view) throw new Error("The dialog must be attached to a window.");
+	const style = doc.documentElement.style;
+	const prior = style.zoom;
+	try {
+		style.zoom = "1.25";
+		await waitFor(async () => {
+			const bounds = dialog.getBoundingClientRect();
+			await expect(bounds.top).toBeGreaterThanOrEqual(0);
+			await expect(bounds.left).toBeGreaterThanOrEqual(0);
+			await expect(bounds.right).toBeLessThanOrEqual(view.innerWidth);
+			await expect(bounds.bottom).toBeLessThanOrEqual(view.innerHeight);
+		});
+	} finally {
+		style.zoom = prior;
+	}
+}

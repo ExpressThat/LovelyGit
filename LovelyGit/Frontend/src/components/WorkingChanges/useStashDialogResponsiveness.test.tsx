@@ -43,7 +43,7 @@ describe("useStashDialog responsiveness", () => {
 			releasePaint = resolve;
 		});
 		waitForPaint.mockReturnValueOnce(paint);
-		send.mockResolvedValueOnce(undefined);
+		send.mockResolvedValueOnce({ selectionChanged: false, stashes: [] });
 		const { result } = renderHook(() => useStashDialog("repo", vi.fn()));
 		let pending!: Promise<void>;
 

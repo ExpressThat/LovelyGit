@@ -88,7 +88,7 @@ describe("StashInspectionDialog", () => {
 			"title",
 			"checkpoint · Read-only",
 		);
-		expect(screen.getByText("1 files")).toBeVisible();
+		expect(screen.getByText("1 file")).toBeVisible();
 		await user.click(screen.getByRole("button", { name: "Select src/app.ts" }));
 		await waitFor(() =>
 			expect(screen.getByText("Diff stash-commit:src/app.ts")).toBeVisible(),
@@ -127,6 +127,33 @@ describe("StashInspectionDialog", () => {
 		);
 	});
 
+	it.each([
+		false,
+		true,
+	])("only labels nonempty untracked snapshots (has files %s)", (hasFiles) => {
+		const untracked = {
+			...details(),
+			changedFiles: hasFiles ? [changedFile] : [],
+		};
+		inspect.mockReturnValue({
+			retry,
+			state: {
+				status: "loaded",
+				tracked: details(),
+				untracked,
+				files: [{ commitHash: "stash", file: changedFile, source: "Tracked" }],
+			},
+		});
+		render(
+			<StashInspectionDialog
+				onClose={vi.fn()}
+				repositoryId="repo"
+				stash={stash}
+			/>,
+		);
+		if (hasFiles) expect(screen.getByText("Includes untracked")).toBeVisible();
+		else expect(screen.queryByText("Includes untracked")).toBeNull();
+	});
 	it("keeps an inspection failure retryable without closing the stash", async () => {
 		const user = userEvent.setup();
 		inspect.mockReturnValue({
@@ -141,7 +168,9 @@ describe("StashInspectionDialog", () => {
 			/>,
 		);
 
-		expect(screen.getByText("Pack object unavailable")).toBeVisible();
+		expect(screen.getByRole("alert")).toHaveTextContent(
+			"Pack object unavailable",
+		);
 		await user.click(screen.getByRole("button", { name: "Retry" }));
 		expect(retry).toHaveBeenCalledOnce();
 	});

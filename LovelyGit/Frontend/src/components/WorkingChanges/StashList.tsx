@@ -6,6 +6,7 @@ export function StashList({
 	busyAction,
 	isLoading,
 	loadError,
+	notice,
 	onApply,
 	onBranch,
 	onDrop,
@@ -16,6 +17,7 @@ export function StashList({
 	busyAction: StashAction | null;
 	isLoading: boolean;
 	loadError: string | null;
+	notice?: string | null;
 	onApply: (stash: RepositoryStashItem) => void;
 	onBranch: (stash: RepositoryStashItem) => void;
 	onDrop: (stash: RepositoryStashItem) => void;
@@ -26,30 +28,46 @@ export function StashList({
 	if (isLoading) return <StashLoading />;
 	if (loadError) {
 		return (
-			<p className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+			<p
+				role="alert"
+				className="overflow-auto rounded-md border border-destructive/40 bg-card p-3 text-sm text-foreground [overflow-wrap:anywhere]"
+			>
 				{loadError}
 			</p>
 		);
 	}
-	if (stashes.length === 0) return <StashEmpty />;
 	return (
-		<StashVirtualList
-			busyAction={busyAction}
-			onApply={onApply}
-			onBranch={onBranch}
-			onDrop={onDrop}
-			onInspect={onInspect}
-			onPop={onPop}
-			stashes={stashes}
-		/>
+		<div className="flex min-h-0 flex-col">
+			{notice && (
+				<p
+					role="alert"
+					className="mb-2 rounded-md border bg-muted p-2 text-foreground text-sm"
+				>
+					{notice}
+				</p>
+			)}
+			{stashes.length === 0 ? (
+				<StashEmpty />
+			) : (
+				<StashVirtualList
+					busyAction={busyAction}
+					onApply={onApply}
+					onBranch={onBranch}
+					onDrop={onDrop}
+					onInspect={onInspect}
+					onPop={onPop}
+					stashes={stashes}
+				/>
+			)}
+		</div>
 	);
 }
 
 function StashLoading() {
 	return (
 		<div aria-label="Loading stashes" className="grid gap-2" role="status">
-			<div className="h-24 animate-pulse rounded-lg bg-muted" />
-			<div className="h-24 animate-pulse rounded-lg bg-muted" />
+			<div className="h-24 motion-safe:animate-pulse rounded-lg bg-muted" />
+			<div className="h-24 motion-safe:animate-pulse rounded-lg bg-muted" />
 		</div>
 	);
 }

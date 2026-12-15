@@ -1,16 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import {
-	CommitRefKind,
-	type RepositoryStashItem,
-	StashAction,
-} from "@/generated/types";
+import { useLayoutEffect, useRef, useState } from "react";
+import { type RepositoryStashItem, StashAction } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
 import { gitMutationTimeoutMs } from "@/lib/gitMutationTimeout";
-import {
-	invalidateRepositoryRefs,
-	loadRepositoryRefs,
-} from "@/lib/repositoryRefsCache";
-import { toast } from "@/lib/toast";
+import { invalidateRepositoryRefs } from "@/lib/repositoryRefsCache";
+import { type ToastId, toast } from "@/lib/toast";
+import { useStashEntries } from "./useStashEntries";
 import { waitForWorkingTreePaint } from "./WorkingTreePaintBoundary";
 
 export function useStashDialog(
@@ -29,7 +23,7 @@ export function useStashDialog(
 	) => void,
 ) {
 	const [busyAction, setBusyAction] = useState<StashAction | null>(null);
-	const [branchNames, setBranchNames] = useState<string[]>([]);
+
 	const [branchTarget, setBranchTarget] = useState<RepositoryStashItem | null>(
 		null,
 	);
@@ -37,60 +31,60 @@ export function useStashDialog(
 		null,
 	);
 	const [includeUntracked, setIncludeUntracked] = useState(true);
-	const [isLoading, setIsLoading] = useState(false);
-	const [loadError, setLoadError] = useState<string | null>(null);
-	const loadRequestId = useRef(0);
+
 	const [message, setMessage] = useState("");
 	const [internalOpen, setInternalOpen] = useState(false);
 	const open = controlled?.open ?? internalOpen;
 	const setOpen = controlled?.onOpenChange ?? setInternalOpen;
 	const [restoreIndex, setRestoreIndex] = useState(true);
-	const [stashes, setStashes] = useState<RepositoryStashItem[]>([]);
 
-	const loadStashes = useCallback(
-		async (forceRefresh = false) => {
-			const requestId = ++loadRequestId.current;
-			setIsLoading(true);
-			setLoadError(null);
-			try {
-				const response = await loadRepositoryRefs(repositoryId, forceRefresh);
-				if (requestId !== loadRequestId.current) return null;
-				setStashes(response.stashes);
-				setBranchNames(
-					(response.refs ?? [])
-						.filter((item) => item.kind === CommitRefKind.Local)
-						.map((item) => item.name),
-				);
-				return response.stashes;
-			} catch (error) {
-				if (requestId !== loadRequestId.current) return null;
-				setLoadError(
-					error instanceof Error ? error.message : "Failed to load stashes.",
-				);
-			} finally {
-				if (requestId === loadRequestId.current) setIsLoading(false);
-			}
-			return null;
-		},
-		[repositoryId],
-	);
+	const { branchNames, isLoading, loadError, loadStashes, replace, stashes } =
+		useStashEntries(repositoryId, open);
+	const [notice, setNotice] = useState<string | null>(null);
+	const pending = useRef<ToastId | null>(null);
+	const active = useRef<string | null>(repositoryId);
+	useLayoutEffect(() => {
+		active.current = repositoryId;
+		setDropTarget(null);
+		setBranchTarget(null);
+		setMessage("");
+		setNotice(null);
+		setBusyAction(null);
+		return () => {
+			active.current = null;
+			if (pending.current !== null) toast.dismiss(pending.current);
+			pending.current = null;
+		};
+	}, [repositoryId]);
 
-	useEffect(() => {
-		if (open) void loadStashes();
-	}, [open, loadStashes]);
+	const reload = async () => {
+		if (pending.current !== null || active.current !== repositoryId) return;
+		setNotice(null);
+		await loadStashes(true);
+	};
 
 	const runAction = async (
 		action: StashAction,
 		stash?: RepositoryStashItem,
 		branchName?: string,
 	) => {
-		if (busyAction) return;
+		if (
+			pending.current !== null ||
+			active.current !== repositoryId ||
+			(action !== StashAction.Create && (!stash || isLoading || loadError))
+		)
+			return;
 		const stashCountBefore = stashes.length;
+		setNotice(null);
 		setBusyAction(action);
 		const actionLabel = stashActionLabel(action);
 		const toastId = toast.loading(`${actionLabel} in progress`);
+		pending.current = toastId;
+		const current = () =>
+			active.current === repositoryId && pending.current === toastId;
 		try {
 			await waitForWorkingTreePaint();
+			if (!current()) return;
 			const response = await sendRequestWithResponse(
 				{
 					arguments: {
@@ -105,48 +99,76 @@ export function useStashDialog(
 						restoreIndex,
 						selectedOnly: action === StashAction.Create && createSelectedOnly,
 						selector: stash?.selector ?? null,
+						expectedCommitHash: stash?.commitHash ?? null,
 					},
 					commandType: "ManageStash",
 				},
 				{ timeoutMs: gitMutationTimeoutMs },
 			);
+			invalidateRepositoryRefs(repositoryId);
+			if (!current()) return;
+			if (response?.selectionChanged) {
+				setDropTarget(null);
+				setBranchTarget(null);
+				const warning =
+					"The stash list changed. No action was taken. Review the latest entries and select the stash again.";
+				setNotice(warning);
+				toast.error(warning, { id: toastId });
+				await loadStashes(true);
+				return;
+			}
 			if (action === StashAction.Create) setMessage("");
 			if (action === StashAction.Branch) setBranchTarget(null);
 			setDropTarget(null);
 			if (response?.stashes) {
-				loadRequestId.current += 1;
-				invalidateRepositoryRefs(repositoryId);
-				setLoadError(null);
-				setIsLoading(false);
-				setStashes(response.stashes);
+				replace(response.stashes);
 			} else if (action === StashAction.Create) {
 				const refreshed = await loadStashes(true);
-				if (refreshed && refreshed.length <= stashCountBefore) {
+				if (current() && refreshed && refreshed.length <= stashCountBefore) {
 					await waitForWorkingTreePaint();
-					await loadStashes(true);
+					if (current()) await loadStashes(true);
 				}
-			} else if (stash && action !== StashAction.Apply) {
-				invalidateRepositoryRefs(repositoryId);
-				setStashes((current) =>
-					current.filter((item) => item.selector !== stash.selector),
-				);
+			} else if (action !== StashAction.Apply) {
+				await loadStashes(true);
 			}
-			if (action === StashAction.Create) {
-				onCreateSuccess?.(createSelectedOnly, createPaths, includeUntracked);
-			}
-			if (action === StashAction.Create || action === StashAction.Branch) {
-				reconcileWithoutBlocking(onRepositoryChanged);
-			} else {
-				await onRepositoryChanged();
-			}
+			if (!current()) return;
 			toast.success(`${actionLabel} complete`, { id: toastId });
+			try {
+				if (action === StashAction.Create)
+					onCreateSuccess?.(createSelectedOnly, createPaths, includeUntracked);
+				if (action === StashAction.Create || action === StashAction.Branch)
+					reconcileWithoutBlocking(onRepositoryChanged);
+				else await onRepositoryChanged();
+			} catch {
+				if (current())
+					setNotice(
+						"The stash action completed, but the workspace could not refresh.",
+					);
+			}
 		} catch (error) {
+			if (!current()) return;
+			if (
+				error instanceof Error &&
+				error.message.startsWith("Timed out waiting for 'ManageStash'")
+			) {
+				const warning =
+					"Git may still be running. Check the repository and reload the stash list before trying again.";
+				invalidateRepositoryRefs(repositoryId);
+				replace([], warning);
+				setBranchTarget(null);
+				setDropTarget(null);
+				toast.error(warning, { id: toastId });
+				return;
+			}
 			toast.error(
 				error instanceof Error ? error.message : `${actionLabel} failed.`,
 				{ id: toastId },
 			);
 		} finally {
-			setBusyAction(null);
+			if (current()) {
+				pending.current = null;
+				setBusyAction(null);
+			}
 		}
 	};
 
@@ -159,6 +181,8 @@ export function useStashDialog(
 		isLoading,
 		loadError,
 		message,
+		notice,
+		reload,
 		open,
 		restoreIndex,
 		runAction,

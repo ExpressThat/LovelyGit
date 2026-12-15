@@ -80,7 +80,7 @@ describe("useStashDialog", () => {
 			id: "stash-toast",
 		});
 
-		send.mockResolvedValueOnce(undefined);
+		send.mockResolvedValueOnce({ selectionChanged: false, stashes: [] });
 		await act(() => result.current.runAction(StashAction.Drop, stash));
 
 		expect(result.current.dropTarget).toBeNull();
@@ -178,7 +178,7 @@ describe("useStashDialog", () => {
 			expect.any(Object),
 		);
 
-		send.mockResolvedValueOnce(undefined);
+		send.mockResolvedValueOnce({ selectionChanged: false, stashes: [] });
 		await act(() =>
 			result.current.runAction(StashAction.Branch, stash, "recover/work"),
 		);

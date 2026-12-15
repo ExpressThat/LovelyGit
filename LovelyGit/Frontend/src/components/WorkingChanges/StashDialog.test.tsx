@@ -53,6 +53,26 @@ describe("StashDialog selective scope", () => {
 		).toHaveAttribute("aria-pressed", "true");
 	});
 
+	it("reloads the saved entries after the checkout returns", async () => {
+		send
+			.mockRejectedValueOnce(new Error("Drive offline"))
+			.mockResolvedValueOnce({ refs: [], stashes: [stash] });
+		const user = userEvent.setup();
+		render(<Subject selectedPaths={[]} />);
+		await user.click(screen.getByRole("button", { name: "Stash" }));
+		expect(await screen.findByRole("alert")).toHaveTextContent("Drive offline");
+		expect(
+			screen.getByRole("button", { name: "Stash changes" }),
+		).toBeDisabled();
+		await user.click(
+			screen.getByRole("button", { name: "Reload saved stashes" }),
+		);
+		expect(
+			await screen.findByRole("button", { name: "Delete stash@{0}" }),
+		).toBeEnabled();
+		expect(screen.getByRole("button", { name: "Stash changes" })).toBeEnabled();
+		expect(screen.queryByRole("alert")).toBeNull();
+	});
 	it("hands off from the stash manager to branch recovery", async () => {
 		send.mockResolvedValueOnce({ refs: [], stashes: [stash] });
 		render(<Subject selectedPaths={[]} />);

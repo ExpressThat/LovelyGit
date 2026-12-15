@@ -14,6 +14,30 @@ const stash: RepositoryStashItem = {
 };
 
 describe("StashList", () => {
+	it("keeps the warning beside the fresh list without replaying an action", () => {
+		const drop = vi.fn();
+		render(
+			<StashList
+				notice="The stash list changed."
+				busyAction={null}
+				isLoading={false}
+				loadError={null}
+				onDrop={drop}
+				onBranch={vi.fn()}
+				onApply={vi.fn()}
+				onInspect={vi.fn()}
+				onPop={vi.fn()}
+				stashes={[stash]}
+			/>,
+		);
+		expect(screen.getByRole("alert")).toHaveTextContent(
+			"The stash list changed.",
+		);
+		expect(
+			screen.getByRole("button", { name: "Delete stash@{0}" }),
+		).toBeEnabled();
+		expect(drop).not.toHaveBeenCalled();
+	});
 	it("bounds rendering for large stash reflogs", () => {
 		const stashes = Array.from({ length: 500 }, (_, index) => ({
 			...stash,

@@ -5,10 +5,10 @@ import type {
 	NativeSubscriber,
 } from "@/lib/nativeMessaging/types";
 import { status as syncStatus } from "@/test/remoteSync";
-import { commit, repositoryRefs } from "../stories/fixtures/commit";
 import { graphResponse } from "../stories/fixtures/graph";
 import { bisectRequest } from "./bisectFixture";
 import { operationRequest } from "./operationFixture";
+import { inspectionDetails, manageStash, stashRefs } from "./stashFixture";
 
 export const slowCommitRepositoryId = "39c07fab-a19f-4c16-964c-355a5fe828aa";
 
@@ -121,11 +121,13 @@ export async function requestNativeMessage(
 		case "CommitGraph":
 			return historySource();
 		case "GetCommitDetails":
-			return commit;
+			return inspectionDetails(body);
 		case "GetRemoteSyncStatus":
 			return syncStatus(0, incoming);
 		case "GetRepositoryRefs":
-			return repositoryRefs;
+			return stashRefs(body);
+		case "ManageStash":
+			return manageStash(body);
 		case "KnownGitRepositorys":
 			return {
 				repositories: [sampleRepository],

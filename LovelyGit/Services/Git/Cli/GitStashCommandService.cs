@@ -1,4 +1,5 @@
-using System.Text.RegularExpressions;
+using System.Collections.Concurrent;
+using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser.Refs;
 using CliWrap;
 using ExpressThat.LovelyGit.Services.Git.Cli;
 using ExpressThat.LovelyGit.Services.Git.Branches;
@@ -9,6 +10,7 @@ namespace ExpressThat.LovelyGit.Services.Git.Stashes;
 
 internal sealed partial class GitStashCommandService
 {
+    private readonly ConcurrentDictionary<string, byte> _mutating = new(StringComparer.OrdinalIgnoreCase);
     private readonly GitOperationService _gitOperationService;
 
     public GitStashCommandService(GitOperationService gitOperationService)
@@ -25,7 +27,8 @@ internal sealed partial class GitStashCommandService
         bool restoreIndex,
         bool selectedOnly,
         IReadOnlyList<string>? paths,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? expectedCommitHash = null)
     {
         if (action != StashAction.Create && (selectedOnly || paths is { Count: > 0 }))
         {
@@ -49,7 +52,7 @@ internal sealed partial class GitStashCommandService
             _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
         };
 
-        return RunAsync(repositoryPath, action, arguments, selectedPaths, cancellationToken);
+        return RunAsync(repositoryPath, action, arguments, selectedPaths, cancellationToken, expectedCommitHash);
     }
 
     public Task StashChangesAsync(
@@ -78,26 +81,30 @@ internal sealed partial class GitStashCommandService
     public Task ApplyStashAsync(
         string repositoryPath,
         string selector,
-        CancellationToken cancellationToken) =>
-        ExecuteAsync(repositoryPath, StashAction.Apply, NormalizeAlias(selector), null, false, false, false, null, cancellationToken);
+        CancellationToken cancellationToken,
+        string expectedCommitHash) =>
+        ExecuteAsync(repositoryPath, StashAction.Apply, NormalizeAlias(selector), null, false, false, false, null, cancellationToken, expectedCommitHash);
 
     public Task PopStashAsync(
         string repositoryPath,
         string selector,
-        CancellationToken cancellationToken) =>
-        ExecuteAsync(repositoryPath, StashAction.Pop, NormalizeAlias(selector), null, false, false, false, null, cancellationToken);
+        CancellationToken cancellationToken,
+        string expectedCommitHash) =>
+        ExecuteAsync(repositoryPath, StashAction.Pop, NormalizeAlias(selector), null, false, false, false, null, cancellationToken, expectedCommitHash);
 
     public Task DropStashAsync(
         string repositoryPath,
         string selector,
-        CancellationToken cancellationToken) =>
-        ExecuteAsync(repositoryPath, StashAction.Drop, NormalizeAlias(selector), null, false, false, false, null, cancellationToken);
+        CancellationToken cancellationToken,
+        string expectedCommitHash) =>
+        ExecuteAsync(repositoryPath, StashAction.Drop, NormalizeAlias(selector), null, false, false, false, null, cancellationToken, expectedCommitHash);
 
     public Task BranchFromStashAsync(
         string repositoryPath,
         string? selector,
         string? branchName,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? expectedCommitHash = null)
     {
         var normalizedBranchName = branchName?.Trim() ?? string.Empty;
         if (!GitBranchNameValidator.IsValidBranchName(normalizedBranchName))
@@ -111,7 +118,7 @@ internal sealed partial class GitStashCommandService
             restoreIndex: false,
             quiet: false).ToList();
         arguments.Insert(2, normalizedBranchName);
-        return RunAsync(repositoryPath, StashAction.Branch, arguments, [], cancellationToken);
+        return RunAsync(repositoryPath, StashAction.Branch, arguments, [], cancellationToken, expectedCommitHash);
     }
 
     private async Task RunAsync(
@@ -119,12 +126,44 @@ internal sealed partial class GitStashCommandService
         StashAction action,
         IReadOnlyList<string> arguments,
         IReadOnlyList<string> selectedPaths,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? expectedCommitHash)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var paths = await GitRepositoryDiscovery
             .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
             .ConfigureAwait(false);
+        if (!_mutating.TryAdd(paths.GitDirectory, 0))
+            throw new InvalidOperationException("Another stash operation is running. Wait and try again.");
+        try
+        {
+            if (action != StashAction.Create)
+            {
+                if (!GitObjectId.TryParse(expectedCommitHash, out var expected) ||
+                    !TryGetStashIndex(arguments[^1], out var index) ||
+                    !GitStashReview.Matches(paths.GitDirectory, index, expected, cancellationToken))
+                    throw new StashSelectionChangedException();
+                if (action == StashAction.Apply)
+                {
+                    // Apply accepts the immutable object ID. Pop, drop and branch need the reflog selector.
+                    arguments = [.. arguments.SkipLast(1), expected.Value];
+                }
+            }
+            await ExecuteGitAsync(paths, action, arguments, selectedPaths, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _mutating.TryRemove(paths.GitDirectory, out _);
+        }
+    }
+
+    private async Task ExecuteGitAsync(
+        GitRepositoryPaths paths,
+        StashAction action,
+        IReadOnlyList<string> arguments,
+        IReadOnlyList<string> selectedPaths,
+        CancellationToken cancellationToken)
+    {
         var recoveryHint = action is StashAction.Apply or StashAction.Pop or StashAction.Branch
             ? "Resolve any conflicts in the working tree, then continue from there."
             : null;
@@ -148,72 +187,7 @@ internal sealed partial class GitStashCommandService
                 GitPathspecs.WriteNullTerminatedAsync(stream, selectedPaths, token)),
             cancellationToken).ConfigureAwait(false);
     }
-
-    private static IReadOnlyList<string> BuildCreateArguments(
-        string? message,
-        bool includeUntracked,
-        bool hasSelectedPaths)
-    {
-        var arguments = new List<string>();
-        if (hasSelectedPaths)
-        {
-            arguments.Add("--literal-pathspecs");
-        }
-
-        arguments.Add("stash");
-        arguments.Add("push");
-        if (includeUntracked)
-        {
-            arguments.Add("--include-untracked");
-        }
-
-        if (!string.IsNullOrWhiteSpace(message))
-        {
-            arguments.Add("--message");
-            arguments.Add(message.Trim());
-        }
-
-        if (hasSelectedPaths)
-        {
-            arguments.Add("--pathspec-from-file=-");
-            arguments.Add("--pathspec-file-nul");
-        }
-
-        return arguments;
-    }
-
-    internal static IReadOnlyList<string> BuildExistingArguments(
-        string operation,
-        string? selector,
-        bool restoreIndex,
-        bool quiet)
-    {
-        var normalizedSelector = selector?.Trim() ?? string.Empty;
-        if (!StashSelectorRegex().IsMatch(normalizedSelector))
-        {
-            throw new ArgumentException("Stash selector is not valid.", nameof(selector));
-        }
-
-        var arguments = new List<string> { "stash", operation };
-        if (quiet)
-        {
-            arguments.Add("--quiet");
-        }
-
-        if (restoreIndex)
-        {
-            arguments.Add("--index");
-        }
-
-        arguments.Add(normalizedSelector);
-        return arguments;
-    }
-
-    [GeneratedRegex("^stash@\\{[0-9]+\\}$", RegexOptions.CultureInvariant)]
-    private static partial Regex StashSelectorRegex();
-
-    private static string NormalizeAlias(string selector) =>
-        selector.Trim().Equals("stash", StringComparison.Ordinal)
-            ? "stash@{0}"
-            : selector;
 }
+
+internal sealed class StashSelectionChangedException()
+    : InvalidOperationException("The stash list changed. Review the latest entries and select the stash again.");

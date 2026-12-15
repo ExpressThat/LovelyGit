@@ -93,7 +93,7 @@ public sealed class GitStashCommandServiceTests
         var stashService = new GitStashCommandService(repository.GitOperationService);
         await CreateTrackedStashAsync(repository, stashService);
 
-        await stashService.ApplyStashAsync(repository.Path, "stash", CancellationToken.None);
+        await stashService.ApplyStashAsync(repository.Path, "stash", CancellationToken.None, TopHash(repository));
 
         Assert.Contains("changed", await File.ReadAllTextAsync(repository.TrackedPath));
         Assert.Contains("LovelyGit action stash", await StashListAsync(repository));
@@ -106,7 +106,7 @@ public sealed class GitStashCommandServiceTests
         var stashService = new GitStashCommandService(repository.GitOperationService);
         await CreateTrackedStashAsync(repository, stashService);
 
-        await stashService.PopStashAsync(repository.Path, "stash", CancellationToken.None);
+        await stashService.PopStashAsync(repository.Path, "stash", CancellationToken.None, TopHash(repository));
 
         Assert.Contains("changed", await File.ReadAllTextAsync(repository.TrackedPath));
         Assert.Equal(string.Empty, (await StashListAsync(repository)).Trim());
@@ -119,7 +119,7 @@ public sealed class GitStashCommandServiceTests
         var stashService = new GitStashCommandService(repository.GitOperationService);
         await CreateTrackedStashAsync(repository, stashService);
 
-        await stashService.DropStashAsync(repository.Path, "stash", CancellationToken.None);
+        await stashService.DropStashAsync(repository.Path, "stash", CancellationToken.None, TopHash(repository));
 
         Assert.Equal(string.Empty, (await StashListAsync(repository)).Trim());
         Assert.DoesNotContain("changed", await File.ReadAllTextAsync(repository.TrackedPath));
@@ -138,7 +138,8 @@ public sealed class GitStashCommandServiceTests
             repository.Path,
             "stash@{0}",
             "recover/stashed-work",
-            CancellationToken.None);
+            CancellationToken.None,
+            TopHash(repository));
 
         var branch = await RunGitAsync(repository, ["branch", "--show-current"]);
         Assert.Equal("recover/stashed-work", branch.StandardOutput.Trim());
@@ -160,7 +161,8 @@ public sealed class GitStashCommandServiceTests
                 repository.Path,
                 "stash@{0}",
                 originalBranch,
-                CancellationToken.None));
+                CancellationToken.None,
+                TopHash(repository)));
 
         var currentBranch = (await RunGitAsync(repository, ["branch", "--show-current"]))
             .StandardOutput.Trim();
@@ -200,6 +202,9 @@ public sealed class GitStashCommandServiceTests
             directory.Delete(recursive: true);
         }
     }
+
+    private static string TopHash(TemporaryGitRepository repository) =>
+        File.ReadAllText(Path.Combine(repository.Path, ".git", "refs", "stash")).Trim();
 
     private static async Task CreateTrackedStashAsync(
         TemporaryGitRepository repository,

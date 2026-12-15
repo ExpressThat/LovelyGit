@@ -38,6 +38,31 @@ public sealed class GitStashReaderPerformanceTests(ITestOutputHelper output)
         }
     }
 
+    [Fact]
+    public async Task ReviewRecentStashDoesNotHydrateTheList()
+    {
+        var directory = Directory.CreateTempSubdirectory("lovelygit-stash-selection-");
+        try
+        {
+            await WriteReflogAsync(directory.FullName, 100_000);
+            var expected = GitObjectId.Parse(new string('2', 40));
+            var before = GC.GetTotalAllocatedBytes(true);
+            var started = Stopwatch.GetTimestamp();
+
+            var matches = GitStashReview.Matches(directory.FullName, 1, expected, CancellationToken.None);
+
+            var elapsed = Stopwatch.GetElapsedTime(started);
+            var allocated = GC.GetTotalAllocatedBytes(true) - before;
+            output.WriteLine($"ReviewMs={elapsed.TotalMilliseconds:F2}; AllocatedBytes={allocated:N0}");
+            Assert.True(matches);
+            Assert.True(allocated < 250_000, $"Review allocated {allocated:N0} bytes.");
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
     private static async Task WriteReflogAsync(string gitDirectory, int count)
     {
         var directory = Directory.CreateDirectory(Path.Combine(gitDirectory, "logs", "refs"));

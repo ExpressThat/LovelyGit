@@ -13,6 +13,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { type RepositoryStashItem, StashAction } from "@/generated/types";
 
+import { gitTextForDisplay } from "@/lib/gitTextDisplay";
+
 export function DropStashDialog({
 	busyAction,
 	finalFocus,
@@ -36,7 +38,7 @@ export function DropStashDialog({
 		>
 			<AlertDialogContent finalFocus={finalFocus}>
 				<AlertDialogHeader>
-					<AlertDialogMedia className="bg-destructive/10 text-destructive">
+					<AlertDialogMedia className="bg-destructive/10 text-foreground">
 						<Trash2 aria-hidden="true" />
 					</AlertDialogMedia>
 					<AlertDialogTitle>Delete this stash?</AlertDialogTitle>
@@ -45,11 +47,25 @@ export function DropStashDialog({
 						reflog.
 					</AlertDialogDescription>
 				</AlertDialogHeader>
+				{target && (
+					<div className="min-w-0 rounded-md border bg-card p-3">
+						<p className="max-h-28 overflow-y-auto text-sm [overflow-wrap:anywhere]">
+							{gitTextForDisplay(target.message || "Stashed working changes")}
+						</p>
+						<p className="mt-1 break-all font-mono text-muted-foreground text-xs">
+							{target.commitHash}
+						</p>
+					</div>
+				)}
 				<AlertDialogFooter>
 					<AlertDialogCancel disabled={dropping}>Cancel</AlertDialogCancel>
 					<AlertDialogAction
 						disabled={!target || dropping}
-						onClick={() => target && onConfirm(target)}
+						onClick={(event) => {
+							event.preventDefault();
+							if (target) onConfirm(target);
+						}}
+						className="text-foreground"
 						variant="destructive"
 					>
 						Delete stash
