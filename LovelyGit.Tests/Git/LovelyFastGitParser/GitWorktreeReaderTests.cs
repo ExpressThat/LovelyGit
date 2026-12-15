@@ -7,6 +7,23 @@ namespace LovelyGit.Tests.Git.LovelyFastGitParser;
 
 public sealed class GitWorktreeReaderTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AbsoluteBacklinksPreserveUnicodeAndNormalizeGitSeparators(bool longPath)
+    {
+        using var root = TemporaryDirectory.Create("lovelygit-unicode-worktrees-");
+        var git = Path.Combine(root.Path, ".git");
+        var admin = Directory.CreateDirectory(Path.Combine(git, "worktrees", "review"));
+        var linked = Path.Combine(root.Path, "démo 東京 🔧");
+        var padding = longPath ? new string(' ', 5_000) : string.Empty;
+        var pointer = Path.Combine(linked, ".git").Replace('\\', '/');
+        File.WriteAllText(Path.Combine(admin.FullName, "gitdir"), padding + pointer + "\r\n", Encoding.UTF8);
+        var worktrees = await GitWorktreeReader.ReadAsync(git, root.Path, CancellationToken.None);
+
+        Assert.Equal(linked, Assert.Single(worktrees, row => !row.IsCurrent).Path);
+    }
+
     [Fact]
     public async Task RelativeBacklinkUsesTheAdministrativeFolderAndPreservesDetachedHead()
     {

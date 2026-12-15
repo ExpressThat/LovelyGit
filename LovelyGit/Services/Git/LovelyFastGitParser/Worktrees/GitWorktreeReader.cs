@@ -154,15 +154,19 @@ internal static class GitWorktreeReader
         CancellationToken cancellationToken)
     {
         var gitDirPath = Path.Combine(adminDirectory, "gitdir");
-        var gitFilePath = ReadTrimmed(gitDirPath, cancellationToken);
+        if (!File.Exists(gitDirPath)) return string.Empty;
+        return ReadExistingTrimmed(gitDirPath, cancellationToken, adminDirectory);
+    }
+
+    private static string ResolveBacklink(ReadOnlySpan<char> gitFilePath, string adminDirectory)
+    {
         if (gitFilePath.Length == 0) return string.Empty;
         // Git's relative worktree links are relative to the file containing
         // each pointer, in both directions.
-        if (!Path.IsPathFullyQualified(gitFilePath))
-        {
-            gitFilePath = Path.GetFullPath(gitFilePath, Path.GetFullPath(adminDirectory));
-        }
-        return Path.GetDirectoryName(gitFilePath) ?? string.Empty;
+        if (Path.IsPathFullyQualified(gitFilePath))
+            return Path.GetDirectoryName(gitFilePath).ToString();
+        var resolved = Path.GetFullPath(gitFilePath.ToString(), Path.GetFullPath(adminDirectory));
+        return Path.GetDirectoryName(resolved) ?? string.Empty;
     }
 
     private static string ReadTrimmed(string path, CancellationToken cancellationToken)
@@ -173,7 +177,8 @@ internal static class GitWorktreeReader
 
     private static string ReadExistingTrimmed(
         string path,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? backlinkDirectory = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         Span<byte> buffer = stackalloc byte[4 * 1024];
@@ -189,9 +194,14 @@ internal static class GitWorktreeReader
         {
             var text = File.ReadAllText(path).Trim();
             cancellationToken.ThrowIfCancellationRequested();
-            return text;
+            return backlinkDirectory == null ? text : ResolveBacklink(text, backlinkDirectory);
         }
-        return Encoding.UTF8.GetString(TrimUtf8(buffer[..length]));
+        var bytes = TrimUtf8(buffer[..length]);
+        if (backlinkDirectory == null) return Encoding.UTF8.GetString(bytes);
+        // Only the parent directory survives an absolute .git backlink.
+        Span<char> chars = stackalloc char[bytes.Length];
+        var written = Encoding.UTF8.GetChars(bytes, chars);
+        return ResolveBacklink(chars[..written], backlinkDirectory);
     }
 
     private static ReadOnlySpan<byte> TrimUtf8(ReadOnlySpan<byte> value)

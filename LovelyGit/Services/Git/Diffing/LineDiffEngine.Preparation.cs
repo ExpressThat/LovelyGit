@@ -13,6 +13,12 @@ internal static partial class LineDiffEngine
     private static string[] SplitLines(string text, string[] reuseSameIndexFrom)
     {
         if (text.Length == 0) return [];
+        if (!text.Contains('\r'))
+        {
+            if (reuseSameIndexFrom.Length == 0 && text[^1] != '\n')
+                return text.Split('\n');
+            return SplitLfLines(text, reuseSameIndexFrom);
+        }
         var separatorCount = CountSeparators(text);
         var endsWithNewLine = EndsWithNewLine(text);
         var lines = new string[separatorCount + (endsWithNewLine ? 0 : 1)];
@@ -31,6 +37,23 @@ internal static partial class LineDiffEngine
         if (!endsWithNewLine)
             lines[^1] = CreateOrReuseLine(text, lineStart, text.Length - lineStart, lines.Length - 1, reuseSameIndexFrom);
         return lines;
+    }
+
+    private static string[] SplitLfLines(string text, string[] reuseSameIndexFrom)
+    {
+        var content = text.AsSpan();
+        if (content[^1] == '\n') content = content[..^1];
+        var result = new string[content.Count('\n') + 1];
+        var index = 0;
+        foreach (var range in content.Split('\n'))
+        {
+            var line = content[range];
+            result[index] = index < reuseSameIndexFrom.Length && line.SequenceEqual(reuseSameIndexFrom[index])
+                ? reuseSameIndexFrom[index]
+                : line.ToString();
+            index++;
+        }
+        return result;
     }
 
     private static int CountSeparators(string text)

@@ -32,6 +32,26 @@ public sealed class LineDiffPreparationTests(ITestOutputHelper output)
         Assert.False(prepared.EndsWithNewLine);
     }
 
+    [Theory]
+    [InlineData("a\n\nβ")]
+    [InlineData("a\n\nβ\n")]
+    [InlineData("a\n\nβ\n\n")]
+    [InlineData("a\r\n\rβ\n")]
+    public void PreparationPreservesBlankLinesAndReusesMatchingLfLines(string text)
+    {
+        var baseline = LineDiffEngine.Prepare("a\nchanged\nβ");
+        var expected = LegacyPrepare(text);
+        var direct = LineDiffEngine.Prepare(text);
+        var reused = LineDiffEngine.Prepare(text, baseline);
+
+        Assert.Equal(expected.Lines, direct.Lines);
+        Assert.Equal(expected.Lines, reused.Lines);
+        Assert.Equal(expected.EndsWithNewLine, direct.EndsWithNewLine);
+        Assert.Equal(expected.EndsWithNewLine, reused.EndsWithNewLine);
+        Assert.Same(baseline.Lines[0], reused.Lines[0]);
+        Assert.Same(baseline.Lines[2], reused.Lines[2]);
+    }
+
     [Fact]
     [Trait("Category", "Performance")]
     public void Prepare_WithBaseline_AvoidsDuplicateStringsForLocalizedConflictEdits()

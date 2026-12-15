@@ -4,7 +4,7 @@ using Xunit.Abstractions;
 
 namespace LovelyGit.Tests.Git.Submodules;
 
-[Collection(GitShellIntegrationCollection.Name)]
+[Collection(PerformanceTestCollection.Name)]
 public sealed class NativeSubmoduleReaderPerformanceTests(ITestOutputHelper output)
 {
     [Fact]
