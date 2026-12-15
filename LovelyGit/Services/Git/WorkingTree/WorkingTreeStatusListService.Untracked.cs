@@ -22,8 +22,7 @@ internal sealed partial class WorkingTreeStatusListService
 
         while (pending.Count > 0)
         {
-            if (files.Count >= MaxNativeUntrackedFiles
-                || visitedDirectories >= _maxNativeUntrackedDirectories)
+            if (visitedDirectories >= _maxNativeUntrackedDirectories)
             {
                 return new UntrackedFileScanResult(files, IsComplete: false);
             }
@@ -34,9 +33,10 @@ internal sealed partial class WorkingTreeStatusListService
             foreach (var file in SafeEnumerateFiles(directory))
             {
                 AddUntrackedFile(workTreeDirectory, rootTrackedFiles, matcher, files, file);
-                if (files.Count >= MaxNativeUntrackedFiles)
+                // Only an extra eligible file proves overflow, even in the last directory.
+                if (files.Count > MaxNativeUntrackedFiles)
                 {
-                    break;
+                    return new UntrackedFileScanResult(files, IsComplete: false);
                 }
             }
 

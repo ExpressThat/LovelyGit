@@ -12,7 +12,7 @@ export type WorkingTreeChangesState =
 
 export type WorkingTreeReloadRequest = {
 	promise: Promise<void>;
-	repositoryId: string;
+	automatic: boolean;
 };
 
 export function getWorkingTreeLoadErrorMessage(error: unknown) {

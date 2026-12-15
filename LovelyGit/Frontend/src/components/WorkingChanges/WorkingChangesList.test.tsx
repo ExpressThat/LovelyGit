@@ -6,6 +6,18 @@ import type { WorkingTreeChangedFile } from "@/generated/types";
 import { WorkingChangesList, workingFilesOnly } from "./WorkingChangesList";
 
 describe("WorkingChangesList bulk actions", () => {
+	it("announces that discard applies to this page while staging still applies to all files", () => {
+		const files = [file("working.txt", "Unstaged")];
+		renderList(files, files, [], true);
+		expect(screen.getByRole("button", { name: "Discard page" })).toBeEnabled();
+		expect(
+			screen.queryByRole("button", { name: "Discard all changes" }),
+		).toBeNull();
+		expect(
+			screen.getByRole("button", { name: "Stage all changes" }),
+		).toBeEnabled();
+	});
+
 	it("collapses each file list independently", () => {
 		renderList([file("working.txt", "Unstaged")], []);
 		const unstaged = screen.getByRole("button", { name: "Unstaged files (1)" });
@@ -106,6 +118,7 @@ function renderList(
 	unstagedFiles: WorkingTreeChangedFile[],
 	workingFiles: WorkingTreeChangedFile[],
 	conflictFiles: WorkingTreeChangedFile[] = [],
+	paged = false,
 ) {
 	render(
 		<WorkingChangesList
@@ -120,6 +133,21 @@ function renderList(
 			onOpenFileHistory={vi.fn()}
 			onSelectFile={vi.fn()}
 			onToggleSelected={vi.fn()}
+			paging={
+				paged
+					? {
+							snapshotId: "sample",
+							workingCount: 251,
+							workingOffset: 250,
+							unmergedCount: 0,
+							stagedCount: 0,
+							stagedOffset: 0,
+							totalCount: 251,
+							isLoading: false,
+							loadPage: vi.fn(),
+						}
+					: null
+			}
 			selectedKeys={new Set()}
 			stagedFiles={[]}
 			unstagedFiles={unstagedFiles}

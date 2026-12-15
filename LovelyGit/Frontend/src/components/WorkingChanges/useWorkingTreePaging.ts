@@ -2,10 +2,11 @@ import {
 	type Dispatch,
 	type SetStateAction,
 	useCallback,
-	useEffect,
+	useLayoutEffect,
 	useRef,
 	useState,
 } from "react";
+import type { WorkingTreeChangesPageResponse as Page } from "@/generated/types";
 import { loadWorkingTreeChangesPage } from "./WorkingTreeChangesRequests";
 import {
 	getWorkingTreeLoadErrorMessage,
@@ -25,97 +26,173 @@ export function useWorkingTreePaging(
 ) {
 	const [details, setDetails] = useState<PagingDetails | null>(null);
 	const [isLoading, setIsLoading] = useState(false);
-	const detailsRef = useRef<PagingDetails | null>(null);
-	const repositoryRef = useRef(repositoryId);
-	const resetRepositoryRef = useRef(repositoryId);
-	repositoryRef.current = repositoryId;
+	const sessionRef = useRef<Session | null>(null);
 
-	useEffect(() => {
-		if (resetRepositoryRef.current === repositoryId) return;
-		resetRepositoryRef.current = repositoryId;
-		detailsRef.current = null;
+	const clear = useCallback(() => {
+		sessionRef.current = repositoryId
+			? { repositoryId, requests: new Map() }
+			: null;
 		setDetails(null);
 		setIsLoading(false);
 	}, [repositoryId]);
 
-	const loadInitial = useCallback(async (targetRepositoryId: string) => {
-		const working = await loadWorkingTreeChangesPage(
-			targetRepositoryId,
-			"Working",
-			0,
-			null,
-		);
-		if (!working) throw new Error("Working-tree page was unavailable.");
-		const staged = await loadWorkingTreeChangesPage(
-			targetRepositoryId,
-			"Staged",
-			0,
-			working.snapshotId,
-		);
-		if (!staged) throw new Error("Staged working-tree page was unavailable.");
-		if (repositoryRef.current !== targetRepositoryId)
-			throw new Error("Repository changed while loading working changes.");
-		const nextDetails = detailsFromPage(working);
-		detailsRef.current = nextDetails;
-		setDetails(nextDetails);
-		return createPagedWorkingTreeChanges(working, staged);
-	}, []);
+	useLayoutEffect(() => {
+		clear();
+		return () => {
+			sessionRef.current = null;
+		};
+	}, [clear]);
 
-	const loadPage = useCallback(
-		async (group: WorkingTreePageGroup, offset: number) => {
-			const current = detailsRef.current;
-			const targetRepositoryId = repositoryRef.current;
-			if (!current || !targetRepositoryId) return;
-			setIsLoading(true);
+	const loadInitial = useCallback(
+		async (target: string, isCurrent?: () => boolean) => {
+			const owner = sessionRef.current;
+			if (!owner || owner.repositoryId !== target) throw superseded();
+			const request = Symbol();
+			owner.initial = request;
+			owner.requests.clear();
+			setIsLoading(false);
+			function ensureCurrent() {
+				if (
+					(isCurrent && !isCurrent()) ||
+					sessionRef.current !== owner ||
+					owner?.initial !== request
+				)
+					throw superseded();
+			}
 			try {
-				const page = await loadWorkingTreeChangesPage(
-					targetRepositoryId,
-					group,
-					offset,
-					current.snapshotId,
+				const working = await loadWorkingTreeChangesPage(
+					target,
+					"Working",
+					0,
+					null,
 				);
-				if (!page || repositoryRef.current !== targetRepositoryId) return;
-				setState((state) =>
-					state.changes
-						? {
-								status: "loaded",
-								changes: mergeWorkingTreePage(state.changes, page),
-							}
-						: state,
+				ensureCurrent();
+				if (
+					!working?.snapshotId ||
+					working.group !== "Working" ||
+					working.offset !== 0
+				)
+					throw new Error("Working-tree page was unavailable.");
+				const next = detailsFromPage(working);
+				let staged: Page | null = null;
+				if (working.stagedCount > 0) {
+					staged =
+						(await loadWorkingTreeChangesPage(
+							target,
+							"Staged",
+							0,
+							working.snapshotId,
+						)) ?? null;
+					ensureCurrent();
+					if (!matches(staged, next, "Staged", 0))
+						throw new Error("Staged working-tree page was unavailable.");
+				}
+				owner.snapshotId = working.snapshotId;
+				setDetails(next);
+				return createPagedWorkingTreeChanges(working, staged);
+			} finally {
+				if (owner.initial === request) owner.initial = undefined;
+			}
+		},
+		[],
+	);
+
+	async function loadPage(group: WorkingTreePageGroup, offset: number) {
+		const owner = sessionRef.current;
+		if (
+			!details ||
+			!owner ||
+			owner.initial ||
+			owner.repositoryId !== repositoryId ||
+			owner.snapshotId !== details.snapshotId
+		)
+			return;
+		const request = Symbol();
+		owner.requests.set(group, request);
+		const isCurrent = () =>
+			sessionRef.current === owner && owner.requests.get(group) === request;
+		setIsLoading(true);
+		try {
+			const page = await loadWorkingTreeChangesPage(
+				owner.repositoryId,
+				group,
+				offset,
+				details.snapshotId,
+			);
+			if (!isCurrent()) return;
+			if (!matches(page, details, group, offset))
+				throw new Error(
+					"Working-tree page no longer matches this snapshot. Refresh to try again.",
 				);
-				setDetails((value) => {
-					if (!value || value.snapshotId !== page.snapshotId) return value;
-					const next = {
-						...value,
-						stagedOffset: group === "Staged" ? page.offset : value.stagedOffset,
-						workingOffset:
-							group === "Working" ? page.offset : value.workingOffset,
-					};
-					detailsRef.current = next;
-					return next;
-				});
-			} catch (error: unknown) {
+			setState((state) =>
+				state.changes
+					? {
+							status: "loaded",
+							changes: mergeWorkingTreePage(state.changes, page),
+						}
+					: state,
+			);
+			setDetails((value) =>
+				value?.snapshotId === page.snapshotId
+					? {
+							...value,
+							stagedOffset: group === "Staged" ? offset : value.stagedOffset,
+							workingOffset: group === "Working" ? offset : value.workingOffset,
+						}
+					: value,
+			);
+		} catch (error: unknown) {
+			if (isCurrent())
 				setState((state) => ({
 					status: "error",
 					changes: state.changes,
 					message: getWorkingTreeLoadErrorMessage(error),
 				}));
-			} finally {
-				setIsLoading(false);
+		} finally {
+			if (isCurrent()) {
+				owner.requests.delete(group);
+				setIsLoading(owner.requests.size > 0);
 			}
-		},
-		[setState],
-	);
+		}
+	}
 
 	const paging: WorkingTreePagingState | null = details
 		? { ...details, isLoading, loadPage }
 		: null;
-	return { loadInitial, paging };
+	return { loadInitial, paging, clear };
 }
 
-function detailsFromPage(
-	page: NonNullable<Awaited<ReturnType<typeof loadWorkingTreeChangesPage>>>,
-) {
+type Session = {
+	repositoryId: string;
+	initial?: symbol;
+	snapshotId?: string;
+	requests: Map<WorkingTreePageGroup, symbol>;
+};
+
+function superseded() {
+	return new Error(
+		"Repository or snapshot changed while loading working changes.",
+	);
+}
+
+function matches(
+	page: Page | null | undefined,
+	details: PagingDetails,
+	group: WorkingTreePageGroup,
+	offset: number,
+): page is Page {
+	return (
+		!!page &&
+		page.snapshotId === details.snapshotId &&
+		page.group === group &&
+		page.offset === offset &&
+		page.stagedCount === details.stagedCount &&
+		page.workingCount === details.workingCount &&
+		page.unmergedCount === details.unmergedCount
+	);
+}
+
+function detailsFromPage(page: Page) {
 	return {
 		snapshotId: page.snapshotId,
 		stagedCount: page.stagedCount,

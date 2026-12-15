@@ -15,7 +15,10 @@ import {
 	loadWorkingTreeChanges,
 } from "./WorkingTreeChangesRequests";
 import type { WorkingTreeChangesState } from "./WorkingTreeChangesState";
-import { setCachedWorkingTreeChanges } from "./workingTreeChangesCache";
+import {
+	invalidateCachedWorkingTreeChanges,
+	setCachedWorkingTreeChanges,
+} from "./workingTreeChangesCache";
 import {
 	cacheCompleteWorkingTreeSummary,
 	getCachedWorkingTreeSummary,
@@ -27,6 +30,8 @@ export const BACKGROUND_FULL_PRELOAD_DELAY_MS = 1_500;
 export const CACHED_SUMMARY_REFRESH_DELAY_MS = 500;
 
 export function useWorkingTreePreload({
+	clearPaging,
+	invalidate,
 	enabled,
 	hasFreshChangesRef,
 	previousRepositoryIdRef,
@@ -40,6 +45,9 @@ export function useWorkingTreePreload({
 	useEffect(() => {
 		if (!repositoryId || enabled) return;
 
+		let active = true;
+		const isCurrent = () =>
+			active && previousRepositoryIdRef.current === repositoryId;
 		let isLoading = false;
 		let fullLoadTimer: number | null = null;
 		let reloadAgain = false;
@@ -54,10 +62,7 @@ export function useWorkingTreePreload({
 			const loadGeneration = invalidationGeneration;
 			try {
 				const summary = await loadWorkingTreeChangeSummary(repositoryId, true);
-				if (
-					previousRepositoryIdRef.current !== repositoryId ||
-					loadGeneration !== invalidationGeneration
-				) {
+				if (!isCurrent() || loadGeneration !== invalidationGeneration) {
 					reloadAgain = true;
 					return;
 				}
@@ -68,10 +73,7 @@ export function useWorkingTreePreload({
 				if (!summary.isComplete) {
 					fullLoadTimer = window.setTimeout(async () => {
 						fullLoadTimer = null;
-						if (
-							previousRepositoryIdRef.current !== repositoryId ||
-							loadGeneration !== invalidationGeneration
-						) {
+						if (!isCurrent() || loadGeneration !== invalidationGeneration) {
 							return;
 						}
 						isLoading = true;
@@ -81,44 +83,44 @@ export function useWorkingTreePreload({
 									repositoryId,
 									false,
 								);
-								if (
-									previousRepositoryIdRef.current !== repositoryId ||
-									loadGeneration !== invalidationGeneration
-								) {
+								if (!isCurrent() || loadGeneration !== invalidationGeneration) {
 									reloadAgain = true;
 									return;
 								}
 								setSummaryCount(completeSummary.totalCount);
-								setCachedWorkingTreeSummary(repositoryId, completeSummary);
+								// The full count only measures edits. Keep the index-size decision.
+								setCachedWorkingTreeSummary(repositoryId, {
+									...completeSummary,
+									shouldPreloadChanges: false,
+								});
 								setIsDirty(false);
 								setHasSummaryLoaded(true);
 								return;
 							}
-							const changes = await loadWorkingTreeChanges(repositoryId);
-							if (
-								previousRepositoryIdRef.current !== repositoryId ||
-								loadGeneration !== invalidationGeneration
-							) {
+							const changes = await loadWorkingTreeChanges(
+								repositoryId,
+								undefined,
+								isCurrent,
+							);
+							if (!isCurrent() || loadGeneration !== invalidationGeneration) {
 								reloadAgain = true;
 								return;
 							}
 							setSummaryCount(changes.totalCount);
 							cacheCompleteWorkingTreeSummary(repositoryId, changes.totalCount);
 							if (setCachedWorkingTreeChanges(repositoryId, changes)) {
+								clearPaging();
 								setState({ status: "loaded", changes });
 								hasFreshChangesRef.current = true;
 							}
 						} catch {
-							if (previousRepositoryIdRef.current === repositoryId) {
+							if (isCurrent()) {
 								setIsDirty(true);
 								setHasSummaryLoaded(false);
 							}
 						} finally {
 							isLoading = false;
-							if (
-								previousRepositoryIdRef.current === repositoryId &&
-								reloadAgain
-							) {
+							if (isCurrent() && reloadAgain) {
 								reloadAgain = false;
 								scheduleLoad();
 							}
@@ -126,13 +128,13 @@ export function useWorkingTreePreload({
 					}, BACKGROUND_FULL_PRELOAD_DELAY_MS);
 				}
 			} catch {
-				if (previousRepositoryIdRef.current === repositoryId) {
+				if (isCurrent()) {
 					setIsDirty(true);
 					setHasSummaryLoaded(false);
 				}
 			} finally {
 				isLoading = false;
-				if (previousRepositoryIdRef.current === repositoryId && reloadAgain) {
+				if (isCurrent() && reloadAgain) {
 					reloadAgain = false;
 					scheduleLoad();
 				}
@@ -167,6 +169,8 @@ export function useWorkingTreePreload({
 			"WorkingTreeChanged",
 			(event) => {
 				invalidationGeneration++;
+				invalidate();
+				invalidateCachedWorkingTreeChanges(repositoryId);
 				invalidateWorkingTreeSummary(repositoryId);
 				hasFreshChangesRef.current = false;
 				setIsDirty(true);
@@ -186,6 +190,7 @@ export function useWorkingTreePreload({
 		);
 
 		return () => {
+			active = false;
 			if (fullLoadTimer != null) clearTimeout(fullLoadTimer);
 			if (reloadTimerRef.current != null) {
 				clearTimeout(reloadTimerRef.current);
@@ -194,6 +199,8 @@ export function useWorkingTreePreload({
 			unsubscribe();
 		};
 	}, [
+		clearPaging,
+		invalidate,
 		enabled,
 		hasFreshChangesRef,
 		previousRepositoryIdRef,
@@ -207,6 +214,8 @@ export function useWorkingTreePreload({
 
 type StateSetter<T> = Dispatch<SetStateAction<T>>;
 type PreloadOptions = {
+	clearPaging: () => void;
+	invalidate: () => void;
 	enabled: boolean;
 	hasFreshChangesRef: RefObject<boolean>;
 	previousRepositoryIdRef: RefObject<string | null>;

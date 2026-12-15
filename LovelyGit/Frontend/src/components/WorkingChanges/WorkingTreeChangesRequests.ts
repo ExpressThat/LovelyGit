@@ -29,25 +29,37 @@ export function loadWorkingTreeChangesPage(
 export async function loadWorkingTreeChanges(
 	repositoryId: string,
 	onPreliminary?: (changes: ReturnTypeResult) => void,
+	isCurrent?: () => boolean,
 ) {
-	if (!onPreliminary) return loadWorkingTreeChangesMode(repositoryId, false);
+	if (!onPreliminary)
+		return loadWorkingTreeChangesMode(repositoryId, false, isCurrent);
 	let preliminary: ReturnTypeResult;
 	try {
-		preliminary = await loadWorkingTreeChangesMode(repositoryId, true);
+		preliminary = await loadWorkingTreeChangesMode(
+			repositoryId,
+			true,
+			isCurrent,
+		);
 	} catch {
-		return loadWorkingTreeChangesMode(repositoryId, false);
+		return loadWorkingTreeChangesMode(repositoryId, false, isCurrent);
 	}
+	if (isCurrent && !isCurrent()) return preliminary;
 	if (preliminary.isComplete) return preliminary;
 	onPreliminary(preliminary);
-	return loadWorkingTreeChangesMode(repositoryId, false);
+	return loadWorkingTreeChangesMode(repositoryId, false, isCurrent);
 }
 
 async function loadWorkingTreeChangesMode(
 	repositoryId: string,
 	trackedOnly: boolean,
+	isCurrent?: () => boolean,
 ) {
+	if (isCurrent && !isCurrent())
+		throw new Error("Working-tree request superseded.");
+	// The panel coalesces its own reads. A later visit must never join an abandoned scan.
+	const shared = isCurrent ? null : pendingChanges;
 	const requestKey = `${repositoryId}:${trackedOnly}`;
-	const existing = pendingChanges.get(requestKey);
+	const existing = shared?.get(requestKey);
 	if (existing) return existing;
 	const pending = sendRequestWithResponse(
 		{
@@ -56,12 +68,12 @@ async function loadWorkingTreeChangesMode(
 		},
 		{ timeoutMs: workingTreeStatusTimeoutMs },
 	).then((changes) => changes ?? createEmptyWorkingTreeChanges());
-	pendingChanges.set(requestKey, pending);
+	shared?.set(requestKey, pending);
 	try {
 		return await pending;
 	} finally {
-		if (pendingChanges.get(requestKey) === pending) {
-			pendingChanges.delete(requestKey);
+		if (shared?.get(requestKey) === pending) {
+			shared.delete(requestKey);
 		}
 	}
 }

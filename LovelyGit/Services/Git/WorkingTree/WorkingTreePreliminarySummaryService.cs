@@ -32,7 +32,9 @@ internal sealed partial class WorkingTreePreliminarySummaryService
             gitDirectory,
             candidates,
             cancellationToken);
-        return Incomplete(missingCount, shouldPreloadChanges);
+        return Incomplete(
+            missingCount,
+            shouldPreloadChanges && WorkingTreePagingPolicy.ShouldPreloadChanges(missingCount));
     }
 
     private static int CountRootEntriesMissingFromIndex(

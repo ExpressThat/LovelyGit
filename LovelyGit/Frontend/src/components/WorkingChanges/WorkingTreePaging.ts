@@ -23,12 +23,13 @@ export interface WorkingTreePagingState {
 
 export function createPagedWorkingTreeChanges(
 	working: WorkingTreeChangesPageResponse,
-	staged: WorkingTreeChangesPageResponse,
+	staged: WorkingTreeChangesPageResponse | null,
 ): WorkingTreeChangesResponse {
-	return mergeWorkingTreePage(
-		mergeWorkingTreePage(emptyPagedChanges(totalCount(working)), working),
-		staged,
+	const changes = mergeWorkingTreePage(
+		emptyPagedChanges(totalCount(working)),
+		working,
 	);
+	return staged ? mergeWorkingTreePage(changes, staged) : changes;
 }
 
 export function mergeWorkingTreePage(

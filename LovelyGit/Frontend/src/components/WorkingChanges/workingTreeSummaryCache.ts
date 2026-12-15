@@ -36,11 +36,13 @@ export function clearWorkingTreeSummaryCache() {
 export function cacheCompleteWorkingTreeSummary(
 	repositoryId: string,
 	totalCount: number,
+	isPaged = false,
 ) {
 	setCachedWorkingTreeSummary(repositoryId, {
 		hasChanges: totalCount > 0,
 		isComplete: true,
-		shouldPreloadChanges: totalCount <= MAX_EAGER_WORKING_TREE_CHANGES,
+		shouldPreloadChanges:
+			!isPaged && totalCount <= MAX_EAGER_WORKING_TREE_CHANGES,
 		totalCount,
 	});
 }

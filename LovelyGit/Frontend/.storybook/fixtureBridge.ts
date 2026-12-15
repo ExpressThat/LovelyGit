@@ -15,6 +15,7 @@ import { searchHistory } from "./commitSearchFixture";
 import { operationRequest } from "./operationFixture";
 import { inspectionDetails, manageStash, stashRefs } from "./stashFixture";
 
+import { workingTreeRequest } from "./workingTreeFixture";
 export const slowCommitRepositoryId = "39c07fab-a19f-4c16-964c-355a5fe828aa";
 
 export const sampleRepository: KnownGitRepository = {
@@ -42,6 +43,9 @@ export async function requestNativeMessage(
 	body: unknown,
 ) {
 	switch (command) {
+		case "GetWorkingTreeChangeSummary":
+		case "GetWorkingTreeChangesPage":
+			return workingTreeRequest(command, body);
 		case "GetBisectState":
 		case "ManageBisect":
 			return bisectRequest(command, body);

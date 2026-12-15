@@ -1,5 +1,6 @@
 import type { Dispatch, RefObject, SetStateAction } from "react";
-import { loadWorkingTreeChanges } from "./WorkingTreeChangesRequests";
+import { loadWorkingTreeChangesForDisplay } from "./loadWorkingTreeChangesForDisplay";
+import type { useWorkingTreePaging } from "./useWorkingTreePaging";
 import {
 	getWorkingTreeLoadErrorMessage,
 	type WorkingTreeChangesState,
@@ -9,57 +10,98 @@ import { setCachedWorkingTreeChanges } from "./workingTreeChangesCache";
 import { cacheCompleteWorkingTreeSummary } from "./workingTreeSummaryCache";
 
 export function createWorkingTreeReload(options: ReloadOptions) {
-	return () => {
-		const repositoryId = options.repositoryId;
-		if (!repositoryId) return Promise.resolve();
-		const existing = options.reloadRequestRef.current;
-		if (existing?.repositoryId === repositoryId) return existing.promise;
+	const { repositoryId, clear, loadInitial } = options;
+	let active = false;
+	let request: WorkingTreeReloadRequest | null = null;
+	let currentId: symbol | null = null;
 
-		options.setIsReloading(true);
-		const loadChanges = options.loadChanges ?? loadWorkingTreeChanges;
-		const promise = loadChanges(repositoryId, (changes) => {
-			if (options.previousRepositoryIdRef.current === repositoryId) {
-				options.setState({ status: "loaded", changes });
-			}
-		})
-			.then((changes) => {
-				if (options.previousRepositoryIdRef.current !== repositoryId) return;
+	function load(automatic: boolean): Promise<void> {
+		if (!repositoryId || !active) return Promise.resolve();
+		if (request) return request.promise;
+
+		if (automatic) {
+			options.setState((current) =>
+				current.changes
+					? { status: "loaded", changes: current.changes }
+					: { status: "loading", changes: null },
+			);
+		} else options.setIsReloading(true);
+
+		const id = Symbol();
+		currentId = id;
+		const isCurrent = () => active && currentId === id;
+		const promise: Promise<void> = loadWorkingTreeChangesForDisplay(
+			repositoryId,
+			(target) => loadInitial(target, isCurrent),
+			(changes) => {
+				if (isCurrent()) options.setState({ status: "loaded", changes });
+			},
+			isCurrent,
+		)
+			.then(({ changes, isPaged }) => {
+				if (!isCurrent()) return;
+				if (!isPaged) clear();
 				options.setState({ status: "loaded", changes });
 				options.setSummaryCount(changes.totalCount);
-				cacheCompleteWorkingTreeSummary(repositoryId, changes.totalCount);
+				cacheCompleteWorkingTreeSummary(
+					repositoryId,
+					changes.totalCount,
+					isPaged,
+				);
 				setCachedWorkingTreeChanges(repositoryId, changes);
 				options.setIsDirty(false);
 				options.setHasSummaryLoaded(true);
 				options.hasFreshChangesRef.current = true;
 			})
 			.catch((error: unknown) => {
-				if (options.previousRepositoryIdRef.current === repositoryId) {
-					options.setState((current) => ({
-						status: "error",
-						changes: current.changes,
-						message: getWorkingTreeLoadErrorMessage(error),
-					}));
-				}
+				if (!isCurrent()) return;
+				options.setState((current) => ({
+					status: "error",
+					changes: current.changes,
+					message: getWorkingTreeLoadErrorMessage(error),
+				}));
 				throw error;
 			})
 			.finally(() => {
-				if (options.reloadRequestRef.current?.promise === promise) {
-					options.reloadRequestRef.current = null;
-					options.setIsReloading(false);
-				}
+				if (!isCurrent()) return;
+				request = null;
+				if (!automatic) options.setIsReloading(false);
 			});
-		options.reloadRequestRef.current = { promise, repositoryId };
+		request = { promise, automatic };
 		return promise;
+	}
+
+	return {
+		activate() {
+			active = true;
+			return () => {
+				active = false;
+				currentId = null;
+				request = null;
+			};
+		},
+		invalidate() {
+			if (request && !request.automatic) options.setIsReloading(false);
+			currentId = null;
+			request = null;
+		},
+		cancelAutomatic() {
+			if (request?.automatic) {
+				currentId = null;
+				request = null;
+			}
+		},
+		automatic: () => load(true),
+		reload: () => load(false),
 	};
 }
 
 type Setter<T> = Dispatch<SetStateAction<T>>;
 type ReloadOptions = {
 	hasFreshChangesRef: RefObject<boolean>;
-	previousRepositoryIdRef: RefObject<string | null>;
-	reloadRequestRef: RefObject<WorkingTreeReloadRequest | null>;
 	repositoryId: string | null;
-	loadChanges?: typeof loadWorkingTreeChanges;
+	clear: ReturnType<typeof useWorkingTreePaging>["clear"];
+	loadInitial: ReturnType<typeof useWorkingTreePaging>["loadInitial"];
 	setHasSummaryLoaded: Setter<boolean>;
 	setIsDirty: Setter<boolean>;
 	setIsReloading: Setter<boolean>;

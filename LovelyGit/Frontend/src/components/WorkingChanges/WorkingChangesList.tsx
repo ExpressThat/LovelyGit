@@ -109,7 +109,7 @@ export function WorkingChangesList(props: WorkingChangesListProps) {
 							onClick={() => onIndexCommand("StageWorkingTreeFiles", [], true)}
 						/>
 						<ActionButton
-							ariaLabel="Discard all changes"
+							ariaLabel={paging ? "Discard page" : "Discard all changes"}
 							disabled={isBusy || workingFiles.length === 0}
 							icon={<Trash2 aria-hidden="true" size={14} />}
 							label={paging ? "Discard page" : "Discard all"}

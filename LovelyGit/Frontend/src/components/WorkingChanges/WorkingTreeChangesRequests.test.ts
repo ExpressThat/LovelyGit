@@ -32,6 +32,23 @@ describe("loadWorkingTreeChanges", () => {
 		expect(send).toHaveBeenCalledTimes(2);
 	});
 
+	it.each([
+		"incomplete",
+		"failure",
+	])("skips the full scan after abandoning a preliminary %s", async (outcome) => {
+		const publish = vi.fn();
+		let current = true;
+		if (outcome === "failure")
+			send.mockRejectedValueOnce(new Error("Checkout unavailable"));
+		else send.mockResolvedValueOnce(response(false));
+		const read = loadWorkingTreeChanges("old", publish, () => current);
+		current = false;
+		if (outcome === "failure") await expect(read).rejects.toThrow(/superseded/);
+		else await expect(read).resolves.toEqual(response(false));
+		expect(publish).not.toHaveBeenCalled();
+		expect(send).toHaveBeenCalledOnce();
+	});
+
 	it("publishes tracked changes before completing untracked discovery", async () => {
 		const preliminary = response(false);
 		const complete = response();
