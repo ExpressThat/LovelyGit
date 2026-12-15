@@ -1,3 +1,4 @@
+using System.Threading.Channels;
 using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 using ExpressThat.LovelyGit.Services.Git.WorkingTree;
 using Microsoft.Extensions.Time.Testing;
@@ -152,12 +153,12 @@ public sealed partial class WorkingTreeLocationTests
         var firstId = Guid.NewGuid();
         var id = Guid.NewGuid();
         var changes = new Changes();
-        // Keep the real filesystem watchers. The worktree notification must arrive
-        // before we switch, but CI scheduling must not consume the 200 ms graph delay.
-        var clock = new FakeTimeProvider();
+        // The real worktree timer may fire before Windows delivers the end of a burst.
+        // Observe graph timer arms independently before advancing simulated time.
+        var clock = new ObservedGraphClock();
         using var watcher = new WorkingTreeWatcherService(changes, null!, graphClock: clock);
         await watcher.SwitchActiveRepositoryAsync(firstId, first);
-        File.WriteAllText(Path.Combine(first, ".git", "refs", "saved"), new string('a', 40));
+        await PublishRefAsync(first, "saved", 'a');
         Assert.Equal(firstId, (await changes.ChangeAsync()).RepositoryId);
         clock.Advance(TimeSpan.FromMilliseconds(199));
         Assert.False(changes.HasPendingGraph);
@@ -165,7 +166,7 @@ public sealed partial class WorkingTreeLocationTests
         clock.Advance(TimeSpan.FromMilliseconds(300));
         Assert.False(changes.HasPendingGraph);
         for (var index = 0; index < 12; index++)
-            File.WriteAllText(Path.Combine(second, ".git", "refs", $"tag-{index}"), new string('b', 40));
+            await PublishRefAsync(second, $"tag-{index}", 'b');
         Assert.Equal(id, (await changes.ChangeAsync()).RepositoryId);
         clock.Advance(TimeSpan.FromMilliseconds(199));
         Assert.False(changes.HasPendingGraph);
@@ -173,5 +174,47 @@ public sealed partial class WorkingTreeLocationTests
         Assert.Equal(id, (await changes.GraphAsync()).RepositoryId);
         clock.Advance(TimeSpan.FromMilliseconds(300));
         Assert.False(changes.HasPendingGraph);
+
+        async Task PublishRefAsync(string checkout, string name, char hash)
+        {
+            // Publish by one atomic move. Creating and writing a file in place
+            // can send several notifications, including one after the test advances.
+            var source = Path.Combine(root.Path, name);
+            File.WriteAllText(source, new string(hash, 40));
+            File.Move(source, Path.Combine(checkout, ".git", "refs", name));
+            await clock.WaitForArmAsync();
+        }
+    }
+
+    private sealed class ObservedGraphClock : TimeProvider
+    {
+        private readonly FakeTimeProvider _clock = new();
+        private readonly Channel<TimeSpan> _arms = Channel.CreateUnbounded<TimeSpan>();
+
+        public override long TimestampFrequency => _clock.TimestampFrequency;
+        public override long GetTimestamp() => _clock.GetTimestamp();
+        public void Advance(TimeSpan interval) => _clock.Advance(interval);
+
+        public async Task WaitForArmAsync()
+        {
+            var due = await _arms.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal(TimeSpan.FromMilliseconds(200), due);
+        }
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
+            new ObservedTimer(_clock.CreateTimer(callback, state, dueTime, period), _arms.Writer);
+
+        private sealed class ObservedTimer(ITimer timer, ChannelWriter<TimeSpan> arms) : ITimer
+        {
+            public bool Change(TimeSpan dueTime, TimeSpan period)
+            {
+                var changed = timer.Change(dueTime, period);
+                if (changed && dueTime != Timeout.InfiniteTimeSpan) arms.TryWrite(dueTime);
+                return changed;
+            }
+
+            public void Dispose() => timer.Dispose();
+            public ValueTask DisposeAsync() => timer.DisposeAsync();
+        }
     }
 }

@@ -137,3 +137,15 @@ Before this change, both merge and rebase advanced the current branch to a tag w
 The exact lookup can scan packed refs but avoids retaining a ref list or starting another Git process. The test caps ten requests at 1,000,000 allocated bytes. For saved checkouts, the existing reservation lasts until Git returns and the checkout is verified again. Status and plan reads reuse the verified paths and recheck without taking a reservation. Continue and Abort read the operation markers twice to catch a different operation of the same kind during the identity check. Interactive rebase writes a small ownership file so recovery can clean up generated files without recursively deleting unrelated notes.
 
 Four merge and cherry-pick conflict tests now copy one immutable divergent history per testhost. Each runs the real operation, resolution or abort in its own copy. In the three prior runs at 1,757 tests their summed durations were 4.69, 4.66 and 3.91 s. At 1,782 tests they took 2.19 and 2.32 s. VSTest took 50.84 and 52.51 s, with complete gates of 62.08 and 60.15 s. The groups overlap and machine load varies. The full gate can still exceed one minute.
+
+## Native status GC counter isolation
+
+**Isolate status GC measurements and synchronize the tab-switch watcher test** follows `f7b8d471`.
+
+The isolated performance collection excludes other tests while counters run. The process still inherits allocations from earlier fixtures. Across successive full runs, the first 1,000-entry status scan allocated 708,344 and 715,592 bytes in 77.1 and 73.4 ms. The second run recorded one generation 2 collection and failed. The process-wide counter alone cannot identify which allocation triggered it.
+
+The fixture now collects, drains pending finalizers and collects again before taking its baseline. These pauses are part of suite time. Production does no extra collection. The first scan still has to return all 1,000 entries in under one second, allocate less than 20 MB and incur zero generation 2 collections. The test neither warms the scan nor disables the collector.
+
+The tab switch test also timed out at 5.32 s. Delivery of a worktree notification can precede the last ref event and its graph timer reset. An already advanced fake clock then leaves the final timer waiting indefinitely. The fixture now publishes each ref by atomic move and waits for the real watcher to arm its graph timer. The fake clock stays fixed for the 12-ref burst. The test checks every 200 ms arm, cancellation on switch, no graph update at 199 ms, one update at 200 ms and no duplicate after another 300 ms. The timer observer and channel live only in the test.
+
+With the stash regression cases in the same working tree, two full Windows runs passed 1,893 tests each. Status took 76.4 and 148.2 ms, allocated 713,272 and 714,408 bytes, and had zero full collections both times. The watcher test took 295 and 315 ms. VSTest took 52.43 and 51.72 s. The full gates with build and cleanup took 68.52 and 61.04 s.

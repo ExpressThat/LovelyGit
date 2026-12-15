@@ -20,6 +20,11 @@ public sealed class WorkingTreeStatusPerformanceTests(ITestOutputHelper output)
             entryCount);
         var service = new WorkingTreeStatusListService(new GitCliService());
 
+        // The counter is process-wide. Drain earlier fixtures before measuring
+        // the first scan, leaving the runtime free to collect during the scan.
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
         var collectionsBefore = GC.CollectionCount(2);
         var allocatedBefore = GC.GetTotalAllocatedBytes(precise: true);
         var startedAt = Stopwatch.GetTimestamp();
