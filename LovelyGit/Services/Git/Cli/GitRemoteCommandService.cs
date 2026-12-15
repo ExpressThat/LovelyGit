@@ -3,7 +3,7 @@ using ExpressThat.LovelyGit.Services.NativeMessaging.CommandResolvers.WorkingTre
 
 namespace ExpressThat.LovelyGit.Services.Git.Cli;
 
-internal delegate ValueTask<GitRepositoryPaths> ResolveRemoteCheckout(CancellationToken cancellationToken);
+internal delegate ValueTask<GitRepositoryPaths> ResolveSavedCheckout(CancellationToken cancellationToken);
 
 internal sealed partial class GitRemoteCommandService
 {
@@ -21,7 +21,7 @@ internal sealed partial class GitRemoteCommandService
     internal GitRemoteCommandService(RunGit runGit) => _runGit = runGit;
 
     public Task FetchAsync(
-        ResolveRemoteCheckout resolve,
+        ResolveSavedCheckout resolve,
         string? remoteName,
         bool prune,
         CancellationToken cancellationToken)
@@ -45,7 +45,7 @@ internal sealed partial class GitRemoteCommandService
     }
 
     public Task PullAsync(
-        ResolveRemoteCheckout resolve,
+        ResolveSavedCheckout resolve,
         GitPullMode mode,
         string? remoteName,
         CancellationToken cancellationToken)
@@ -70,7 +70,7 @@ internal sealed partial class GitRemoteCommandService
     }
 
     public Task PushAsync(
-        ResolveRemoteCheckout resolve,
+        ResolveSavedCheckout resolve,
         GitPushMode mode,
         string? remoteName,
         CancellationToken cancellationToken)
@@ -102,7 +102,7 @@ internal sealed partial class GitRemoteCommandService
     }
 
     private async Task RunRemoteCommandAsync(
-        ResolveRemoteCheckout resolve,
+        ResolveSavedCheckout resolve,
         IReadOnlyList<string> arguments,
         CancellationToken cancellationToken)
     {

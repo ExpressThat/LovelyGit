@@ -9,7 +9,7 @@ internal sealed partial class WorkingTreeChangeService
 
     // A null result means the prefix proved this file is binary. Status hashing
     // always needs the complete file, even when a diff would stop at the prefix.
-    private static async Task<byte[]?> ReadWorkingFileAsync(
+    internal static async Task<byte[]?> ReadWorkingFileAsync(
         string path,
         bool stopOnBinary,
         CancellationToken cancellationToken)

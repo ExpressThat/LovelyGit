@@ -26,12 +26,12 @@ public partial class KnownGitRepositorysRepository
             await commit(saved.Path!).ConfigureAwait(false);
         });
 
-    internal Task RunRemoteAsync(Guid id, Func<ResolveRemoteCheckout, Task> operation) =>
-        WithCheckoutAsync(id, saved => operation(token => ResolveRemoteAsync(saved, token)));
+    internal Task WithVerifiedCheckoutAsync(Guid id, Func<ResolveSavedCheckout, Task> operation) =>
+        WithCheckoutAsync(id, saved => operation(token => ResolveSavedAsync(saved, token)));
 
-    // Git can run several times for one remote edit. Resolve the original saved
+    // Git can run several times for one edit. Resolve the original saved
     // checkout immediately before each step, including any compensating command.
-    private async ValueTask<GitRepositoryPaths> ResolveRemoteAsync(KnownGitRepository saved, CancellationToken token)
+    private async ValueTask<GitRepositoryPaths> ResolveSavedAsync(KnownGitRepository saved, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var (error, paths) = await RepositoryRootCheck.InspectAsync(saved.Path).ConfigureAwait(false);

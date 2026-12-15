@@ -27,7 +27,7 @@ public sealed class CheckoutIdentityPerformanceTests(ITestOutputHelper output)
             selected = await GitRepositoryDiscovery.ResolveRepositoryPathsAsync(tab.Path!, default);
         }
 
-        Task ReservedAsync() => store.RunRemoteAsync(saved.Id, async resolve =>
+        Task ReservedAsync() => store.WithVerifiedCheckoutAsync(saved.Id, async resolve =>
         {
             selected = await resolve(default);
         });
@@ -47,7 +47,7 @@ public sealed class CheckoutIdentityPerformanceTests(ITestOutputHelper output)
             Assert.True(bytes < 2_000_000, $"Remote checks allocated {bytes:N0} bytes.");
         }
 
-        await store.RunRemoteAsync(saved.Id, async resolve =>
+        await store.WithVerifiedCheckoutAsync(saved.Id, async resolve =>
         {
             Assert.Equal(root, (await resolve(default)).WorkTreeDirectory);
             File.WriteAllText(head, "invalid");

@@ -3,6 +3,7 @@ using System.Text.Json.Serialization.Metadata;
 using ExpressThat.LovelyGit.Services.Data.Repositorys;
 using ExpressThat.LovelyGit.Services.NativeMessaging.Commands;
 using ExpressThat.LovelyGit.Services.Git.WorkingTree;
+using ExpressThat.LovelyGit.Services.Git.WorkingTree.Models;
 
 namespace ExpressThat.LovelyGit.Services.NativeMessaging.CommandResolvers.WorkingTree;
 
@@ -36,32 +37,13 @@ internal sealed class WorkingTreeHunkCommandResolver
             return Failure(command, "RepositoryId is required.");
         }
 
-        var repository = await _repositories.FindByIdAsync(arguments.RepositoryId);
-        if (repository == null || string.IsNullOrWhiteSpace(repository.Path))
-        {
-            return Failure(command, "Known repository not found.");
-        }
-
         try
         {
-            if (command.CommandType == NativeMessageType.StageWorkingTreeHunk)
-            {
-                await _index.StageHunkAsync(
-                    repository.Path,
-                    arguments.Path,
-                    arguments.Group,
-                    arguments.Lines,
-                    CancellationToken.None).ConfigureAwait(false);
-            }
-            else
-            {
-                await _index.UnstageHunkAsync(
-                    repository.Path,
-                    arguments.Path,
-                    arguments.Lines,
-                    CancellationToken.None).ConfigureAwait(false);
-            }
-
+            var reverse = command.CommandType == NativeMessageType.UnstageWorkingTreeHunk;
+            await _repositories.WithVerifiedCheckoutAsync(arguments.RepositoryId, resolve =>
+                _index.ApplyHunkAsync(
+                    resolve, arguments.Path, arguments.Group, arguments.Lines, reverse, CancellationToken.None))
+                .ConfigureAwait(false);
             return Success(command);
         }
         catch (Exception exception)
@@ -69,6 +51,17 @@ internal sealed class WorkingTreeHunkCommandResolver
             return Failure(command, exception.Message);
         }
     }
+
+    internal static WorkingTreePatchLine ToLine(StageWorkingTreeLineCommandArguments args) => new()
+    {
+        ChangeType = args.ChangeType,
+        OldLineNumber = args.OldLineNumber,
+        NewLineNumber = args.NewLineNumber,
+        OldText = args.OldText ?? string.Empty,
+        NewText = args.NewText ?? string.Empty,
+        OldLineEnding = args.OldLineEnding,
+        NewLineEnding = args.NewLineEnding,
+    };
 
     private static CommandResponseBase Success(
         NativeCommand<StageWorkingTreeHunkCommandArguments> command) =>

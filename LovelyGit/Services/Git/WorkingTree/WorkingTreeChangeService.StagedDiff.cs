@@ -22,33 +22,9 @@ internal sealed partial class WorkingTreeChangeService
         var entries = await new GitIndexReader().ReadEntriesForPathAsync(
             paths.WorktreeGitDirectory, objectFormat, path, cancellationToken).ConfigureAwait(false);
         var indexEntry = entries.FirstOrDefault(entry => entry.Stage == 0);
-        var head = await GitHeadReader.ReadAsync(
-            paths.WorktreeGitDirectory, paths.GitDirectory, objectFormat, cancellationToken)
-            .ConfigureAwait(false);
         using var objectStore = new GitObjectStore(paths.GitDirectory, objectFormat);
-        GitTreeFile? headFile = null;
-        if (head.Target is { } headTarget)
-        {
-            var commitData = await objectStore.ReadObjectAsync(headTarget, cancellationToken)
-                .ConfigureAwait(false);
-            if (commitData.Kind != GitObjectKind.Commit)
-            {
-                throw new InvalidDataException($"Object is not a commit: {headTarget}");
-            }
-
-            var treeId = GitObjectParsers
-                .ParseCommitTraversalHeader(headTarget, commitData.Data)
-                .TreeHash;
-            if (treeId is { } value)
-            {
-                headFile = await objectStore.TryGetTreeFileAsync(
-                        value,
-                        oldPath ?? path,
-                        cancellationToken)
-                    .ConfigureAwait(false);
-            }
-        }
-
+        var headFile = await ReadHeadFileAsync(paths, objectFormat, objectStore, oldPath ?? path, cancellationToken)
+            .ConfigureAwait(false);
         if (headFile == null && indexEntry == null)
             throw new FileNotFoundException($"File is absent from HEAD and the index: {path}", path);
 
@@ -73,5 +49,41 @@ internal sealed partial class WorkingTreeChangeService
         return RenderWorkingDiff(
             paths.WorkTreeDirectory, WorkingTreeChangeGroup.Staged, path, status,
             viewMode, ignoreWhitespace, oldBytes, newBytes, cancellationToken);
+    }
+
+    internal static async Task<GitTreeFile?> ReadHeadFileAsync(
+        GitRepositoryPaths paths,
+        GitObjectFormat objectFormat,
+        GitObjectStore objectStore,
+        string path,
+        CancellationToken cancellationToken)
+    {
+        var head = await GitHeadReader.ReadAsync(
+            paths.WorktreeGitDirectory, paths.GitDirectory, objectFormat, cancellationToken)
+            .ConfigureAwait(false);
+        GitTreeFile? headFile = null;
+        if (head.Target is { } headTarget)
+        {
+            var commitData = await objectStore.ReadObjectAsync(headTarget, cancellationToken)
+                .ConfigureAwait(false);
+            if (commitData.Kind != GitObjectKind.Commit)
+            {
+                throw new InvalidDataException($"Object is not a commit: {headTarget}");
+            }
+
+            var treeId = GitObjectParsers
+                .ParseCommitTraversalHeader(headTarget, commitData.Data)
+                .TreeHash;
+            if (treeId is { } value)
+            {
+                headFile = await objectStore.TryGetTreeFileAsync(
+                        value,
+                        path,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+            }
+        }
+
+        return headFile;
     }
 }

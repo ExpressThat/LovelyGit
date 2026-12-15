@@ -5,7 +5,7 @@ namespace ExpressThat.LovelyGit.Services.Git.Cli;
 internal sealed partial class GitRemoteCommandService
 {
     public async Task AddAsync(
-        ResolveRemoteCheckout resolve,
+        ResolveSavedCheckout resolve,
         string name,
         string url,
         string? pushUrl,
@@ -42,7 +42,7 @@ internal sealed partial class GitRemoteCommandService
     }
 
     public async Task UpdateAsync(
-        ResolveRemoteCheckout resolve,
+        ResolveSavedCheckout resolve,
         string name,
         string newName,
         string url,
@@ -92,7 +92,7 @@ internal sealed partial class GitRemoteCommandService
     }
 
     public Task RemoveAsync(
-        ResolveRemoteCheckout resolve,
+        ResolveSavedCheckout resolve,
         string name,
         CancellationToken cancellationToken) =>
         RunRemoteCommandAsync(
@@ -101,7 +101,7 @@ internal sealed partial class GitRemoteCommandService
             cancellationToken);
 
     private Task SetPushUrlAsync(
-        ResolveRemoteCheckout resolve,
+        ResolveSavedCheckout resolve,
         string name,
         string pushUrl,
         CancellationToken cancellationToken) =>
@@ -111,7 +111,7 @@ internal sealed partial class GitRemoteCommandService
             cancellationToken);
 
     private Task ClearPushUrlAsync(
-        ResolveRemoteCheckout resolve,
+        ResolveSavedCheckout resolve,
         string name,
         CancellationToken cancellationToken) =>
         RunRemoteCommandAsync(
@@ -119,7 +119,7 @@ internal sealed partial class GitRemoteCommandService
             ["config", "--unset-all", $"remote.{name}.pushurl"],
             cancellationToken);
 
-    private async Task UndoAddAsync(ResolveRemoteCheckout resolve, string name, string fetch)
+    private async Task UndoAddAsync(ResolveSavedCheckout resolve, string name, string fetch)
     {
         var paths = await resolve(CancellationToken.None).ConfigureAwait(false);
         if (!await GitRemoteAddCheck.IsUnchangedAsync(paths.GitDirectory, name, fetch).ConfigureAwait(false))

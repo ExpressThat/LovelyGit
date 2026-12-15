@@ -23,7 +23,7 @@ internal sealed class PushRepositoryCommandResolver : GitRemoteCommandResolver
     }
 
     protected override Task RunAsync(
-        ResolveRemoteCheckout resolve,
+        ResolveSavedCheckout resolve,
         GitRemoteCommandArguments arguments,
         CancellationToken cancellationToken)
     {

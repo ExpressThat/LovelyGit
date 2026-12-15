@@ -1,5 +1,5 @@
-using System.Text;
 using CliWrap;
+using CliWrap.Buffered;
 using ExpressThat.LovelyGit.Services.Git.Cli;
 using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 using ExpressThat.LovelyGit.Services.Git.WorkingTree.Models;
@@ -14,17 +14,20 @@ internal sealed partial class WorkingTreeIndexService
         string group,
         IReadOnlyList<WorkingTreePatchLine> lines,
         CancellationToken cancellationToken) =>
-        ApplyHunkAsync(repositoryPath, path, group, lines, reverse: false, cancellationToken);
+        ApplyHunkAsync(FromPath(repositoryPath), path, group, lines, reverse: false, cancellationToken);
 
     public Task UnstageHunkAsync(
         string repositoryPath,
         string path,
         IReadOnlyList<WorkingTreePatchLine> lines,
         CancellationToken cancellationToken) =>
-        ApplyHunkAsync(repositoryPath, path, group: null, lines, reverse: true, cancellationToken);
+        ApplyHunkAsync(FromPath(repositoryPath), path, group: null, lines, reverse: true, cancellationToken);
 
-    private async Task ApplyHunkAsync(
-        string repositoryPath,
+    private static ResolveSavedCheckout FromPath(string path) =>
+        token => new ValueTask<GitRepositoryPaths>(GitRepositoryDiscovery.ResolveRepositoryPathsAsync(path, token));
+
+    internal async Task ApplyHunkAsync(
+        ResolveSavedCheckout resolve,
         string path,
         string? group,
         IReadOnlyList<WorkingTreePatchLine> lines,
@@ -43,82 +46,46 @@ internal sealed partial class WorkingTreeIndexService
             throw new InvalidOperationException("This filename cannot be represented safely in a partial patch.");
         }
 
-        var patch = BuildHunkPatch(normalizedPath, lines);
-        var repositoryPaths = await GitRepositoryDiscovery
-            .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
+        if (!reverse && group is not ("Unstaged" or "Untracked"))
+            throw new InvalidOperationException("Choose an unstaged or untracked change.");
+        var selected = new PartialStageSelection(lines);
+        var repositoryPaths = await resolve(cancellationToken).ConfigureAwait(false);
+
+        var untracked = !reverse && string.Equals(group, "Untracked", StringComparison.Ordinal);
+        var patch = await PreparePatchAsync(repositoryPaths, normalizedPath, selected, reverse, untracked, cancellationToken)
             .ConfigureAwait(false);
-
-        var addedIntent = !reverse && string.Equals(group, "Untracked", StringComparison.Ordinal);
-        var arguments = new List<string>
+        cancellationToken.ThrowIfCancellationRequested();
+        if (untracked)
         {
-            "apply",
-            "--cached",
-        };
-        if (reverse)
-        {
-            arguments.Add("--reverse");
-        }
-
-        arguments.Add("--unidiff-zero");
-        arguments.Add("--whitespace=nowarn");
-        arguments.Add("-");
-        if (addedIntent)
-        {
-            await AddIntentAsync(repositoryPaths, normalizedPath, cancellationToken).ConfigureAwait(false);
-        }
-
-        try
-        {
-            await _gitCliService
-                .CreateCommand(arguments, repositoryPaths.WorkTreeDirectory)
-                .WithStandardInputPipe(PipeSource.FromString(patch, Encoding.UTF8))
-                .ExecuteAsync(cancellationToken)
+            // Let Git decide exclusions, including global and nested rules.
+            // Creating the file in the patch avoids a temporary intent-to-add
+            // entry and a second index mutation if the operation fails.
+            var ignored = await _gitCliService.ExecuteBufferedAsync(
+                ["check-ignore", "--quiet", "--", "./" + normalizedPath],
+                repositoryPaths.WorkTreeDirectory, validateExitCode: false, cancellationToken)
                 .ConfigureAwait(false);
+            if (ignored.ExitCode == 0)
+                throw new InvalidOperationException("This file is now ignored. Refresh before staging.");
+            if (ignored.ExitCode != 1)
+                throw new InvalidOperationException(FirstNonEmptyLine(ignored.StandardError)
+                    ?? "Git could not check whether this file is ignored.");
         }
-        catch
+
+        // Preparation can outlive the checkout. Check the saved identity again
+        // before handing Git a patch, even for a single selected line.
+        var verified = await resolve(cancellationToken).ConfigureAwait(false);
+        if (verified != repositoryPaths) throw PartialStageSelection.Stale();
+        var result = await _gitCliService
+            .CreateCommand(["apply", "--cached", "--whitespace=nowarn", "-"],
+                repositoryPaths.WorkTreeDirectory, validateExitCode: false)
+            .WithStandardInputPipe(PipeSource.FromBytes(patch))
+            .ExecuteBufferedAsync(cancellationToken)
+            .ConfigureAwait(false);
+        if (result.ExitCode != 0)
         {
-            if (addedIntent)
-            {
-                await RemoveIntentAsync(repositoryPaths, normalizedPath).ConfigureAwait(false);
-            }
-
-            throw;
+            var detail = FirstNonEmptyLine(result.StandardError);
+            throw new InvalidOperationException(
+                $"Git could not apply the selection. Refresh the diff and try again. {detail}".TrimEnd());
         }
-    }
-
-    private async Task AddIntentAsync(GitRepositoryPaths paths, string path, CancellationToken cancellationToken)
-    {
-        if (!File.Exists(Path.Combine(paths.WorkTreeDirectory, path)) ||
-            (await ReadEntriesAsync(paths, path, cancellationToken).ConfigureAwait(false)).Count != 0)
-        {
-            throw new InvalidOperationException("This file is no longer untracked. Refresh before staging.");
-        }
-
-        await _gitCliService
-            .CreateCommand(["--literal-pathspecs", "add", "-N", "--", path], paths.WorkTreeDirectory)
-            .ExecuteAsync(cancellationToken)
-            .ConfigureAwait(false);
-    }
-
-    private async Task RemoveIntentAsync(GitRepositoryPaths paths, string path)
-    {
-        // Another application could have staged real content while the patch ran.
-        var entries = await ReadEntriesAsync(paths, path, CancellationToken.None).ConfigureAwait(false);
-        if (entries is not [{ IntentToAdd: true, Stage: 0 }]) return;
-
-        await _gitCliService
-            .CreateCommand(["--literal-pathspecs", "rm", "--cached", "--", path], paths.WorkTreeDirectory)
-            .ExecuteAsync(CancellationToken.None)
-            .ConfigureAwait(false);
-    }
-
-    private static async Task<IReadOnlyList<GitIndexEntry>> ReadEntriesAsync(
-        GitRepositoryPaths paths, string path, CancellationToken cancellationToken)
-    {
-        var format = await GitRepositoryDiscovery.ReadObjectFormatAsync(paths.GitDirectory, cancellationToken)
-            .ConfigureAwait(false);
-        return await new GitIndexReader()
-            .ReadEntriesForPathAsync(paths.WorktreeGitDirectory, format, path, cancellationToken)
-            .ConfigureAwait(false);
     }
 }

@@ -35,7 +35,7 @@ internal sealed class ManageRemoteCommandResolver : CommandResponder<ManageRemot
 
         try
         {
-            await _repositories.RunRemoteAsync(arguments.RepositoryId, resolve => RunAsync(resolve, arguments))
+            await _repositories.WithVerifiedCheckoutAsync(arguments.RepositoryId, resolve => RunAsync(resolve, arguments))
                 .ConfigureAwait(false);
             return new CommandResponseBase
             {
@@ -50,7 +50,7 @@ internal sealed class ManageRemoteCommandResolver : CommandResponder<ManageRemot
         }
     }
 
-    private Task RunAsync(ResolveRemoteCheckout resolve, ManageRemoteCommandArguments arguments) =>
+    private Task RunAsync(ResolveSavedCheckout resolve, ManageRemoteCommandArguments arguments) =>
         arguments.Action switch
         {
             RemoteMutationAction.Add => _commands.AddAsync(

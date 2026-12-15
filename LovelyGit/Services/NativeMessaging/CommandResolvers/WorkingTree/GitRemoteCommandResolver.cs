@@ -30,7 +30,7 @@ internal abstract class GitRemoteCommandResolver : CommandResponder<GitRemoteCom
 
         try
         {
-            await _knownGitRepositorysRepository.RunRemoteAsync(
+            await _knownGitRepositorysRepository.WithVerifiedCheckoutAsync(
                 arguments.RepositoryId, resolve => RunAsync(resolve, arguments, CancellationToken.None))
                 .ConfigureAwait(false);
             return Success(command);
@@ -42,7 +42,7 @@ internal abstract class GitRemoteCommandResolver : CommandResponder<GitRemoteCom
     }
 
     protected abstract Task RunAsync(
-        ResolveRemoteCheckout resolve,
+        ResolveSavedCheckout resolve,
         GitRemoteCommandArguments arguments,
         CancellationToken cancellationToken);
 

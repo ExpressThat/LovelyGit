@@ -1,156 +1,98 @@
 using System.Text;
-using ExpressThat.LovelyGit.Services.Git.WorkingTree.Models;
+using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 
 namespace ExpressThat.LovelyGit.Services.Git.WorkingTree;
 
 internal sealed partial class WorkingTreeIndexService
 {
-    private static string BuildHunkPatch(
+    private static readonly UTF8Encoding PatchEncoding = new(false, true);
+
+    private static async Task<byte[]> PreparePatchAsync(
+        GitRepositoryPaths paths,
         string path,
-        IReadOnlyList<WorkingTreePatchLine> lines)
+        PartialStageSelection selected,
+        bool reverse,
+        bool untracked,
+        CancellationToken token)
     {
-        var estimatedLength = path.Length + 96;
-        foreach (var line in lines)
+        var format = await GitRepositoryDiscovery.ReadObjectFormatAsync(paths.GitDirectory, token)
+            .ConfigureAwait(false);
+        var entries = await new GitIndexReader().ReadEntriesForPathAsync(
+            paths.WorktreeGitDirectory, format, path, token).ConfigureAwait(false);
+        if (untracked && entries.Count != 0)
+            throw new InvalidOperationException("This file is no longer untracked. Refresh before staging.");
+        if (entries.Count > 1 || entries is [{ Stage: not 0 }] || (!untracked && !reverse && entries.Count == 0))
+            throw PartialStageSelection.Stale();
+
+        var entry = entries.FirstOrDefault();
+        using var store = new GitObjectStore(paths.GitDirectory, format);
+        var indexed = entry == null ? "" : await ReadTextAsync(entry.ObjectId, entry.Mode).ConfigureAwait(false);
+        string other;
+        string? createMode = null;
+        var absent = false;
+        if (reverse)
         {
-            estimatedLength += line.OldText.Length + line.NewText.Length + 48;
+            var head = await WorkingTreeChangeService.ReadHeadFileAsync(paths, format, store, path, token)
+                .ConfigureAwait(false);
+            if (head == null && entry == null) throw PartialStageSelection.Stale();
+            absent = head == null;
+            other = head == null ? "" : await ReadTextAsync(head.ObjectId, head.Mode).ConfigureAwait(false);
+            if (entry == null) createMode = head!.Mode;
+        }
+        else
+        {
+            var file = WorkingTreePath.Resolve(paths.WorkTreeDirectory, path);
+            try
+            {
+                if ((File.GetAttributes(file) & (FileAttributes.ReparsePoint | FileAttributes.Directory)) != 0)
+                    throw new InvalidOperationException("Only regular files support partial staging.");
+                if (untracked)
+                {
+                    createMode = !OperatingSystem.IsWindows() && (File.GetUnixFileMode(file) & UnixFileMode.UserExecute) != 0
+                        ? "100755"
+                        : "100644";
+                }
+                var bytes = await WorkingTreeChangeService.ReadWorkingFileAsync(file, true, token)
+                    .ConfigureAwait(false);
+                other = Decode(bytes);
+            }
+            catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
+            {
+                if (untracked) throw PartialStageSelection.Stale();
+                absent = true;
+                other = "";
+            }
         }
 
-        var builder = new StringBuilder(estimatedLength);
-        builder.Append("diff --git a/").Append(path).Append(" b/").Append(path).Append('\n');
-        builder.Append("--- a/").Append(path).Append('\n');
-        builder.Append("+++ b/").Append(path).Append('\n');
-        foreach (var line in lines)
+        token.ThrowIfCancellationRequested();
+        var result = reverse
+            ? selected.Apply(other, indexed, true, token)
+            : selected.Apply(indexed, other, false, token);
+        if (result == indexed) throw PartialStageSelection.Stale();
+        var deleteMode = absent && result.Length == 0 ? entry?.Mode : null;
+        return PartialStagePatch.Build(path, indexed, result, createMode, deleteMode);
+
+        async Task<string> ReadTextAsync(GitObjectId id, string mode)
         {
-            AppendLineHunk(builder, line);
-        }
-
-        return builder.ToString();
-    }
-
-    private static void AppendLineHunk(StringBuilder builder, WorkingTreePatchLine line)
-    {
-        switch (line.ChangeType)
-        {
-            case "Inserted":
-                AppendInsertedLineHunk(
-                    builder, line.OldLineNumber, line.NewLineNumber, line.NewText, line.NewLineEnding);
-                break;
-            case "Deleted":
-                AppendDeletedLineHunk(
-                    builder, line.OldLineNumber, line.NewLineNumber, line.OldText, line.OldLineEnding);
-                break;
-            case "Modified":
-                AppendModifiedLineHunk(
-                    builder,
-                    line.OldLineNumber,
-                    line.NewLineNumber,
-                    line.OldText,
-                    line.NewText,
-                    line.OldLineEnding,
-                    line.NewLineEnding);
-                break;
-            default:
-                throw new InvalidOperationException("Only changed lines can be included in a hunk.");
-        }
-    }
-
-    private static void AppendInsertedLineHunk(
-        StringBuilder builder,
-        int? oldLineNumber,
-        int? newLineNumber,
-        string newText,
-        string? newLineEnding)
-    {
-        if (newLineNumber == null)
-        {
-            throw new InvalidOperationException("Inserted lines require a new line number.");
-        }
-
-        var oldStart = Math.Max(0, (oldLineNumber ?? newLineNumber.Value) - 1);
-        AppendPatchHunk(
-            builder, $"@@ -{oldStart},0 +{newLineNumber.Value},1 @@", null, null, newText, newLineEnding);
-    }
-
-    private static void AppendDeletedLineHunk(
-        StringBuilder builder,
-        int? oldLineNumber,
-        int? newLineNumber,
-        string oldText,
-        string? oldLineEnding)
-    {
-        if (oldLineNumber == null)
-        {
-            throw new InvalidOperationException("Deleted lines require an old line number.");
-        }
-
-        var newStart = Math.Max(0, (newLineNumber ?? oldLineNumber.Value) - 1);
-        AppendPatchHunk(
-            builder, $"@@ -{oldLineNumber.Value},1 +{newStart},0 @@", oldText, oldLineEnding, null, null);
-    }
-
-    private static void AppendModifiedLineHunk(
-        StringBuilder builder,
-        int? oldLineNumber,
-        int? newLineNumber,
-        string oldText,
-        string newText,
-        string? oldLineEnding,
-        string? newLineEnding)
-    {
-        if (oldLineNumber == null || newLineNumber == null)
-        {
-            throw new InvalidOperationException("Modified lines require old and new line numbers.");
-        }
-
-        AppendPatchHunk(
-            builder,
-            $"@@ -{oldLineNumber.Value},1 +{newLineNumber.Value},1 @@",
-            oldText,
-            oldLineEnding,
-            newText,
-            newLineEnding);
-    }
-
-    private static void AppendPatchHunk(
-        StringBuilder builder,
-        string hunkHeader,
-        string? oldText,
-        string? oldLineEnding,
-        string? newText,
-        string? newLineEnding)
-    {
-        builder.Append(hunkHeader).Append('\n');
-        if (oldText != null)
-        {
-            AppendContentLine(builder, '-', oldText, oldLineEnding);
-        }
-
-        if (newText != null)
-        {
-            AppendContentLine(builder, '+', newText, newLineEnding);
+            if (mode is not ("100644" or "100755"))
+                throw new InvalidOperationException("Only regular files support partial staging.");
+            var bytes = await WorkingTreeChangeService.ReadDiffBlobAsync(store, id, mode, token).ConfigureAwait(false);
+            return Decode(bytes);
         }
     }
 
-    private static void AppendContentLine(
-        StringBuilder builder,
-        char prefix,
-        string text,
-        string? lineEnding)
+    private static string Decode(byte[]? bytes)
     {
-        builder.Append(prefix).Append(text);
-        if (lineEnding is null)
+        if (bytes == null || bytes.AsSpan().Contains((byte)0))
+            throw new InvalidOperationException("Binary files must be staged as whole files.");
+        try
         {
-            builder.Append('\n');
-            return;
+            return PatchEncoding.GetString(bytes);
         }
-
-        if (lineEnding.Length > 0)
+        catch (DecoderFallbackException error)
         {
-            builder.Append(lineEnding);
-            return;
+            throw new InvalidOperationException("Stage files with non-UTF-8 content as whole files.", error);
         }
-
-        builder.Append("\n\\ No newline at end of file\n");
     }
 
     private static string? FirstNonEmptyLine(string text)

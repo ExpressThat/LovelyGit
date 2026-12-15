@@ -68,7 +68,7 @@ internal sealed partial class WorkingTreeChangeService
         }
     }
 
-    private static async Task<byte[]> ReadDiffBlobAsync(
+    internal static async Task<byte[]> ReadDiffBlobAsync(
         GitObjectStore objectStore,
         GitObjectId objectId,
         string mode,

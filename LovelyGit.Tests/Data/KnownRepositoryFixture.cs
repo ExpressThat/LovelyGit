@@ -1,5 +1,6 @@
 using ExpressThat.LovelyGit.Services.Data;
 using ExpressThat.LovelyGit.Services.Data.Repositorys;
+using LovelyGit.Tests.Git;
 
 namespace LovelyGit.Tests.Data;
 
@@ -43,6 +44,6 @@ internal sealed class KnownRepositoryFixture : IDisposable
         Environment.SetEnvironmentVariable(
             LovelyGitDataDirectory.OverrideEnvironmentVariable,
             _previousDataDirectory);
-        _root.Delete(recursive: true);
+        RepositoryTemplateLifetime.DeleteDirectory(_root);
     }
 }

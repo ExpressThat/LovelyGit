@@ -17,6 +17,14 @@ Open the command palette with **Ctrl+K** or **⌘K**. Type `@` or select **Repos
 
 For example, `@harbor` puts **Harbor** ahead of **Harbor Docs**. If two projects share a name, try `@team/harbor` or `@harbor team`. Either slash style works. To search for a name that starts with `@`, type it twice.
 
+### Stage part of a file
+
+Open a file in **Working Changes** and choose a changed line or hunk. You can stage a later insertion while leaving earlier edits unstaged. In the combined view, select both halves of a replacement to exchange the old line for the new one. Selecting just the added half keeps the old line too.
+
+LovelyGit checks the selected text, positions and line endings against a fresh comparison. If the selection no longer matches, use **Retry** to reload the diff, then select the lines again. An invalid line stops the entire hunk. Include the adjacent final newline change if the two lines would otherwise run together. Use whole-file staging for binary files, non-UTF-8 text and symbolic links.
+
+While a commit or remote operation is running, wait for it to finish before staging or unstaging in the same checkout. You can keep working in another repository.
+
 ### Resume a commit draft
 
 Open **Working Changes** and expand **Commit staged changes**. Your title and body stay in memory for that repository when you collapse the composer, close the panel, switch tabs, or temporarily lose the folder. Look for **Draft** when you return. A failed commit keeps the text for retry. A successful commit clears the submitted draft, even if refreshing the graph fails.

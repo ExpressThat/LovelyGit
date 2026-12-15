@@ -235,6 +235,6 @@ public sealed class GitRemoteCommandServiceTests
         }
     }
 
-    private static ResolveRemoteCheckout Checkout(string path) =>
+    private static ResolveSavedCheckout Checkout(string path) =>
         token => new ValueTask<GitRepositoryPaths>(GitRepositoryDiscovery.ResolveRepositoryPathsAsync(path, token));
 }

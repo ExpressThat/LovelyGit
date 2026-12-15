@@ -1,7 +1,6 @@
 using System.Text.Json;
 using ExpressThat.LovelyGit.Services.NativeMessaging;
 using System.Text.Json.Serialization.Metadata;
-using ExpressThat.LovelyGit.Services.Data.Models;
 using ExpressThat.LovelyGit.Services.Data.Repositorys;
 using ExpressThat.LovelyGit.Services.Git.WorkingTree;
 using ExpressThat.LovelyGit.Services.NativeMessaging.Commands;
@@ -36,17 +35,15 @@ internal sealed class UnstageWorkingTreeFilesCommandResolver : CommandResponder<
             return Failure(command, "RepositoryId is required.");
         }
 
-        KnownGitRepository foundRepo = await _knownGitRepositorysRepository.FindByIdAsync(command.Arguments.RepositoryId);
-        if (foundRepo == null || string.IsNullOrWhiteSpace(foundRepo.Path))
-        {
-            return Failure(command, "Known repository not found.");
-        }
-
         try
         {
-            await _workingTreeIndexService
-                .UnstageAsync(foundRepo.Path, command.Arguments.Paths, command.Arguments.IncludeAll, CancellationToken.None)
-                .ConfigureAwait(false);
+            await _knownGitRepositorysRepository.WithVerifiedCheckoutAsync(command.Arguments.RepositoryId, async resolve =>
+            {
+                var paths = await resolve(CancellationToken.None).ConfigureAwait(false);
+                await _workingTreeIndexService.UnstageAsync(
+                    paths.WorkTreeDirectory, command.Arguments.Paths, command.Arguments.IncludeAll, CancellationToken.None)
+                    .ConfigureAwait(false);
+            }).ConfigureAwait(false);
             return Success(command);
         }
         catch (Exception ex)
