@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
-using ExpressThat.LovelyGit.Services.Data.Models;
 using ExpressThat.LovelyGit.Services.Data.Repositorys;
 using ExpressThat.LovelyGit.Services.Git.Bisect;
 using ExpressThat.LovelyGit.Services.NativeMessaging.Commands;
@@ -37,19 +36,10 @@ internal sealed class ManageBisectCommandResolver
 
         try
         {
-            KnownGitRepository repository = await _knownRepositories
-                .FindByIdAsync(command.Arguments.RepositoryId);
-            if (repository == null || string.IsNullOrWhiteSpace(repository.Path))
-            {
-                return Failure(command, "Known repository not found.");
-            }
-
-            var state = await _service.ExecuteAsync(
-                    repository.Path,
-                    command.Arguments.Action,
-                    command.Arguments.GoodCommit,
-                    CancellationToken.None,
-                    command.Arguments.ExpectedStateId)
+            var args = command.Arguments;
+            var state = await _knownRepositories.WithVerifiedCheckoutAsync(args.RepositoryId,
+                resolve => _service.ExecuteAsync(
+                    resolve, args.Action, args.GoodCommit, CancellationToken.None, args.ExpectedStateId))
                 .ConfigureAwait(false);
             return new CommandResponse<GitBisectState>
             {

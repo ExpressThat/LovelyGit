@@ -15,7 +15,7 @@ public sealed class GitBisectReadAndValidationTests
         var reader = new NativeGitBisectStateReader();
 
         await Assert.ThrowsAsync<ArgumentException>(() => CreateService(reader).ExecuteAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             GitBisectAction.Start,
             "0".PadLeft(40, '0'),
             CancellationToken.None));
@@ -35,13 +35,13 @@ public sealed class GitBisectReadAndValidationTests
         var blob = Assert.Single(entries).ObjectId.Value;
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.ExecuteAsync(
-            repository.Path, GitBisectAction.Start, head, CancellationToken.None));
+            TestCheckout.At(repository.Path), GitBisectAction.Start, head, CancellationToken.None));
         await Assert.ThrowsAsync<ArgumentException>(() => service.ExecuteAsync(
-            repository.Path, GitBisectAction.Start, blob, CancellationToken.None));
+            TestCheckout.At(repository.Path), GitBisectAction.Start, blob, CancellationToken.None));
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.ExecuteAsync(
-            repository.Path, GitBisectAction.Start, repository.Commits[0], cancellation.Token));
+            TestCheckout.At(repository.Path), GitBisectAction.Start, repository.Commits[0], cancellation.Token));
 
         Assert.False((await reader.ReadAsync(repository.Path, CancellationToken.None)).IsActive);
         repository.AssertOnMain();

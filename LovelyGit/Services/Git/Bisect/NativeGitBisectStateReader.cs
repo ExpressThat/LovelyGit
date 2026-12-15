@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
@@ -16,8 +15,14 @@ internal sealed class NativeGitBisectStateReader
         var paths = await GitRepositoryDiscovery
             .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
             .ConfigureAwait(false);
+        return await ReadAsync(paths, cancellationToken).ConfigureAwait(false);
+    }
+
+    internal async Task<GitBisectState> ReadAsync(GitRepositoryPaths paths, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         var startPath = Path.Combine(paths.WorktreeGitDirectory, "BISECT_START");
-        if (!File.Exists(startPath)) return new GitBisectState();
+        if (!BisectReviewFiles.IsFile(startPath)) return new GitBisectState();
 
         var objectFormat = await GitRepositoryDiscovery
             .ReadObjectFormatAsync(paths.GitDirectory, cancellationToken)
@@ -28,13 +33,20 @@ internal sealed class NativeGitBisectStateReader
         var noCheckout = Path.Exists(candidate);
         GitObjectId? currentHash = null;
         string? currentSubject = null;
+        var head = default(GitHeadState);
         try
         {
-            currentHash = noCheckout
-                ? GitLooseRefReader.TryReadObjectId(candidate, objectFormat, out var id) ? id : null
-                : await GitHeadReader.ResolveAsync(
+            if (noCheckout)
+            {
+                if (GitLooseRefReader.TryReadObjectId(candidate, objectFormat, out var id)) currentHash = id;
+            }
+            else
+            {
+                head = await GitHeadReader.ReadAsync(
                     paths.WorktreeGitDirectory, paths.GitDirectory, objectFormat, cancellationToken)
                     .ConfigureAwait(false);
+                currentHash = head.Target;
+            }
             if (currentHash.HasValue)
             {
                 currentSubject = await ReadSubjectAsync(paths.GitDirectory, objectFormat, currentHash.Value, cancellationToken)
@@ -45,9 +57,9 @@ internal sealed class NativeGitBisectStateReader
         {
             // Preserve the active session and its reset action when an object disappears.
         }
-        var logPath = Path.Combine(paths.WorktreeGitDirectory, "BISECT_LOG");
+        using var review = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         var (badCommit, goodCommits) = ReadBisectRefs(
-            paths.WorktreeGitDirectory, objectFormat, cancellationToken);
+            paths.WorktreeGitDirectory, objectFormat, review, cancellationToken);
         var state = new GitBisectState
         {
             IsActive = true,
@@ -55,33 +67,25 @@ internal sealed class NativeGitBisectStateReader
             RevisionError = currentSubject == null
                 ? "The revision under test is missing or unreadable. Restore access and reload, or reset the session."
                 : null,
-            StartingReference = await ReadTrimmedAsync(startPath, cancellationToken).ConfigureAwait(false),
+            StartingReference = ReadStartingReference(startPath, review),
             CurrentCommit = currentHash?.ToString(),
             CurrentSubject = currentSubject,
             BadCommit = badCommit,
             GoodCommits = goodCommits,
         };
 
-        using var review = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        if (File.Exists(logPath))
-        {
-            await PooledTextLineReader.ReadAsync(logPath, (review, state, objectFormat),
-                static (line, context) =>
-                {
-                    context.review.AppendData(MemoryMarshal.AsBytes(line));
-                    context.review.AppendData("\n"u8);
-                    ReadFirstBadCommit(line, context.objectFormat, context.state);
-                }, cancellationToken, bufferSize: 4096).ConfigureAwait(false);
-        }
-        state.StateId = ReviewId(review, paths, startPath, state);
+        BisectReviewFiles.Append(paths.WorktreeGitDirectory, review, state, objectFormat, cancellationToken);
+        state.StateId = ReviewId(review, paths, startPath, state, head);
         return state;
     }
 
-    private static string ReviewId(IncrementalHash review, GitRepositoryPaths paths, string start, GitBisectState state)
+    private static string ReviewId(IncrementalHash review, GitRepositoryPaths paths, string start,
+        GitBisectState state, GitHeadState head)
     {
         // Skip can change the session even if the same candidate is selected again.
         var identity = new StringBuilder()
             .Append(paths.WorkTreeDirectory).Append('\0').Append(paths.WorktreeGitDirectory).Append('\0')
+            .Append(paths.GitDirectory).Append('\0').Append(head.ReviewReference).Append('\0')
             .Append(File.GetLastWriteTimeUtc(start).Ticks).Append(':')
             .Append(state.StartingReference).Append('\0')
             .Append(state.IsNoCheckout).Append(':').Append(state.CurrentCommit).Append(':')
@@ -111,48 +115,49 @@ internal sealed class NativeGitBisectStateReader
     private static (string? Bad, List<string> Good) ReadBisectRefs(
         string worktreeGitDirectory,
         GitObjectFormat objectFormat,
+        IncrementalHash review,
         CancellationToken cancellationToken)
     {
         var directory = Path.Combine(worktreeGitDirectory, "refs", "bisect");
         if (!Directory.Exists(directory)) return (null, []);
         string? bad = null;
         var good = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var path in Directory.EnumerateFiles(directory, "*", SearchOption.TopDirectoryOnly))
+        var files = Directory.GetFiles(directory);
+        Array.Sort(files, StringComparer.Ordinal);
+        Span<byte> target = stackalloc byte[64];
+        foreach (var path in files)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var name = Path.GetFileName(path);
-            if (name != "bad" && !name.StartsWith("good-", StringComparison.Ordinal)) continue;
-            if (!GitLooseRefReader.TryReadObjectId(path, objectFormat, out var id)) continue;
-            if (name == "bad") bad = id.ToString();
-            else good.Add(id.ToString());
+            var valid = GitLooseRefReader.TryReadObjectId(path, objectFormat, out var id);
+            // Skip refs and custom term names influence Git even without a new log entry.
+            review.AppendData(System.Runtime.InteropServices.MemoryMarshal.AsBytes(name.AsSpan()));
+            review.AppendData(valid ? "\0\u0001"u8 : "\0\0"u8);
+            if (!valid) continue;
+            var length = Encoding.ASCII.GetBytes(id.Value, target);
+            review.AppendData(target[..length]);
+            if (name == "bad") bad = id.Value;
+            else if (name.StartsWith("good-", StringComparison.Ordinal)) good.Add(id.Value);
         }
         return (bad, good.Order(StringComparer.Ordinal).ToList());
     }
 
-    private static async Task<string?> ReadTrimmedAsync(
-        string path,
-        CancellationToken cancellationToken)
+    private static string? ReadStartingReference(string path, IncrementalHash review)
     {
-        var value = (await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false)).Trim();
-        return value.Length == 0 ? null : value;
-    }
-
-    private static void ReadFirstBadCommit(
-        ReadOnlySpan<char> line,
-        GitObjectFormat format,
-        GitBisectState state)
-    {
-        const string legacy = "# first bad commit: [";
-        const string quoted = "# first 'bad' commit: [";
-        var start = line.StartsWith(quoted, StringComparison.Ordinal) ? quoted.Length
-            : line.StartsWith(legacy, StringComparison.Ordinal) ? legacy.Length
-            : 0;
-        if (start == 0) return;
-        var remainder = line[start..];
-        var end = remainder.IndexOf(']');
-        if (end > 0 && GitObjectId.TryParse(remainder[..end], format, out var id))
+        using var handle = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        var length = RandomAccess.GetLength(handle);
+        if (length > 4096) throw new InvalidDataException("BISECT_START exceeds the maximum reference length.");
+        Span<byte> bytes = stackalloc byte[(int)length];
+        var offset = 0;
+        while (offset < bytes.Length)
         {
-            state.FirstBadCommit = id.ToString();
+            var count = RandomAccess.Read(handle, bytes[offset..], offset);
+            if (count == 0) throw new EndOfStreamException("BISECT_START changed. Reload the session.");
+            offset += count;
         }
+        review.AppendData(bytes);
+        review.AppendData("\0"u8);
+        var value = Encoding.UTF8.GetString(bytes).TrimStart('\uFEFF').Trim();
+        return value.Length == 0 ? null : value;
     }
 }

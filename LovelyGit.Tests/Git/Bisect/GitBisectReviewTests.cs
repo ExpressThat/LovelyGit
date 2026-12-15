@@ -39,12 +39,12 @@ public sealed class GitBisectReviewTests
         Assert.NotNull(state.StateId);
         var service = new GitBisectCommandService(new GitOperationService(git), reader);
         var next = await service.ExecuteAsync(
-            root, GitBisectAction.MarkGood, null, CancellationToken.None, state.StateId);
+            TestCheckout.At(root), GitBisectAction.MarkGood, null, CancellationToken.None, state.StateId);
         Assert.Contains(candidate, next.GoodCommits);
         Assert.DoesNotContain(commits[^1], next.GoodCommits);
         Assert.NotEqual(state.StateId, next.StateId);
         var reset = await service.ExecuteAsync(
-            root, GitBisectAction.Reset, null, CancellationToken.None, next.StateId);
+            TestCheckout.At(root), GitBisectAction.Reset, null, CancellationToken.None, next.StateId);
         Assert.False(reset.IsActive);
         Assert.Equal("last", File.ReadAllText(Path.Combine(root, "behavior.txt")));
         Assert.Equal("ref: refs/heads/main", File.ReadAllText(Path.Combine(root, ".git", "HEAD")).Trim());
@@ -93,7 +93,7 @@ public sealed class GitBisectReviewTests
         foreach (var expected in new[] { null, state.StateId })
         {
             var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                service.ExecuteAsync(root, action, null, CancellationToken.None, expected));
+                service.ExecuteAsync(TestCheckout.At(root), action, null, CancellationToken.None, expected));
             Assert.Contains("session changed", error.Message);
             Assert.Equal(commits[2], File.ReadAllText(candidate));
             Assert.Equal("main\n", File.ReadAllText(Path.Combine(git, "BISECT_START")));
@@ -118,7 +118,7 @@ public sealed class GitBisectReviewTests
         Assert.Null(state.CurrentCommit);
         var service = new GitBisectCommandService(new GitOperationService(new GitCliService()), reader);
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            service.ExecuteAsync(root, GitBisectAction.MarkGood, null, CancellationToken.None, state.StateId));
+            service.ExecuteAsync(TestCheckout.At(root), GitBisectAction.MarkGood, null, CancellationToken.None, state.StateId));
         Assert.Contains("unreadable", error.Message);
         Assert.Equal("broken", File.ReadAllText(marker));
         Assert.False(File.Exists(Path.Combine(git, "BISECT_LOG")));
@@ -151,14 +151,14 @@ public sealed class GitBisectReviewTests
         Assert.NotEqual(state.StateId, next.StateId);
         Assert.Equal(state.CurrentCommit, next.CurrentCommit);
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            service.ExecuteAsync(root, GitBisectAction.Reset, null, CancellationToken.None, state.StateId));
+            service.ExecuteAsync(TestCheckout.At(root), GitBisectAction.Reset, null, CancellationToken.None, state.StateId));
         Assert.Contains("session changed", error.Message);
         Assert.Equal($"git bisect skip {commits[1]}\n", File.ReadAllText(log));
 
         File.AppendAllText(log, $"# first bad commit: [{commits[2]}] culprit");
         var result = await reader.ReadAsync(root, CancellationToken.None);
         var finished = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            service.ExecuteAsync(root, GitBisectAction.Skip, null, CancellationToken.None, result.StateId));
+            service.ExecuteAsync(TestCheckout.At(root), GitBisectAction.Skip, null, CancellationToken.None, result.StateId));
         Assert.Contains("already found", finished.Message);
         Assert.Equal(result.StateId, (await reader.ReadAsync(root, CancellationToken.None)).StateId);
     }

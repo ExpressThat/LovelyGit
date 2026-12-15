@@ -133,6 +133,14 @@ Save and close the tool to let LovelyGit check the result and stage just that pa
 
 If a save was interrupted and a `.lovelygit-backup-…` file remains beside the original, inspect it and the staged changes before deleting it. It can contain your previous draft.
 
+### Find a regression with bisect
+
+Start on a revision where you can reproduce the bug. Right-click an earlier working commit in the graph and choose **Start bisect**. Git uses that commit as good and the current HEAD as bad. Save local edits before starting because Git may switch revisions.
+
+Test the revision shown in the bisect panel. Choose **Good** if it works, **Bad** if it reproduces the bug or **Skip** if you cannot test it. When Git identifies the first bad commit, **Reset** ends the session and returns you to the starting checkout.
+
+If a merge, rebase, cherry-pick or revert is paused, finish or abort it before changing bisect. If another tool changes the session or your drive disconnects, reconnect the original checkout, reload the session and check which revision is selected. If Git already ran, inspect the result before repeating the action.
+
 ### Continue or abort a paused Git operation
 
 Open **Working Changes** during a merge, cherry-pick, rebase or revert. Resolve and stage every conflict before choosing **Continue**. Git may pause again at another commit.

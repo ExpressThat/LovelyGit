@@ -15,7 +15,7 @@ public sealed class GitBisectServicesTests
         var service = CreateService(reader);
 
         var state = await service.ExecuteAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             GitBisectAction.Start,
             commits[0],
             CancellationToken.None);
@@ -27,7 +27,7 @@ public sealed class GitBisectServicesTests
             var currentIndex = commits.IndexOf(state.CurrentCommit!);
             Assert.True(currentIndex >= 0, $"Unexpected bisect commit {state.CurrentCommit}");
             state = await service.ExecuteAsync(
-                repository.Path,
+                TestCheckout.At(repository.Path),
                 currentIndex >= 2 ? GitBisectAction.MarkBad : GitBisectAction.MarkGood,
                 goodCommit: null,
                 CancellationToken.None, state.StateId);
@@ -36,7 +36,7 @@ public sealed class GitBisectServicesTests
         Assert.Equal(commits[2], state.FirstBadCommit);
         Assert.Equal(commits[2], state.BadCommit);
         var reset = await service.ExecuteAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             GitBisectAction.Reset,
             goodCommit: null,
             CancellationToken.None, state.StateId);
@@ -52,13 +52,13 @@ public sealed class GitBisectServicesTests
         var reader = new NativeGitBisectStateReader();
         var service = CreateService(reader);
         var started = await service.ExecuteAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             GitBisectAction.Start,
             commits[0],
             CancellationToken.None);
 
         var skipped = await service.ExecuteAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             GitBisectAction.Skip,
             goodCommit: null,
             CancellationToken.None, started.StateId);
@@ -66,7 +66,7 @@ public sealed class GitBisectServicesTests
         Assert.True(skipped.IsActive);
         Assert.NotEqual(started.CurrentCommit, skipped.CurrentCommit);
         await service.ExecuteAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             GitBisectAction.Reset,
             goodCommit: null,
             CancellationToken.None, skipped.StateId);

@@ -18,6 +18,9 @@ internal sealed class BisectRepository : IDisposable
     public List<string> Commits { get; }
     public string Path => _directory.FullName;
 
+    internal static IReadOnlyList<string> CopyInto(string root) =>
+        Template.CopyInto(new DirectoryInfo(root));
+
     public static BisectRepository Create()
     {
         var (directory, commits) = Template.CreateCopy("lovelygit-bisect-");

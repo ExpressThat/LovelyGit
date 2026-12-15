@@ -62,7 +62,7 @@ public sealed class NativeGitBisectStateReaderPerformanceTests(ITestOutputHelper
             var startedAt = Stopwatch.GetTimestamp();
 
             var state = await service.ExecuteAsync(
-                directory.FullName, GitBisectAction.Start, fixture.Good, CancellationToken.None);
+                TestCheckout.At(directory.FullName), GitBisectAction.Start, fixture.Good, CancellationToken.None);
 
             var elapsed = Stopwatch.GetElapsedTime(startedAt);
             var allocated = GC.GetTotalAllocatedBytes(true) - allocatedBefore;
@@ -99,6 +99,42 @@ public sealed class NativeGitBisectStateReaderPerformanceTests(ITestOutputHelper
             output.WriteLine($"LongLogMs={elapsed.TotalMilliseconds:F2}; AllocatedBytes={bytes:N0}");
             Assert.Equal(commit, result.FirstBadCommit);
             Assert.True(bytes < 700_000, $"Long log allocated {bytes:N0} bytes.");
+        }
+        finally
+        {
+            RepositoryTemplateLifetime.DeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
+    public async Task MultiMegabyteLineDoesNotRequireALineSizedBuffer()
+    {
+        var (directory, commit) = ReadTemplate.CreateCopy("lovelygit-bisect-stream-");
+        try
+        {
+            var log = Path.Combine(directory.FullName, ".git", "BISECT_LOG");
+            var chunk = new string('x', 4096);
+            using (var writer = File.CreateText(log))
+            {
+                for (var index = 0; index < 1024; index++) writer.Write(chunk);
+                writer.Write($"\n# first bad commit: [{commit}] result");
+            }
+            var reader = new NativeGitBisectStateReader();
+            var before = GC.GetTotalAllocatedBytes(true);
+            var result = await reader.ReadAsync(directory.FullName, default);
+            var bytes = GC.GetTotalAllocatedBytes(true) - before;
+
+            Assert.Equal(commit, result.FirstBadCommit);
+            output.WriteLine($"FourMiBLineBytes={bytes:N0}");
+            Assert.True(bytes < 700_000, $"A single long line allocated {bytes:N0} bytes.");
+            using (var stream = File.OpenWrite(log))
+            {
+                stream.Position = 2 * 1024 * 1024;
+                stream.WriteByte((byte)'y');
+            }
+            var changed = await reader.ReadAsync(directory.FullName, default);
+            Assert.NotEqual(result.StateId, changed.StateId);
+            Assert.Equal(commit, changed.FirstBadCommit);
         }
         finally
         {

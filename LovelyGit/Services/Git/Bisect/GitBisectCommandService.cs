@@ -1,5 +1,6 @@
 using ExpressThat.LovelyGit.Services.Git.Cli;
 using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
+using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser.Operations;
 using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser.Refs;
 
 namespace ExpressThat.LovelyGit.Services.Git.Bisect;
@@ -18,57 +19,70 @@ internal sealed class GitBisectCommandService
     }
 
     public async Task<GitBisectState> ExecuteAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         GitBisectAction action,
         string? goodCommit,
         CancellationToken cancellationToken,
         string? expectedStateId = null)
     {
-        var before = await _reader.ReadAsync(repositoryPath, cancellationToken).ConfigureAwait(false);
-        if (action == GitBisectAction.Start && before.IsActive)
+        cancellationToken.ThrowIfCancellationRequested();
+        var paths = await resolve(cancellationToken).ConfigureAwait(false);
+        RequireNoOperation(paths);
+        IReadOnlyList<string> arguments;
+        if (action == GitBisectAction.Start)
         {
-            throw new InvalidOperationException("A bisect session is already active.");
+            arguments = await BuildStartArgumentsAsync(resolve, paths, goodCommit, cancellationToken)
+                .ConfigureAwait(false);
         }
-
-        if (action != GitBisectAction.Start && !before.IsActive)
+        else
         {
-            throw new InvalidOperationException("No bisect session is active.");
+            await resolve.RecheckAsync(paths, cancellationToken).ConfigureAwait(false);
+            var before = await _reader.ReadAsync(paths, cancellationToken).ConfigureAwait(false);
+            arguments = BuildActiveArguments(action, before, expectedStateId);
+            // The review may have streamed a large log on a removable drive.
+            await resolve.RecheckAsync(paths, cancellationToken).ConfigureAwait(false);
         }
-        if (before.IsActive)
-        {
-            if (string.IsNullOrEmpty(expectedStateId) || before.StateId != expectedStateId)
-                throw new InvalidOperationException("The bisect session changed. Reload it and check the revision.");
-            if (action != GitBisectAction.Reset)
-            {
-                if (before.FirstBadCommit != null)
-                    throw new InvalidOperationException("Bisect has already found the first bad commit.");
-                if (before.RevisionError != null)
-                    throw new InvalidOperationException(before.RevisionError);
-            }
-        }
-
-        var arguments = action == GitBisectAction.Start
-            ? await BuildStartArgumentsAsync(repositoryPath, goodCommit, cancellationToken)
-                .ConfigureAwait(false)
-            : BuildActiveArguments(action);
+        RequireNoOperation(paths);
+        cancellationToken.ThrowIfCancellationRequested();
         await _operations.ExecuteRequiredBufferedAsync(
                 $"{action} bisect",
                 arguments,
-                repositoryPath,
+                paths.WorkTreeDirectory,
                 "Reset the bisect session if you need to restore the starting branch.",
                 cancellationToken)
             .ConfigureAwait(false);
-        return await _reader.ReadAsync(repositoryPath, cancellationToken).ConfigureAwait(false);
+        await resolve.RecheckAfterGitAsync(paths).ConfigureAwait(false);
+        GitBisectState result;
+        try
+        {
+            result = await _reader.ReadAsync(paths, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException
+            or ArgumentException or InvalidOperationException or NotSupportedException)
+        {
+            throw new InvalidOperationException(
+                "Git updated bisect, but the result could not be read. Reload the session before retrying.", error);
+        }
+        await resolve.RecheckAfterGitAsync(paths).ConfigureAwait(false);
+        if (result.IsActive == (action == GitBisectAction.Reset))
+            throw new InvalidOperationException(
+                "The bisect session changed after Git ran. Reload it and check the checkout before retrying.");
+        return result;
+    }
+
+    private static void RequireNoOperation(GitRepositoryPaths paths)
+    {
+        if (GitRepositoryOperationStateReader.Read(paths.WorktreeGitDirectory) is { } operation)
+            throw new InvalidOperationException($"Finish or abort the current {operation} before changing bisect.");
     }
 
     private static async Task<IReadOnlyList<string>> BuildStartArgumentsAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
+        GitRepositoryPaths paths,
         string? goodCommit,
         CancellationToken cancellationToken)
     {
-        var paths = await GitRepositoryDiscovery
-            .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
-            .ConfigureAwait(false);
+        RequireInactive(paths);
         var objectFormat = await GitRepositoryDiscovery
             .ReadObjectFormatAsync(paths.GitDirectory, cancellationToken)
             .ConfigureAwait(false);
@@ -76,24 +90,25 @@ internal sealed class GitBisectCommandService
         {
             throw new ArgumentException("Select a valid known-good commit.", nameof(goodCommit));
         }
+        var head = await GitHeadReader.ReadAsync(
+            paths.WorktreeGitDirectory, paths.GitDirectory, objectFormat, cancellationToken).ConfigureAwait(false);
+        if (head.Target is not { } badId)
+            throw new InvalidOperationException("The repository does not have a HEAD commit.");
+        if (badId == goodId)
+            throw new InvalidOperationException("The known-good commit must be earlier than HEAD.");
+
         using var objectStore = new GitObjectStore(paths.GitDirectory, objectFormat);
         if (!await CommitExistsAsync(objectStore, goodId, cancellationToken).ConfigureAwait(false))
         {
             throw new ArgumentException("Select a valid known-good commit.", nameof(goodCommit));
         }
 
-        var badId = await GitHeadReader.ResolveAsync(
-                paths.WorktreeGitDirectory,
-                paths.GitDirectory,
-                objectFormat,
-                cancellationToken)
-            .ConfigureAwait(false)
-            ?? throw new InvalidOperationException("The repository does not have a HEAD commit.");
-        if (badId == goodId)
-        {
-            throw new InvalidOperationException("The known-good commit must be earlier than HEAD.");
-        }
-
+        await resolve.RecheckAsync(paths, cancellationToken).ConfigureAwait(false);
+        var current = await GitHeadReader.ReadAsync(
+            paths.WorktreeGitDirectory, paths.GitDirectory, objectFormat, cancellationToken).ConfigureAwait(false);
+        if (current != head)
+            throw new InvalidOperationException("HEAD changed. Review the starting branch and commit again.");
+        RequireInactive(paths);
         return ["bisect", "start", badId.ToString(), goodId.ToString()];
     }
 
@@ -114,13 +129,33 @@ internal sealed class GitBisectCommandService
         }
     }
 
-    private static IReadOnlyList<string> BuildActiveArguments(GitBisectAction action) =>
-        action switch
+    private static void RequireInactive(GitRepositoryPaths paths)
+    {
+        if (Path.Exists(Path.Combine(paths.WorktreeGitDirectory, "BISECT_START")))
+            throw new InvalidOperationException("A bisect session is already active.");
+    }
+
+    private static IReadOnlyList<string> BuildActiveArguments(
+        GitBisectAction action, GitBisectState before, string? expectedStateId)
+    {
+        if (!before.IsActive)
+            throw new InvalidOperationException("No bisect session is active.");
+        if (string.IsNullOrEmpty(expectedStateId) || before.StateId != expectedStateId)
+            throw new InvalidOperationException("The bisect session changed. Reload it and check the revision.");
+        if (action == GitBisectAction.Reset) return ["bisect", "reset"];
+        if (before.FirstBadCommit != null)
+            throw new InvalidOperationException("Bisect has already found the first bad commit.");
+        if (before.RevisionError != null || before.CurrentCommit == null)
+            throw new InvalidOperationException(before.RevisionError ?? "The bisect revision is missing.");
+
+        // Pin the reviewed candidate even if HEAD moves after validation.
+        var verb = action switch
         {
-            GitBisectAction.MarkGood => ["bisect", "good"],
-            GitBisectAction.MarkBad => ["bisect", "bad"],
-            GitBisectAction.Skip => ["bisect", "skip"],
-            GitBisectAction.Reset => ["bisect", "reset"],
+            GitBisectAction.MarkGood => "good",
+            GitBisectAction.MarkBad => "bad",
+            GitBisectAction.Skip => "skip",
             _ => throw new ArgumentOutOfRangeException(nameof(action)),
         };
+        return ["bisect", verb, before.CurrentCommit];
+    }
 }
