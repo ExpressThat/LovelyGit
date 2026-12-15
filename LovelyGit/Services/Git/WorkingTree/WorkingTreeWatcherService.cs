@@ -25,7 +25,8 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
     private readonly HashSet<string> _watchedWorkTreePaths = new(StringComparer.OrdinalIgnoreCase);
     private readonly GitIgnoreMatcherCache _ignoreMatcherCache = new();
     private readonly Timer _workTreeDebounceTimer;
-    private readonly Timer _graphDebounceTimer;
+    private readonly TimeProvider _graphClock;
+    private readonly ITimer _graphDebounceTimer;
     private long? _lastGraphChange;
     private MetadataChange _pendingGraphChanges;
     private MetadataPaths? _metadata;
@@ -51,7 +52,8 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
     public WorkingTreeWatcherService(
         INativeMessaging nativeMessaging,
         KnownGitRepositorysRepository knownGitRepositorysRepository,
-        WorkingTreeWatcherSuppressionCoordinator? suppressionCoordinator = null)
+        WorkingTreeWatcherSuppressionCoordinator? suppressionCoordinator = null,
+        TimeProvider? graphClock = null)
     {
         _nativeMessaging = nativeMessaging;
         _knownGitRepositorysRepository = knownGitRepositorysRepository;
@@ -62,7 +64,8 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
             this,
             Timeout.InfiniteTimeSpan,
             Timeout.InfiniteTimeSpan);
-        _graphDebounceTimer = new Timer(
+        _graphClock = graphClock ?? TimeProvider.System;
+        _graphDebounceTimer = _graphClock.CreateTimer(
             static state => _ = ((WorkingTreeWatcherService)state!).SendGraphInvalidationAsync(),
             this,
             Timeout.InfiniteTimeSpan,

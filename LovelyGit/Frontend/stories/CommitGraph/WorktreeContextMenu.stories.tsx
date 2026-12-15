@@ -78,11 +78,14 @@ export const RequestReview: Story = {
 		await userEvent.pointer({ target: row, keys: "[MouseRight]" });
 		await expectFullyVisible(await body.findByRole("menu"));
 		await userEvent.keyboard("{Escape}");
+		await expectOverlayCleanup(canvasElement);
 		await expect(args.onAction).not.toHaveBeenCalled();
 		await userEvent.pointer({ target: row, keys: "[MouseRight]" });
+		await expectFullyVisible(await body.findByRole("menu"));
 		await userEvent.click(
 			await body.findByRole("menuitem", { name: /Remove worktree/ }),
 		);
+		await expectOverlayCleanup(canvasElement);
 		await expect(args.onAction).toHaveBeenCalledWith("Remove", args.worktree);
 	},
 };

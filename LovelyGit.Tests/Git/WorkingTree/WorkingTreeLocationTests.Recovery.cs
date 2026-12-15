@@ -1,5 +1,6 @@
 using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 using ExpressThat.LovelyGit.Services.Git.WorkingTree;
+using Microsoft.Extensions.Time.Testing;
 
 namespace LovelyGit.Tests.Git.WorkingTree;
 
@@ -148,19 +149,29 @@ public sealed partial class WorkingTreeLocationTests
         using var root = TemporaryDirectory.Create("lovelygit-burst-switch-");
         var first = CreateRepository(root.Path, "first");
         var second = CreateRepository(root.Path, "second");
+        var firstId = Guid.NewGuid();
         var id = Guid.NewGuid();
         var changes = new Changes();
-        using var watcher = new WorkingTreeWatcherService(changes, null!);
-        await watcher.SwitchActiveRepositoryAsync(Guid.NewGuid(), first);
+        // Keep the real filesystem watchers. The worktree notification must arrive
+        // before we switch, but CI scheduling must not consume the 200 ms graph delay.
+        var clock = new FakeTimeProvider();
+        using var watcher = new WorkingTreeWatcherService(changes, null!, graphClock: clock);
+        await watcher.SwitchActiveRepositoryAsync(firstId, first);
         File.WriteAllText(Path.Combine(first, ".git", "refs", "saved"), new string('a', 40));
-        await changes.ChangeAsync();
+        Assert.Equal(firstId, (await changes.ChangeAsync()).RepositoryId);
+        clock.Advance(TimeSpan.FromMilliseconds(199));
+        Assert.False(changes.HasPendingGraph);
         await watcher.SwitchActiveRepositoryAsync(id, second);
-        await Task.Delay(300);
+        clock.Advance(TimeSpan.FromMilliseconds(300));
         Assert.False(changes.HasPendingGraph);
         for (var index = 0; index < 12; index++)
             File.WriteAllText(Path.Combine(second, ".git", "refs", $"tag-{index}"), new string('b', 40));
+        Assert.Equal(id, (await changes.ChangeAsync()).RepositoryId);
+        clock.Advance(TimeSpan.FromMilliseconds(199));
+        Assert.False(changes.HasPendingGraph);
+        clock.Advance(TimeSpan.FromMilliseconds(1));
         Assert.Equal(id, (await changes.GraphAsync()).RepositoryId);
-        await Task.Delay(300);
+        clock.Advance(TimeSpan.FromMilliseconds(300));
         Assert.False(changes.HasPendingGraph);
     }
 }
