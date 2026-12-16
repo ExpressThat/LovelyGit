@@ -88,40 +88,43 @@ internal sealed partial class WorkingTreeWatcherService : IDisposable
             }
         }
 
+        // Discovery can fail just before the last missing file is restored.
+        // Recheck once per new watch set. A partial repair can reveal the
+        // admin directory and then the common directory of a linked worktree.
+        (string? Admin, string? Common)? watched = null;
+        const int maximumRecoveryStages = 3;
         GitRepositoryPaths paths;
-        string? admin = null;
-        try
+        string? headSnapshot;
+        for (var attempt = 0; ; attempt++)
         {
-            var location = await GitRepositoryDiscovery.ResolveWorktreeAsync(repositoryPath, CancellationToken.None)
-                .ConfigureAwait(false);
-            admin = location.Admin;
-            paths = await location.ResolvePathsAsync(CancellationToken.None).ConfigureAwait(false);
-        }
-        catch (Exception exception)
-        {
-            Trace.TraceWarning("Working tree watcher could not open active repository: {0}", exception);
+            string? admin = null;
+            string? common = null;
+            try
+            {
+                var location = await GitRepositoryDiscovery.ResolveWorktreeAsync(repositoryPath, CancellationToken.None)
+                    .ConfigureAwait(false);
+                admin = location.Admin;
+                paths = await location.ResolvePathsAsync(CancellationToken.None).ConfigureAwait(false);
+                common = paths.GitDirectory;
+                headSnapshot = await ReadHeadSnapshotAsync(paths).ConfigureAwait(false);
+                if (headSnapshot != null) break;
+            }
+            catch (Exception exception)
+            {
+                Trace.TraceWarning("Working tree watcher could not open active repository: {0}", exception);
+            }
+
             lock (_lock)
             {
-                if (_disposed) return;
+                if (_disposed || _location == null || watched == (admin, common)) return;
                 StopActiveWatchersCore();
-                if (_location != null) WatchForMetadata(_location, admin);
+                WatchForMetadata(_location, admin, common);
+                if (_location.Recovery.Count == 0 || attempt + 1 >= maximumRecoveryStages) return;
+                watched = (admin, common);
             }
-            return;
         }
 
         var metadata = new MetadataPaths(paths);
-        var headSnapshot = await ReadHeadSnapshotAsync(paths).ConfigureAwait(false);
-        if (headSnapshot == null)
-        {
-            lock (_lock)
-            {
-                if (_disposed) return;
-                StopActiveWatchersCore();
-                if (_location != null) WatchForMetadata(_location, admin, paths.GitDirectory);
-            }
-            return;
-        }
-
         var workTreeWatchRoots = GetWorkTreeWatchRoots(paths.WorkTreeDirectory);
         lock (_lock)
         {
