@@ -3,15 +3,28 @@ import {
 	searchResult,
 } from "@/components/CommitSearch/CommitSearchTestData";
 import type { NativeRequestBodies } from "@/lib/nativeMessaging/types";
+import { deferred } from "@/test/remoteSync";
 
 export const archiveHash = "a3".repeat(20);
 
-export function searchHistory({
-	query,
-	deep,
-	author,
-	scope,
-}: NativeRequestBodies["SearchCommits"]) {
+type Search = NativeRequestBodies["SearchCommits"];
+let scenario:
+	| ((args: Search) => Promise<ReturnType<typeof matchesFor>>)
+	| undefined;
+
+function setSearchScenario(search: NonNullable<typeof scenario>) {
+	const previous = scenario;
+	scenario = search;
+	return () => {
+		scenario = previous;
+	};
+}
+
+export function searchHistory(args: Search) {
+	return scenario ? scenario(args) : matchesFor(args);
+}
+
+function matchesFor({ query, deep, author, scope }: Search) {
 	if (query === "offline")
 		throw new Error("Cannot read the history on this drive.");
 	if (scope && scope !== "main") return searchResponse([]);
@@ -42,5 +55,35 @@ export function searchHistory({
 		author,
 		isPartial: partial,
 		scannedCommitCount: partial ? 8000 : 8080,
+	};
+}
+
+export function disconnectOnce() {
+	let offline = true;
+	return setSearchScenario(async (args) => {
+		if (offline && args.query === "update") {
+			offline = false;
+			throw new Error("Cannot read the history on this drive.");
+		}
+		return matchesFor(args);
+	});
+}
+
+export function incompleteHistory() {
+	return setSearchScenario(async (args) => ({
+		...matchesFor(args),
+		unreadableTipCount: 1,
+	}));
+}
+
+export function holdDeepSearch() {
+	const gate = deferred<void>();
+	const reset = setSearchScenario(async (args) => {
+		if (args.deep) await gate.promise;
+		return matchesFor(args);
+	});
+	return () => {
+		reset();
+		gate.resolve();
 	};
 }

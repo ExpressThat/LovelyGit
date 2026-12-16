@@ -3,12 +3,19 @@ import { useState } from "react";
 import { expect, fn, within } from "storybook/test";
 import { CommitSearchDialog } from "@/components/CommitSearch/CommitSearchDialog";
 import { Button } from "@/components/ui/button";
-import { archiveHash } from "../../.storybook/commitSearchFixture";
+import {
+	archiveHash,
+	disconnectOnce,
+	holdDeepSearch,
+	incompleteHistory,
+} from "../../.storybook/commitSearchFixture";
 import { sampleRepository } from "../../.storybook/fixtureBridge";
 import {
+	expectFits,
 	expectFocused,
 	expectFullyVisible,
 	expectOverlayCleanup,
+	expectPointerTarget,
 	expectZoomedDialogFits,
 } from "../checks";
 
@@ -41,7 +48,7 @@ const meta = {
 		docs: {
 			description: {
 				component:
-					"Ctrl F opens local commit search. Type at least two characters or choose a filter. The arrow keys move the selection and Enter opens the announced hash. Changing a query clears the old results immediately. Search deeper resumes a bounded search and returns focus to the input. Collapsing filters keeps a selected branch active. Escape cancels. Try ‘update’ for partial matches or ‘offline’ for a read error.",
+					"Ctrl F opens local history for the selected repository. The parent controls open and receives the selected hash. Enter two or more characters for each nonempty text or author field. Dates include the full UTC day. Arrow keys move the selection and Enter opens the announced commit. Editing filters cancels the old scan. Search deeper continues a bounded search. If a branch is unreadable, the warning keeps other matches available. Retry after restoring the missing history. Stop search and Retry search keep the filters and return focus to the input. Escape closes the dialog and releases the search. Try ‘update’ for partial results or ‘offline’ for a read error.",
 			},
 		},
 	},
@@ -129,6 +136,7 @@ export const RetryWithFilters: Story = {
 
 export const BoundedHistory: Story = {
 	globals: { theme: "Midnight" },
+	beforeEach: incompleteHistory,
 	play: async ({ canvas, canvasElement, userEvent }) => {
 		await userEvent.click(
 			canvas.getByRole("button", { name: "Search history" }),
@@ -139,6 +147,12 @@ export const BoundedHistory: Story = {
 			name: /Update search labels/,
 		});
 		await expectFullyVisible(match);
+		await expect(body.getByRole("alert")).toHaveTextContent(
+			"Some history is unavailable",
+		);
+		await expect(
+			body.getByRole("button", { name: "Retry search" }),
+		).toBeEnabled();
 		await expect(
 			body.getByRole("button", { name: "Search deeper" }),
 		).toBeEnabled();
@@ -169,5 +183,63 @@ export const CollapsedScope: Story = {
 			await body.findByRole("button", { name: /Update archive index/ }),
 		);
 		await expect(toggle).toHaveAttribute("aria-expanded", "false");
+	},
+};
+
+export const ReconnectedDrive: Story = {
+	beforeEach: disconnectOnce,
+	play: async ({ canvas, canvasElement, userEvent }) => {
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Search history" }),
+		);
+		const { body, dialog, input } = await findSearch(canvasElement);
+		await userEvent.type(input, "update");
+		await expect(await body.findByRole("alert")).toHaveTextContent(
+			"Cannot read",
+		);
+		await userEvent.tab();
+		await expectFocused(
+			body.getByRole("button", { name: "Advanced commit filters" }),
+		);
+		await userEvent.tab();
+		const retry = body.getByRole("button", { name: "Retry search" });
+		await expectFocused(retry);
+		await expectPointerTarget(retry);
+		await expectZoomedDialogFits(dialog);
+		await userEvent.keyboard("{Enter}");
+		await expectFocused(input);
+		await expect(input).toHaveValue("update");
+		await expectFullyVisible(
+			await body.findByRole("button", { name: /Update search labels/ }),
+		);
+		await expect(body.queryByRole("alert")).toBeNull();
+	},
+};
+
+export const StopDeepSearch: Story = {
+	globals: { theme: "Midnight" },
+	beforeEach: holdDeepSearch,
+	play: async ({ args, canvas, canvasElement, userEvent }) => {
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Search history" }),
+		);
+		const { body, dialog, input } = await findSearch(canvasElement);
+		await userEvent.type(input, "update");
+		await userEvent.click(
+			await body.findByRole("button", { name: "Search deeper" }),
+		);
+		const stop = await body.findByRole("button", { name: "Stop search" });
+		await expectPointerTarget(stop);
+		await userEvent.click(stop);
+		await expectFocused(input);
+		await expect(body.getByText("Search stopped.")).toBeVisible();
+		await userEvent.keyboard("{Enter}");
+		await expect(args.onSelectCommit).not.toHaveBeenCalled();
+		await expect(
+			body.getByRole("button", { name: "Retry search" }),
+		).toBeEnabled();
+		dialog.style.maxWidth = "340px";
+		await expectFits(dialog);
+		await expectZoomedDialogFits(dialog);
 	},
 };

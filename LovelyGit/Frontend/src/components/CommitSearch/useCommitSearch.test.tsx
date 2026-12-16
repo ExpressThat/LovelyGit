@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	sendRequestWithoutResponse,
@@ -17,6 +17,28 @@ vi.mock("@/lib/commands", () => ({
 
 describe("useCommitSearch", () => {
 	beforeEach(() => vi.clearAllMocks());
+
+	it("drops a pending debounce without native work when text becomes too short", () => {
+		vi.useFakeTimers();
+		try {
+			const { rerender, result } = renderHook(
+				(query: string) =>
+					useCommitSearch("repo", query, true, false, {
+						...emptyCommitSearchFilters,
+						author: "Ross",
+					}),
+				{ initialProps: "abc" },
+			);
+			expect(result.current.isLoading).toBe(true);
+			rerender("x");
+			act(() => vi.advanceTimersByTime(1000));
+			expect(result.current.isLoading).toBe(false);
+			expect(sendRequestWithResponse).not.toHaveBeenCalled();
+			expect(sendRequestWithoutResponse).not.toHaveBeenCalled();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
 
 	it("debounces a bounded native commit search", async () => {
 		vi.mocked(sendRequestWithResponse).mockResolvedValueOnce(searchResponse());

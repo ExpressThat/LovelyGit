@@ -30,8 +30,12 @@ export function hasCommitSearchFilter(filters: CommitSearchFilters) {
 	);
 }
 
-export function isCommitSearchDateRangeValid(filters: CommitSearchFilters) {
-	const { afterUnixSeconds, beforeUnixSeconds } = toSearchBoundaries(filters);
+export function isCommitSearchDateRangeValid(
+	filters: CommitSearchFilters,
+	{ afterUnixSeconds, beforeUnixSeconds } = toSearchBoundaries(filters),
+) {
+	if (filters.afterDate && afterUnixSeconds === null) return false;
+	if (filters.beforeDate && beforeUnixSeconds === null) return false;
 	return (
 		afterUnixSeconds === null ||
 		beforeUnixSeconds === null ||
@@ -60,10 +64,17 @@ export function isKnownCommitSearchScope(
 }
 
 function dateStart(value: string, addDays = 0) {
-	if (!value) return null;
+	if (!/^\d{4,}-\d{2}-\d{2}$/.test(value)) return null;
 	const [year, month, day] = value.split("-").map(Number);
-	if (!year || !month || !day) return null;
-	return Math.floor(Date.UTC(year, month - 1, day + addDays) / 1000);
+	if (year < 1970) return null;
+	const date = new Date(Date.UTC(year, month - 1, day));
+	if (
+		date.getUTCFullYear() !== year ||
+		date.getUTCMonth() !== month - 1 ||
+		date.getUTCDate() !== day
+	)
+		return null;
+	return date.getTime() / 1000 + 86400 * addDays;
 }
 
 import type { RepositoryRefItem } from "@/generated/types";

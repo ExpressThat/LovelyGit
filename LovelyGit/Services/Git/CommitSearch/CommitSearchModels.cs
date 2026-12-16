@@ -13,6 +13,7 @@ public sealed record CommitSearchResponse
     public List<CommitSearchResult> Results { get; init; } = new();
     public int ScannedCommitCount { get; init; }
     public int MatchingCommitCount { get; init; }
+    public int UnreadableTipCount { get; init; }
     public bool IsPartial { get; init; }
 }
 

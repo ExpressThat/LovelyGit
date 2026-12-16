@@ -23,6 +23,7 @@ internal sealed partial class NativeCommitSearchSession : IDisposable
     private readonly CommitSearchResult? _directResult;
     private int _scannedCount;
     private int _matchingCount;
+    private int UnreadableTipCount { get; init; }
     private bool _disposed;
 
     private NativeCommitSearchSession(
@@ -102,10 +103,13 @@ internal sealed partial class NativeCommitSearchSession : IDisposable
                 ? await NativeCommitSearchReader.TryResolveHashAsync(
                     repository, normalizedQuery, cancellationToken).ConfigureAwait(false)
                 : null;
-            var startingCommits = directResult == null
-                ? await ReadStartingCommitsAsync(
-                    repository, normalizedScope, cancellationToken).ConfigureAwait(false)
-                : [];
+            IReadOnlyList<GitCommit> startingCommits = [];
+            var unreadable = 0;
+            if (directResult == null)
+            {
+                (startingCommits, unreadable) = await ReadStartingCommitsAsync(
+                    repository, normalizedScope, cancellationToken).ConfigureAwait(false);
+            }
             return new NativeCommitSearchSession(
                 repository,
                 normalizedQuery,
@@ -115,7 +119,10 @@ internal sealed partial class NativeCommitSearchSession : IDisposable
                 beforeUnixSeconds,
                 Math.Clamp(limit, 1, NativeCommitSearchReader.MaximumResultLimit),
                 directResult,
-                startingCommits);
+                startingCommits)
+            {
+                UnreadableTipCount = unreadable,
+            };
         }
         catch
         {

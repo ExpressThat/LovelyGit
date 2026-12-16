@@ -8,8 +8,11 @@ import { CommitSearchResultList } from "./CommitSearchResultList";
 export type CommitSearchContentProps = {
 	canSearchDeeper: boolean;
 	error: string | null;
+	hint: string | null;
 	isLoading: boolean;
-	minimumQueryLength: number;
+	isStopped: boolean;
+	onRetry: () => void;
+	onStop: () => void;
 	onSearchDeeper: () => void;
 	onSelect: (index: number) => void;
 	onSelectIndex: (index: number) => void;
@@ -20,75 +23,100 @@ export type CommitSearchContentProps = {
 };
 
 export function CommitSearchContent(props: CommitSearchContentProps) {
-	if (props.error) {
+	if (props.error || props.isStopped) {
 		return (
-			<p
-				role="alert"
-				className="flex gap-2 rounded-lg border border-destructive/30 bg-destructive/8 p-3 text-destructive"
-			>
-				<AlertTriangle aria-hidden="true" className="size-4 shrink-0" />
-				{props.error}
-			</p>
+			<div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-3">
+				{props.error ? (
+					<p
+						role="alert"
+						className="flex min-w-0 items-center gap-2 wrap-anywhere text-sm"
+					>
+						<AlertTriangle
+							aria-hidden="true"
+							className="size-4 shrink-0 text-destructive"
+						/>
+						{props.error}
+					</p>
+				) : (
+					<p className="text-sm">Search stopped.</p>
+				)}
+				<Button onClick={props.onRetry} size="sm" variant="secondary">
+					Retry search
+				</Button>
+			</div>
 		);
 	}
 	if (!props.response) {
-		return props.isLoading ? <SearchSkeleton /> : <SearchPrompt {...props} />;
+		if (!props.isLoading) return <SearchPrompt {...props} />;
+		return (
+			<div className="flex h-full min-h-0 flex-col gap-2">
+				{!props.canSearchDeeper && (
+					<div className="flex items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2 text-sm">
+						Searching older commits…
+						<Button onClick={props.onStop} size="sm" variant="secondary">
+							Stop search
+						</Button>
+					</div>
+				)}
+				<SearchSkeleton />
+			</div>
+		);
 	}
-	if (props.response.results.length === 0) {
-		return <EmptySearch {...props} response={props.response} />;
-	}
+	const incomplete = props.response.unreadableTipCount > 0;
 	return (
 		<div className="flex h-full min-h-0 flex-col gap-1">
+			{incomplete && (
+				<div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2 text-sm">
+					<p role="alert" className="flex items-center gap-2">
+						<AlertTriangle aria-hidden="true" className="size-4 shrink-0" />
+						Some history is unavailable. Results may be incomplete.
+					</p>
+					<Button onClick={props.onRetry} size="sm" variant="secondary">
+						Retry search
+					</Button>
+				</div>
+			)}
 			{props.response.isPartial ? (
 				<SearchLimitNotice {...props} response={props.response} />
 			) : null}
-			<motion.div
-				animate={{ opacity: 1, y: 0 }}
-				className="flex min-h-0 flex-1 flex-col"
-				initial={{ opacity: 0, y: props.reduceMotion ? 0 : 4 }}
-			>
-				<CommitSearchResultList
-					onSelect={props.onSelect}
-					onSelectIndex={props.onSelectIndex}
-					query={props.query}
-					results={props.response.results}
-					selectedIndex={props.selectedIndex}
-				/>
-			</motion.div>
+			{props.response.results.length === 0 ? (
+				!props.response.isPartial && (
+					<p className="py-16 text-center text-muted-foreground">
+						{incomplete
+							? "No matches in the available history."
+							: props.query.trim()
+								? `No commits match “${props.query.trim()}”.`
+								: "No commits match these filters."}
+					</p>
+				)
+			) : (
+				<motion.div
+					animate={{ opacity: 1, y: 0 }}
+					className="flex min-h-0 flex-1 flex-col"
+					initial={{ opacity: 0, y: props.reduceMotion ? 0 : 4 }}
+				>
+					<CommitSearchResultList
+						onSelect={props.onSelect}
+						onSelectIndex={props.onSelectIndex}
+						query={props.query}
+						results={props.response.results}
+						selectedIndex={props.selectedIndex}
+					/>
+				</motion.div>
+			)}
 		</div>
 	);
 }
 
-function SearchPrompt({ minimumQueryLength, query }: CommitSearchContentProps) {
+function SearchPrompt({ hint }: CommitSearchContentProps) {
 	return (
 		<div className="grid place-items-center gap-2 py-16 text-center text-muted-foreground">
 			<Search aria-hidden="true" className="size-8 text-primary/60" />
-			<p>
-				{query.trim()
-					? `Enter at least ${minimumQueryLength} characters.`
-					: "Find any reachable commit."}
-			</p>
+			<p aria-live="polite">{hint ?? "Find any reachable commit."}</p>
 			<p className="text-xs">
 				Results stay local and use LovelyGit's native parser.
 			</p>
 		</div>
-	);
-}
-
-function EmptySearch(
-	props: CommitSearchContentProps & { response: CommitSearchResponse },
-) {
-	if (props.response.isPartial) {
-		return (
-			<div className="grid place-items-center gap-3 py-16 text-center text-muted-foreground">
-				<SearchLimitNotice {...props} />
-			</div>
-		);
-	}
-	return (
-		<p className="py-16 text-center text-muted-foreground">
-			No commits match “{props.query.trim()}”.
-		</p>
 	);
 }
 
@@ -117,12 +145,12 @@ function SearchSkeleton() {
 	return (
 		<div
 			aria-label="Searching commit history"
-			className="grid gap-1"
+			className="grid min-h-0 flex-1 auto-rows-fr gap-1 overflow-hidden"
 			role="status"
 		>
 			{[1, 2, 3, 4, 5].map((key) => (
 				<div
-					className="h-[68px] motion-safe:animate-pulse rounded-lg bg-card"
+					className="max-h-[68px] motion-safe:animate-pulse rounded-lg bg-card"
 					key={key}
 				/>
 			))}
@@ -132,10 +160,14 @@ function SearchSkeleton() {
 
 export function CommitSearchStatus({
 	response,
+	hasError,
+	isStopped,
 	isLoading,
 	selectedIndex,
 }: {
 	response: CommitSearchResponse | null;
+	hasError: boolean;
+	isStopped: boolean;
 	isLoading: boolean;
 	selectedIndex: number;
 }) {
@@ -157,6 +189,10 @@ export function CommitSearchStatus({
 				</>
 			) : isLoading ? (
 				"Searching…"
+			) : isStopped ? (
+				"Stopped"
+			) : hasError ? (
+				"Search failed"
 			) : (
 				"Ready"
 			)}

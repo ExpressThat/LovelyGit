@@ -28,6 +28,7 @@ internal sealed partial class NativeCommitSearchSession
             Results = results,
             ScannedCommitCount = _scannedCount,
             MatchingCommitCount = _matchingCount,
+            UnreadableTipCount = UnreadableTipCount,
             IsPartial = HasPending,
         };
     }
@@ -55,20 +56,30 @@ internal sealed partial class NativeCommitSearchSession
     private static StringComparison PathComparison =>
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
-    private static async Task<IReadOnlyList<GitCommit>> ReadStartingCommitsAsync(
+    private static async Task<(IReadOnlyList<GitCommit> Commits, int Unreadable)> ReadStartingCommitsAsync(
         LovelyGitRepository repository,
         string scope,
         CancellationToken cancellationToken)
     {
         if (scope.Length == 0)
         {
-            return await repository.GetStartingCommitsAsync(
-                cancellationToken, includeTags: true).ConfigureAwait(false);
+            var unreadable = 0;
+            var commits = await repository.GetStartingCommitsAsync(
+                cancellationToken, includeTags: true, onUnreadable: id =>
+                {
+                    if (repository.IsExpectedCommit(id)) unreadable++;
+                }).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (commits.Count == 0 && unreadable > 0)
+            {
+                throw new IOException("LovelyGit could not read the commit history. Check the repository and try again.");
+            }
+            return (commits, unreadable);
         }
         if (!repository.TryResolveRefTarget(scope, out var target))
         {
             throw new ArgumentException($"Git ref not found: {scope}", nameof(scope));
         }
-        return [await repository.GetGraphCommitAsync(target, cancellationToken).ConfigureAwait(false)];
+        return ([await repository.GetGraphCommitAsync(target, cancellationToken).ConfigureAwait(false)], 0);
     }
 }

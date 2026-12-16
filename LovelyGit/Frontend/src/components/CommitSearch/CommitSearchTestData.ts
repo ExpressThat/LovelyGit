@@ -27,6 +27,7 @@ export function searchResponse(
 		beforeUnixSeconds: null,
 		isPartial: false,
 		matchingCommitCount: results.length,
+		unreadableTipCount: 0,
 		query: "needle",
 		scope: "",
 		results,

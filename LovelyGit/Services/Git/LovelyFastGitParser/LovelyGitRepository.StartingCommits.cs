@@ -4,6 +4,12 @@ namespace ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 
 internal sealed partial class LovelyGitRepository
 {
+    // A tag can legitimately point to a tree or a blob. A branch, HEAD
+    // or stash pointing at an unreadable commit means history is missing.
+    internal bool IsExpectedCommit(GitObjectId id) =>
+        id == HeadTarget || (_refsByCommit.TryGetValue(id, out var refs)
+            && refs.Any(reference => reference.Kind is GitRefKind.Head or GitRefKind.Remote or GitRefKind.Stash));
+
     public async Task<IReadOnlyList<GitCommit>> GetStartingCommitsAsync(
         CancellationToken cancellationToken,
         bool includeTags = false,

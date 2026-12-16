@@ -103,10 +103,12 @@ internal sealed partial class CommitSearchService : IDisposable
                 deep ? null : NativeCommitSearchReader.DefaultResponsiveMatchScanCount,
                 responseLimit: limit)
                 .ConfigureAwait(false);
-            // Retain traversal progress without pinning the folder between requests.
-            if (response.IsPartial) session.ReleaseIdleReaders();
+            // Restoring a pack need not change any refs. Retry incomplete roots
+            // from scratch even when the reference fingerprint still matches.
+            var retain = response.IsPartial && response.UnreadableTipCount == 0;
+            if (retain) session.ReleaseIdleReaders();
             await resolve.RecheckAsync(paths, source.Token).ConfigureAwait(false);
-            if (Complete(repositoryId, source, response.IsPartial ? session : null))
+            if (Complete(repositoryId, source, retain ? session : null))
             {
                 session = null;
             }

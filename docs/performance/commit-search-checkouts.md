@@ -28,3 +28,13 @@ The shared template imports 66 commits once and gives every case its own checkou
 The packed fixture also exposed a race in the 129 MiB direct-read test. During its 15 ms window a concurrent deep search read a 2,948-byte index. The shared page cache grew by exactly 2,948 bytes. The large-index check now runs in the isolated performance collection. It requires the same exact cache weight before and after opening and reading the index, plus zero managed bytes on the warmed synchronous lookup. The regular small-index and cancellation tests remain parallel.
 
 The full 2,217-test runs took 56.3 and 56.4 seconds inside VSTest. The complete gate including build and cleanup took 66.1 and 64.4 seconds. It remains above the one-minute target. The previous 2,200-test runs took 63.5 and 63.3 seconds overall.
+
+## Stopping and retrying from the desktop
+
+**Stop and retry native history searches and flag unreadable commits** follows `ed789169`.
+
+Clearing or replacing an in-flight query previously hid its results while the native reader could run until the next request or its traversal limit. In the controlled pending-response test the cancellation count went from zero to one for both edits. A query invalidated during the 140 ms debounce starts no reader. A completed partial search still continues into a deeper scan without cancellation. Stop releases progress, so an explicit retry after stopping starts a fresh scan with the same criteria.
+
+CMG exercised the production frontend in a Windows Debug WebView2 session. The disposable checkout contained an initial commit and 45,000 imported commits. With the author filter set, stopping a deep search for the second commit updated the dialog in 3.2 ms in one sample, measured from the click to the DOM update. This measures UI feedback only. A retry scanned all 45,001 commits and Enter opened the hash reported by Git.
+
+When the pack index was temporarily unavailable, search used to report zero results from zero commits. It now reports the read failure. With one unreadable branch and a healthy branch, it keeps the healthy results and warns about incomplete history. The native reader counts distinct unreadable branch, HEAD or stash targets during its existing traversal. Tag-only targets may be non-commits. Incomplete traversal state is discarded so a repaired pack is discovered even if refs have not changed. This can repeat work on retry and avoids retaining an incomplete search. No Git process is added.

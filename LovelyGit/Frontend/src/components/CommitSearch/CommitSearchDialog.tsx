@@ -46,15 +46,16 @@ export function CommitSearchDialog({
 		repositoryId,
 		open && (filtersOpen || Boolean(filters.scope.trim())),
 	);
-	const { error, isLoading, minimumQueryLength, response } = useCommitSearch(
-		repositoryId,
-		query,
-		open,
-		deep,
-		filters,
-		searchRefs.loadFailed ||
-			isKnownCommitSearchScope(filters.scope, searchRefs.refs),
-	);
+	const { error, hint, isLoading, isStopped, response, retry, stop } =
+		useCommitSearch(
+			repositoryId,
+			query,
+			open,
+			deep,
+			filters,
+			searchRefs.loadFailed ||
+				isKnownCommitSearchScope(filters.scope, searchRefs.refs),
+		);
 	const reduceMotion = useReducedMotion();
 	const results = response?.results ?? [];
 	const activeIndex = Math.min(selectedIndex, Math.max(results.length - 1, 0));
@@ -164,9 +165,19 @@ export function CommitSearchDialog({
 				<div className="h-[min(58vh,520px)] min-h-32 overflow-y-auto p-2">
 					<CommitSearchContent
 						error={error}
+						hint={hint}
 						isLoading={isLoading}
+						isStopped={isStopped}
 						canSearchDeeper={!deep}
-						minimumQueryLength={minimumQueryLength}
+						onRetry={() => {
+							inputRef.current?.focus();
+							setSelectedIndex(0);
+							retry();
+						}}
+						onStop={() => {
+							inputRef.current?.focus();
+							stop();
+						}}
 						onSelect={selectResult}
 						onSelectIndex={setSelectedIndex}
 						onSearchDeeper={() => {
@@ -183,6 +194,8 @@ export function CommitSearchDialog({
 				<div className="flex items-center justify-between border-t bg-muted/30 px-4 py-2 text-muted-foreground text-[11px]">
 					<CommitSearchStatus
 						response={response}
+						hasError={Boolean(error)}
+						isStopped={isStopped}
 						isLoading={isLoading}
 						selectedIndex={activeIndex}
 					/>

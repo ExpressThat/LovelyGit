@@ -18,8 +18,11 @@ describe("CommitSearchContent", () => {
 			<CommitSearchContent
 				canSearchDeeper={false}
 				error={null}
+				hint={null}
 				isLoading={false}
-				minimumQueryLength={2}
+				isStopped={false}
+				onRetry={vi.fn()}
+				onStop={vi.fn()}
 				onSearchDeeper={vi.fn()}
 				onSelect={onSelect}
 				onSelectIndex={vi.fn()}

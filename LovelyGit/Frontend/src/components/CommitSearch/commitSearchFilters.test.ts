@@ -7,6 +7,38 @@ import {
 } from "./commitSearchFilters";
 
 describe("commit search filters", () => {
+	it.each([
+		"1969-12-31",
+		"2026-02-29",
+		"0001-01-01",
+		"invalid",
+	])("does not silently normalize an unsupported date (%s)", (date) => {
+		const filters = { afterDate: "", author: "", beforeDate: "", scope: "" };
+		expect(isCommitSearchDateRangeValid({ ...filters, afterDate: date })).toBe(
+			false,
+		);
+		expect(isCommitSearchDateRangeValid({ ...filters, beforeDate: date })).toBe(
+			false,
+		);
+	});
+
+	it.each([
+		"1970-01-01",
+		"2024-02-29",
+	])("accepts the full UTC day %s", (date) => {
+		const filters = {
+			afterDate: date,
+			author: "",
+			beforeDate: date,
+			scope: "",
+		};
+		expect(isCommitSearchDateRangeValid(filters)).toBe(true);
+		const bounds = toSearchBoundaries(filters);
+		expect(
+			Number(bounds.beforeUnixSeconds) - Number(bounds.afterUnixSeconds),
+		).toBe(86400);
+	});
+
 	it("uses UTC day boundaries and makes the until day inclusive", () => {
 		expect(
 			toSearchBoundaries({
