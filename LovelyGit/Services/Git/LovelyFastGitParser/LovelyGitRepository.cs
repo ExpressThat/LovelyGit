@@ -60,6 +60,12 @@ internal sealed partial class LovelyGitRepository : IDisposable
     {
         var paths = await GitRepositoryDiscovery.ResolveRepositoryPathsAsync(path, cancellationToken)
             .ConfigureAwait(false);
+        return await OpenAsync(paths, cancellationToken).ConfigureAwait(false);
+    }
+
+    internal static async Task<LovelyGitRepository> OpenAsync(GitRepositoryPaths paths, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         var gitDirectory = paths.GitDirectory;
         var objectFormat = await GitRepositoryDiscovery.ReadObjectFormatAsync(gitDirectory, cancellationToken)
             .ConfigureAwait(false);

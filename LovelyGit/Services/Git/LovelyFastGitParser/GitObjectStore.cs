@@ -198,7 +198,7 @@ internal sealed partial class GitObjectStore : IDisposable
         throw new InvalidDataException($"Unsupported Git object type: {System.Text.Encoding.ASCII.GetString(value)}");
     }
 
-    public void Dispose()
+    internal void RetireCurrentPackIndexes()
     {
         lock (_packIndexSnapshotsGate)
         {
@@ -208,6 +208,11 @@ internal sealed partial class GitObjectStore : IDisposable
                 RetirePackIndexesCore(indexes);
             }
         }
+    }
+
+    public void Dispose()
+    {
+        RetireCurrentPackIndexes();
         _packIndexesLock.Dispose();
         _packReader.Dispose();
     }

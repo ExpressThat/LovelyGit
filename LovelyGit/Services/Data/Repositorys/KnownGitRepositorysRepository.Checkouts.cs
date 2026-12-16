@@ -32,11 +32,23 @@ public partial class KnownGitRepositorysRepository
     internal Task<T> WithVerifiedCheckoutAsync<T>(Guid id, Func<ResolveSavedCheckout, Task<T>> operation) =>
         WithCheckoutAsync(id, saved => operation(token => ResolveSavedAsync(saved, token)));
 
+    // One resolver per read. Defer lookup until the caller has installed cancellation,
+    // then keep checking the same saved entry without reserving it against edits.
+    internal ResolveSavedCheckout CreateReadResolver(Guid id)
+    {
+        KnownGitRepository? saved = null;
+        return async token =>
+        {
+            token.ThrowIfCancellationRequested();
+            saved ??= await FindSavedEntryAsync(id).ConfigureAwait(false) ?? throw MissingRepositoryException();
+            return await ResolveSavedAsync(saved, token).ConfigureAwait(false);
+        };
+    }
+
     // A background status refresh must not reserve the checkout or block a user edit.
     internal async Task<T> ReadVerifiedCheckoutAsync<T>(Guid id, Func<GitRepositoryPaths, Task<T>> read)
     {
-        var saved = await FindSavedEntryAsync(id).ConfigureAwait(false) ?? throw MissingRepositoryException();
-        ResolveSavedCheckout resolve = token => ResolveSavedAsync(saved, token);
+        var resolve = CreateReadResolver(id);
         var paths = await resolve(default).ConfigureAwait(false);
         var result = await read(paths).ConfigureAwait(false);
         await resolve.RecheckAsync(paths, default).ConfigureAwait(false);

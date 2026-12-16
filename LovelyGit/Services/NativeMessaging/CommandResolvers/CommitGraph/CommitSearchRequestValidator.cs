@@ -6,6 +6,11 @@ internal static class CommitSearchRequestValidator
 
     public static string? Validate(SearchCommitsCommandArguments arguments)
     {
+        if (arguments.Query == null || arguments.Author == null || arguments.Scope == null)
+        {
+            return "Search text, author and scope cannot be null.";
+        }
+
         var query = arguments.Query.Trim();
         var author = arguments.Author.Trim();
         var scope = arguments.Scope.Trim();

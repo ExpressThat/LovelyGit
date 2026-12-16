@@ -6,7 +6,7 @@ namespace ExpressThat.LovelyGit.Services.Git.CommitSearch;
 internal sealed partial class NativeCommitSearchSession
 {
     public async Task<bool> MatchesAsync(
-        string repositoryPath,
+        GitRepositoryPaths paths,
         string query,
         string author,
         string scope,
@@ -16,7 +16,7 @@ internal sealed partial class NativeCommitSearchSession
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (_disposed || !string.Equals(_repositoryPath, Path.GetFullPath(repositoryPath), PathComparison)
+        if (_disposed || !paths.WorkTreeDirectory.Equals(_repository.WorkTreeDirectory, PathComparison)
             || _query != query.Trim() || _author != author.Trim() || _scope != scope.Trim()
             || _afterUnixSeconds != afterUnixSeconds || _beforeUnixSeconds != beforeUnixSeconds
             || _capacity < Math.Clamp(limit, 1, NativeCommitSearchReader.MaximumResultLimit))
@@ -24,10 +24,6 @@ internal sealed partial class NativeCommitSearchSession
 
         try
         {
-            // A removed or repointed checkout may leave its former Git directory intact.
-            // Resolve the user's selection again before trusting the retained frontier.
-            var paths = await GitRepositoryDiscovery.ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
-                .ConfigureAwait(false);
             if (!paths.GitDirectory.Equals(_repository.GitDirectory, PathComparison)
                 || !paths.WorktreeGitDirectory.Equals(_repository.WorktreeGitDirectory, PathComparison)
                 || !Directory.Exists(Path.Combine(paths.GitDirectory, "objects")))

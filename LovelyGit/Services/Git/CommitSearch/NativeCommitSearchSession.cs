@@ -7,7 +7,6 @@ namespace ExpressThat.LovelyGit.Services.Git.CommitSearch;
 internal sealed partial class NativeCommitSearchSession : IDisposable
 {
     private readonly LovelyGitRepository _repository;
-    private readonly string _repositoryPath;
     private readonly string _query;
     private readonly string _author;
     private readonly string _scope;
@@ -28,7 +27,6 @@ internal sealed partial class NativeCommitSearchSession : IDisposable
 
     private NativeCommitSearchSession(
         LovelyGitRepository repository,
-        string repositoryPath,
         string query,
         string author,
         string scope,
@@ -39,7 +37,6 @@ internal sealed partial class NativeCommitSearchSession : IDisposable
         IReadOnlyList<GitCommit> startingCommits)
     {
         _repository = repository;
-        _repositoryPath = Path.GetFullPath(repositoryPath);
         _query = query;
         _author = author;
         _scope = scope;
@@ -69,12 +66,27 @@ internal sealed partial class NativeCommitSearchSession : IDisposable
         int limit,
         CancellationToken cancellationToken)
     {
+        var paths = await GitRepositoryDiscovery.ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
+            .ConfigureAwait(false);
+        return await OpenAsync(paths, query, author, scope, afterUnixSeconds, beforeUnixSeconds, limit, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    internal static async Task<NativeCommitSearchSession> OpenAsync(
+        GitRepositoryPaths paths,
+        string query,
+        string author,
+        string scope,
+        long? afterUnixSeconds,
+        long? beforeUnixSeconds,
+        int limit,
+        CancellationToken cancellationToken)
+    {
         cancellationToken.ThrowIfCancellationRequested();
         var normalizedQuery = query.Trim();
         var normalizedAuthor = author.Trim();
         var normalizedScope = scope.Trim();
-        var repository = await LovelyGitRepository
-            .OpenAsync(repositoryPath, cancellationToken)
+        var repository = await LovelyGitRepository.OpenAsync(paths, cancellationToken)
             .ConfigureAwait(false);
         try
         {
@@ -96,7 +108,6 @@ internal sealed partial class NativeCommitSearchSession : IDisposable
                 : [];
             return new NativeCommitSearchSession(
                 repository,
-                repositoryPath,
                 normalizedQuery,
                 normalizedAuthor,
                 normalizedScope,
@@ -112,6 +123,8 @@ internal sealed partial class NativeCommitSearchSession : IDisposable
             throw;
         }
     }
+
+    internal void ReleaseIdleReaders() => _repository.ReleaseIdleReaders();
 
     public async Task<CommitSearchResponse> ScanAsync(
         int maximumCommits,

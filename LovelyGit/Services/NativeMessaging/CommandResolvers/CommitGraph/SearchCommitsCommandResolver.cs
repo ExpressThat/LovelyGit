@@ -29,36 +29,26 @@ internal sealed class SearchCommitsCommandResolver : CommandResponder<SearchComm
         NativeCommand<SearchCommitsCommandArguments> command)
     {
         var arguments = command.Arguments;
-        var query = arguments?.Query.Trim() ?? string.Empty;
         if (arguments is not { KnownRepositoryId: var repositoryId }
             || repositoryId == Guid.Empty)
         {
             return Failure(command, "KnownRepositoryId is required.");
         }
 
-        var author = arguments.Author.Trim();
-        var scope = arguments.Scope.Trim();
         var validationError = CommitSearchRequestValidator.Validate(arguments);
         if (validationError != null)
         {
             return Failure(command, validationError);
         }
 
-        var repository = await _repositories.FindByIdAsync(repositoryId)
-            .ConfigureAwait(false);
-        if (repository == null || string.IsNullOrWhiteSpace(repository.Path))
-        {
-            return Failure(command, "Known repository not found.");
-        }
-
         try
         {
             var response = await _searchService.SearchAsync(
-                repository.Id,
-                repository.Path,
-                query,
-                author,
-                scope,
+                repositoryId,
+                _repositories.CreateReadResolver(repositoryId),
+                arguments.Query,
+                arguments.Author,
+                arguments.Scope,
                 arguments.AfterUnixSeconds,
                 arguments.BeforeUnixSeconds,
                 arguments.Limit,

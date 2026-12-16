@@ -1,4 +1,5 @@
 using ExpressThat.LovelyGit.Services.Git.CommitSearch;
+using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 using LovelyGit.Tests.Git.WorkingTree;
 
 namespace LovelyGit.Tests.Git.CommitSearch;
@@ -42,8 +43,9 @@ public sealed class SearchSessionIdentityTests
         var stamp = File.GetLastWriteTimeUtc(head);
         using var session = await NativeCommitSearchSession.OpenAsync(root.Path, "term", "", "",
             null, null, 10, default);
+        var paths = await GitRepositoryDiscovery.ResolveRepositoryPathsAsync(root.Path, default);
         Task<bool> Matches(CancellationToken token) =>
-            session.MatchesAsync(root.Path, "term", "", "", null, null, 10, token);
+            session.MatchesAsync(paths, "term", "", "", null, null, 10, token);
         Assert.True(await Matches(default));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Matches(new CancellationToken(true)));
 

@@ -1,4 +1,5 @@
 using ExpressThat.LovelyGit.Services.Git.CommitSearch;
+using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 using LovelyGit.Tests.Git.Branches;
 
 namespace LovelyGit.Tests.Git.CommitSearch;
@@ -68,8 +69,9 @@ public sealed class NativeCommitSearchSessionTests
         using var session = await OpenAsync(repository, "initial");
         await CommitAsync(repository, "repository changed");
 
+        var paths = await GitRepositoryDiscovery.ResolveRepositoryPathsAsync(repository.Path, default);
         Assert.False(await session.MatchesAsync(
-            repository.Path, "initial", string.Empty, string.Empty, null, null, 10, default));
+            paths, "initial", string.Empty, string.Empty, null, null, 10, default));
     }
 
     private static Task<NativeCommitSearchSession> OpenAsync(

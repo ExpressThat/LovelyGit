@@ -9,13 +9,45 @@ namespace LovelyGit.Tests.Git.CommitSearch;
 [Collection(PerformanceTestCollection.Name)]
 public sealed class DeepCommitSearchPerformanceTests(ITestOutputHelper output)
 {
+    private static readonly RepositoryTemplate<bool> LooseHistory = new(
+        "lovelygit-search-loose-",
+        directory => CommitSearchServiceSessionTests.InitializeHistory(directory, packed: false),
+        prewarmCopies: 1);
+
     [Fact]
-    public async Task ExpandingFromFiftyToOneHundredDoesNotRebuildTheRepository()
+    public void FilterOnlyRowsKeepPreviewAllocationsBounded()
     {
-        var directory = CommitSearchServiceSessionTests.CopyHistory("lovelygit-search-expand-");
+        var commit = new GitCommit
+        {
+            Hash = GitObjectId.Parse(new string('a', 40)),
+            Subject = "Release notes",
+            Body = "Review\n\t   the changes before publishing.",
+        };
+        var rows = new CommitSearchResult[100];
+        _ = NativeCommitSearchReader.ToResult(commit, "");
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var index = 0; index < rows.Length; index++)
+            rows[index] = NativeCommitSearchReader.ToResult(commit, "");
+        var bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        output.WriteLine($"PreviewBytes={bytes:N0}");
+        Assert.All(rows, row => Assert.Equal("Review the changes before publishing.", row.Preview));
+        Assert.True(bytes < 32_000, $"A page of search previews allocated {bytes:N0} bytes.");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ExpandingFromFiftyToOneHundredDoesNotRebuildTheRepository(bool packed)
+    {
+        const string prefix = "lovelygit-search-expand-";
+        var directory = packed
+            ? CommitSearchServiceSessionTests.CopyHistory(prefix)
+            : LooseHistory.CreateCopy(prefix).Directory;
         try
         {
             var root = directory.FullName;
+            var packDirectory = Path.Combine(root, ".git", "objects", "pack");
+            Assert.Equal(packed, Directory.EnumerateFiles(packDirectory, "*.pack").Any());
             string head;
             using (var repository = await LovelyGitRepository.OpenAsync(root, default))
                 head = repository.HeadTarget!.Value.Value;
@@ -38,7 +70,7 @@ public sealed class DeepCommitSearchPerformanceTests(ITestOutputHelper output)
             var expanded = await Search(100, true);
             var elapsed = Stopwatch.GetElapsedTime(started);
             var allocated = GC.GetTotalAllocatedBytes(true) - before;
-            output.WriteLine($"ExpandSearchMs={elapsed.TotalMilliseconds:F2}, AllocatedBytes={allocated:N0}");
+            output.WriteLine($"Packed={packed}, ExpandSearchMs={elapsed.TotalMilliseconds:F2}, AllocatedBytes={allocated:N0}");
             Assert.False(expanded.IsPartial);
             Assert.Equal(0, service.RetainedSessionCount);
             Assert.Equal(66, expanded.ScannedCommitCount);

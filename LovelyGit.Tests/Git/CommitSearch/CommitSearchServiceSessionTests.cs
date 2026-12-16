@@ -11,7 +11,7 @@ public sealed partial class CommitSearchServiceSessionTests
     private const int CommitCount = 66;
     private static readonly RepositoryTemplate<bool> Template = new(
         "lovelygit-search-session-template-",
-        InitializeTemplate,
+        directory => InitializeHistory(directory, packed: true),
         prewarmCopies: 1);
 
     internal static DirectoryInfo CopyHistory(string prefix) => Template.CreateCopy(prefix).Directory;
@@ -157,15 +157,13 @@ public sealed partial class CommitSearchServiceSessionTests
             10,
             deep);
 
-    private static bool InitializeTemplate(DirectoryInfo directory)
+    internal static bool InitializeHistory(DirectoryInfo directory, bool packed)
     {
         var git = new GitCliService();
-        git.ExecuteBufferedAsync(
-                ["init", "--initial-branch", "master"],
-                directory.FullName)
-            .GetAwaiter()
-            .GetResult();
-        git.CreateCommand(["fast-import", "--quiet"], directory.FullName)
+        InitializedRepositoryTemplate.InitializeEmpty(git, directory, "master");
+        // Most tests copy a single pack and index. The loose benchmark keeps the same history.
+        var setting = packed ? "fastimport.unpackLimit=1" : "fastimport.unpackLimit=100";
+        git.CreateCommand(["-c", setting, "fast-import", "--quiet"], directory.FullName)
             .WithStandardInputPipe(PipeSource.FromString(BuildFastImport(), Encoding.UTF8))
             .ExecuteAsync()
             .GetAwaiter()

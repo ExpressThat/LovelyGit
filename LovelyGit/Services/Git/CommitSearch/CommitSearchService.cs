@@ -1,8 +1,9 @@
-using System.Diagnostics;
+using ExpressThat.LovelyGit.Services.Git.Cli;
+using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 
 namespace ExpressThat.LovelyGit.Services.Git.CommitSearch;
 
-internal sealed class CommitSearchService : IDisposable
+internal sealed partial class CommitSearchService : IDisposable
 {
     private const int MaximumRetainedSessions = 3;
     private static readonly TimeSpan DefaultSessionRetention = TimeSpan.FromSeconds(30);
@@ -36,9 +37,16 @@ internal sealed class CommitSearchService : IDisposable
 
     internal bool ExpirationScheduled { get; private set; }
 
+    public Task<CommitSearchResponse> SearchAsync(
+        Guid repositoryId, string repositoryPath, string query, string author, string scope,
+        long? afterUnixSeconds, long? beforeUnixSeconds, int limit, bool deep) =>
+        SearchAsync(repositoryId,
+            token => new(GitRepositoryDiscovery.ResolveRepositoryPathsAsync(repositoryPath, token)),
+            query, author, scope, afterUnixSeconds, beforeUnixSeconds, limit, deep);
+
     public async Task<CommitSearchResponse> SearchAsync(
         Guid repositoryId,
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         string query,
         string author,
         string scope,
@@ -68,8 +76,10 @@ internal sealed class CommitSearchService : IDisposable
             CancelIfActive(previous);
             // The caller owns the removed session. Never hold the service
             // lock during repository I/O or block cancellation in another tab.
+            var paths = await resolve(source.Token).ConfigureAwait(false);
+            source.Token.ThrowIfCancellationRequested();
             if (session != null && (!deep || !await session.MatchesAsync(
-                repositoryPath, query, author, scope, afterUnixSeconds, beforeUnixSeconds, limit,
+                paths, query, author, scope, afterUnixSeconds, beforeUnixSeconds, limit,
                 source.Token).ConfigureAwait(false)))
             {
                 session.Dispose();
@@ -80,7 +90,7 @@ internal sealed class CommitSearchService : IDisposable
             // Reserve room for their IDs from the first scan onward.
             var capacity = deep ? limit : NativeCommitSearchReader.MaximumResultLimit;
             session ??= await NativeCommitSearchSession.OpenAsync(
-                repositoryPath, query, author, scope, afterUnixSeconds, beforeUnixSeconds, capacity, source.Token)
+                paths, query, author, scope, afterUnixSeconds, beforeUnixSeconds, capacity, source.Token)
                 .ConfigureAwait(false);
             var response = await session.ScanAsync(
                 deep
@@ -93,12 +103,18 @@ internal sealed class CommitSearchService : IDisposable
                 deep ? null : NativeCommitSearchReader.DefaultResponsiveMatchScanCount,
                 responseLimit: limit)
                 .ConfigureAwait(false);
-            source.Token.ThrowIfCancellationRequested();
-            if (response.IsPartial && TryRetain(repositoryId, source, session))
+            // Retain traversal progress without pinning the folder between requests.
+            if (response.IsPartial) session.ReleaseIdleReaders();
+            await resolve.RecheckAsync(paths, source.Token).ConfigureAwait(false);
+            if (Complete(repositoryId, source, response.IsPartial ? session : null))
             {
                 session = null;
             }
             return response;
+        }
+        catch (Exception) when (source.IsCancellationRequested)
+        {
+            throw new OperationCanceledException(source.Token);
         }
         finally
         {
@@ -168,74 +184,4 @@ internal sealed class CommitSearchService : IDisposable
             session.Dispose();
         }
     }
-
-    private bool TryRetain(
-        Guid repositoryId,
-        CancellationTokenSource source,
-        NativeCommitSearchSession session)
-    {
-        NativeCommitSearchSession? evicted = null;
-        lock (_gate)
-        {
-            if (_disposed
-                || !_activeSearches.TryGetValue(repositoryId, out var current)
-                || !ReferenceEquals(current, source))
-            {
-                return false;
-            }
-
-            if (_retainedSessions.Count >= MaximumRetainedSessions)
-            {
-                var oldest = _retainedSessions.MinBy(pair => pair.Value.RetainedAt);
-                _retainedSessions.Remove(oldest.Key);
-                evicted = oldest.Value.Session;
-            }
-            _retainedSessions[repositoryId] = new(session, Stopwatch.GetTimestamp());
-            ScheduleExpirationLocked();
-        }
-        evicted?.Dispose();
-        return true;
-    }
-
-    private void ExpireSessions()
-    {
-        List<NativeCommitSearchSession>? expired = null;
-        lock (_gate)
-        {
-            if (_disposed) return;
-            foreach (var (repositoryId, retained) in _retainedSessions)
-            {
-                if (Stopwatch.GetElapsedTime(retained.RetainedAt) < _sessionRetention) continue;
-                _retainedSessions.Remove(repositoryId);
-                (expired ??= []).Add(retained.Session);
-            }
-
-            ScheduleExpirationLocked();
-        }
-
-        if (expired is not null)
-        {
-            foreach (var session in expired) session.Dispose();
-        }
-    }
-
-    private void ScheduleExpirationLocked()
-    {
-        if (_retainedSessions.Count == 0)
-        {
-            ExpirationScheduled = false;
-            _expirationTimer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-            return;
-        }
-
-        var oldest = _retainedSessions.MinBy(pair => pair.Value.RetainedAt).Value;
-        var dueTime = _sessionRetention - Stopwatch.GetElapsedTime(oldest.RetainedAt);
-        if (dueTime <= TimeSpan.Zero) dueTime = TimeSpan.FromMilliseconds(1);
-        ExpirationScheduled = true;
-        _expirationTimer.Change(dueTime, Timeout.InfiniteTimeSpan);
-    }
-
-    private sealed record RetainedSearchSession(
-        NativeCommitSearchSession Session,
-        long RetainedAt);
 }
