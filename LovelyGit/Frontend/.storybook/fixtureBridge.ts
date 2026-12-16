@@ -13,6 +13,7 @@ import { graphResponse } from "../stories/fixtures/graph";
 import { bisectRequest } from "./bisectFixture";
 import { searchHistory } from "./commitSearchFixture";
 import { diffRequest } from "./diffFixture";
+import { lfsRequest } from "./lfsFixture";
 import { operationRequest } from "./operationFixture";
 import { patchRequest } from "./patchFixture";
 import { inspectionDetails, manageStash, stashRefs } from "./stashFixture";
@@ -61,6 +62,9 @@ export async function requestNativeMessage(
 			return { review: "fixture-review" };
 		case "DiscardWorkingTreeChanges":
 			return discardFiles(body, sampleRepository.id);
+		case "GetGitLfsState":
+		case "ManageGitLfs":
+			return lfsRequest(command, body);
 		case "GetSubmodules":
 		case "ManageSubmodule":
 			return submoduleRequest(command, body);

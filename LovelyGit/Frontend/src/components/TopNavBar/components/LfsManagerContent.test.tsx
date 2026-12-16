@@ -9,6 +9,7 @@ import { LfsManagerContent } from "./LfsManagerContent";
 const manager = vi.hoisted(() => ({
 	busyAction: null as null | string,
 	busyPattern: null as null | string,
+	clearFailure: vi.fn(),
 	error: null as null | string,
 	isLoading: false,
 	load: vi.fn(),

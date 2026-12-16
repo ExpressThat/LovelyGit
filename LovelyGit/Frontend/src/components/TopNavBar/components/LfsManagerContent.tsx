@@ -1,23 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-	Download,
 	HardDriveDownload,
 	LoaderCircle,
 	Plus,
 	RefreshCw,
-	Sparkles,
-	Trash2,
+	Search,
 } from "@/components/icons/lovelyIcons";
-import {
-	AlertDialog,
-	AlertDialogAction,
-	AlertDialogCancel,
-	AlertDialogContent,
-	AlertDialogDescription,
-	AlertDialogFooter,
-	AlertDialogHeader,
-	AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
 	DialogContent,
@@ -26,213 +14,228 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import type { GitLfsAction } from "@/generated/types";
+import { LfsActions } from "./LfsActions";
 import { LfsPatternVirtualList } from "./LfsPatternVirtualList";
+import { PruneLfsDialog } from "./PruneLfsDialog";
 import { useLfsManager } from "./useLfsManager";
 
-export function LfsManagerContent({ repositoryId }: { repositoryId: string }) {
+const progress: Record<GitLfsAction, string> = {
+	Install: "Installing local hooks…",
+	Fetch: "Fetching LFS objects…",
+	Pull: "Updating LFS objects…",
+	Track: "Tracking pattern…",
+	Untrack: "Removing pattern…",
+	Prune: "Pruning local cache…",
+};
+
+export function LfsManagerContent({
+	repositoryId,
+	onBusyChange,
+}: {
+	repositoryId: string;
+	onBusyChange?: (busy: boolean) => void;
+}) {
 	const manager = useLfsManager(repositoryId);
+	const { state, isLoading, busyAction, load, error, failure, run } = manager;
 	const [pattern, setPattern] = useState("");
+	const [query, setQuery] = useState("");
 	const [confirmPrune, setConfirmPrune] = useState(false);
-	// This content mounts once per dialog opening; depending on load would loop.
-	// biome-ignore lint/correctness/useExhaustiveDependencies: mount is the open event
-	useEffect(() => void manager.load(), []);
-	const busy = manager.busyAction !== null;
+	const refresh = useRef<HTMLButtonElement>(null);
+	const filter = useRef<HTMLInputElement>(null);
+	const busy = busyAction !== null;
+	const disabled = busy || !state?.isAvailable;
+	useLayoutEffect(() => {
+		onBusyChange?.(busy);
+		return () => onBusyChange?.(false);
+	}, [busy, onBusyChange]);
+	useEffect(() => {
+		void load();
+	}, [load]);
+	useEffect(() => {
+		if (error) {
+			setConfirmPrune(false);
+			refresh.current?.focus();
+		}
+	}, [error]);
+
+	const patterns = state?.trackedPatterns ?? [];
+	const term = query.trim().toLowerCase();
+	const matches = term
+		? patterns.filter((item) => item.toLowerCase().includes(term))
+		: patterns;
+	const count =
+		patterns.length === 10_000 ? "first 10,000" : String(patterns.length);
+	const label = term ? `${matches.length} of ${count}` : `${count} shown`;
+
+	function closeReview() {
+		setConfirmPrune(false);
+		manager.clearFailure();
+	}
+
 	return (
 		<>
-			<DialogContent className="grid max-h-[84vh] grid-rows-[auto_minmax(0,1fr)] overflow-hidden sm:max-w-2xl">
+			<DialogContent
+				showCloseButton={!busy}
+				className="flex max-h-[88dvh] min-w-0 flex-col gap-3 overflow-y-auto motion-reduce:animate-none sm:max-w-2xl"
+			>
 				<DialogHeader>
 					<DialogTitle className="flex items-center gap-2">
-						<HardDriveDownload className="size-5 text-primary" /> Git LFS
+						<HardDriveDownload
+							aria-hidden="true"
+							className="size-5 text-primary"
+						/>{" "}
+						Git LFS
 					</DialogTitle>
 					<DialogDescription>
-						Track large assets outside normal Git history and manage the local
-						LFS object cache.
+						Track large files and manage this repository’s local object cache.
 					</DialogDescription>
 				</DialogHeader>
-				{manager.isLoading ? <Loading /> : null}
-				{manager.error ? (
-					<div className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-destructive text-sm">
-						{manager.error}
-					</div>
-				) : null}
-				{manager.state ? (
-					<div className="flex min-h-0 flex-col gap-4 overflow-hidden">
-						<StatusCard
-							available={manager.state.isAvailable}
+				<div className="flex items-center justify-between gap-2">
+					<p
+						role="status"
+						className="flex items-center gap-2 text-muted-foreground text-xs"
+					>
+						{(busy || isLoading) && (
+							<LoaderCircle
+								aria-hidden="true"
+								className="size-4 shrink-0 motion-safe:animate-spin"
+							/>
+						)}
+						{isLoading
+							? "Reading Git LFS state…"
+							: busyAction
+								? progress[busyAction]
+								: state
+									? `Tracked patterns · ${label}`
+									: ""}
+					</p>
+					<Button
+						ref={refresh}
+						size="sm"
+						variant="outline"
+						disabled={busy || isLoading}
+						onClick={() => void load()}
+					>
+						<RefreshCw aria-hidden="true" />
+						Refresh
+					</Button>
+				</div>
+				{(error || (!confirmPrune && failure)) && (
+					<p
+						role="alert"
+						className="rounded-md border bg-card p-3 text-sm [overflow-wrap:anywhere]"
+					>
+						{error || failure}
+					</p>
+				)}
+				{state && !isLoading && (
+					<>
+						<LfsActions
+							available={state.isAvailable}
+							initialized={state.isInitialized}
 							busy={busy}
-							initialized={manager.state.isInitialized}
-							onInstall={() => void manager.run("Install")}
+							onAction={(action) => {
+								if (action === "Prune") {
+									manager.clearFailure();
+									setConfirmPrune(true);
+								} else void run(action);
+							}}
 						/>
-						<div className="grid grid-cols-3 gap-2">
-							<ActionButton
-								icon={Download}
-								label="Fetch objects"
-								onClick={() => void manager.run("Fetch")}
-								disabled={busy || !manager.state.isAvailable}
-							/>
-							<ActionButton
-								icon={RefreshCw}
-								label="Pull objects"
-								onClick={() => void manager.run("Pull")}
-								disabled={busy || !manager.state.isAvailable}
-							/>
-							<ActionButton
-								icon={Trash2}
-								label="Prune cache"
-								onClick={() => setConfirmPrune(true)}
-								disabled={busy || !manager.state.isAvailable}
-							/>
-						</div>
 						<form
-							className="flex gap-2"
+							className="flex flex-wrap gap-2"
 							onSubmit={async (event) => {
 								event.preventDefault();
-								if (await manager.run("Track", pattern.trim())) setPattern("");
+								if (
+									!disabled &&
+									pattern.trim() &&
+									(await run("Track", pattern.trim()))
+								) {
+									setPattern("");
+									setQuery("");
+								}
 							}}
 						>
 							<Input
 								aria-label="LFS path pattern"
-								disabled={busy || !manager.state.isAvailable}
+								className="min-w-32 flex-1"
+								disabled={disabled}
+								maxLength={4096}
 								onChange={(event) => setPattern(event.target.value)}
+								onInput={(event) => setPattern(event.currentTarget.value)}
 								placeholder="e.g. *.psd or Assets/**"
 								value={pattern}
 							/>
-							<Button
-								disabled={busy || !manager.state.isAvailable || !pattern.trim()}
-								type="submit"
-							>
-								<Plus /> Track pattern
+							<Button disabled={disabled || !pattern.trim()} type="submit">
+								<Plus aria-hidden="true" />
+								Track pattern
 							</Button>
 						</form>
-						<div className="flex items-center justify-between text-xs">
-							<span className="font-medium">Tracked patterns</span>
-							<span className="text-muted-foreground">
-								{manager.state.trackedPatterns.length} configured
-							</span>
-						</div>
-						<div className="min-h-20 flex-1 overflow-hidden">
-							{manager.state.trackedPatterns.length > 0 ? (
-								<LfsPatternVirtualList
-									busyPattern={
-										manager.busyAction === "Untrack"
-											? manager.busyPattern
-											: null
-									}
-									disabled={busy}
-									onRemove={(item) => void manager.run("Untrack", item)}
-									patterns={manager.state.trackedPatterns}
+						{patterns.length > 0 && (
+							<div className="relative">
+								<Search
+									aria-hidden="true"
+									className="absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground"
 								/>
-							) : null}
-							{manager.state.trackedPatterns.length === 0 ? (
-								<p className="py-5 text-center text-muted-foreground text-sm">
-									No path patterns are tracked by Git LFS yet.
-								</p>
-							) : null}
-						</div>
-					</div>
-				) : null}
+								<Input
+									ref={filter}
+									type="search"
+									className="pl-8"
+									aria-label="Filter tracked patterns"
+									placeholder="Filter tracked patterns"
+									value={query}
+									disabled={busy}
+									onChange={(event) => setQuery(event.currentTarget.value)}
+									onInput={(event) => setQuery(event.currentTarget.value)}
+								/>
+							</div>
+						)}
+						{matches.length > 0 ? (
+							<div className="h-[min(32dvh,17rem)] min-h-24 shrink-0">
+								<LfsPatternVirtualList
+									key={term}
+									busyPattern={
+										busyAction === "Untrack" ? manager.busyPattern : null
+									}
+									disabled={disabled}
+									onRemove={(item) => void run("Untrack", item)}
+									patterns={matches}
+								/>
+							</div>
+						) : (
+							<div className="py-4 text-center text-muted-foreground text-sm">
+								{patterns.length === 0 ? (
+									"No path patterns are tracked by Git LFS yet."
+								) : (
+									<>
+										<p>No matching patterns.</p>
+										<Button
+											size="sm"
+											variant="link"
+											onClick={() => {
+												setQuery("");
+												filter.current?.focus();
+											}}
+										>
+											Clear filter
+										</Button>
+									</>
+								)}
+							</div>
+						)}
+					</>
+				)}
 			</DialogContent>
-			<AlertDialog open={confirmPrune} onOpenChange={setConfirmPrune}>
-				<AlertDialogContent>
-					<AlertDialogHeader>
-						<AlertDialogTitle>Prune the local LFS cache?</AlertDialogTitle>
-						<AlertDialogDescription>
-							Git LFS will remove old local objects that it considers safe to
-							delete. Objects needed by the current checkout remain available.
-						</AlertDialogDescription>
-					</AlertDialogHeader>
-					<AlertDialogFooter>
-						<AlertDialogCancel>Cancel</AlertDialogCancel>
-						<AlertDialogAction
-							onClick={async () => {
-								if (await manager.run("Prune")) setConfirmPrune(false);
-							}}
-						>
-							Prune cache
-						</AlertDialogAction>
-					</AlertDialogFooter>
-				</AlertDialogContent>
-			</AlertDialog>
+			{confirmPrune && state && (
+				<PruneLfsDialog
+					busy={busy}
+					failure={failure}
+					onCancel={closeReview}
+					onConfirm={async () => {
+						if (!disabled && (await run("Prune"))) closeReview();
+					}}
+				/>
+			)}
 		</>
-	);
-}
-
-function StatusCard({
-	available,
-	busy,
-	initialized,
-	onInstall,
-}: {
-	available: boolean;
-	busy: boolean;
-	initialized: boolean;
-	onInstall: () => void;
-}) {
-	return (
-		<div className="flex items-center gap-3 rounded-lg border bg-card p-3">
-			<div className="grid size-9 place-items-center rounded-full bg-primary/10 text-primary">
-				<Sparkles className="size-4" />
-			</div>
-			<div className="min-w-0 flex-1">
-				<p className="font-medium text-sm">
-					{statusTitle(available, initialized)}
-				</p>
-				<p className="text-muted-foreground text-xs">
-					{statusDescription(available, initialized)}
-				</p>
-			</div>
-			<Button
-				disabled={busy || !available}
-				onClick={onInstall}
-				size="sm"
-				variant="outline"
-			>
-				{available && initialized ? "Reinstall hooks" : "Initialize"}
-			</Button>
-		</div>
-	);
-}
-
-function statusTitle(available: boolean, initialized: boolean) {
-	if (!available) return "Git LFS is unavailable";
-	return initialized ? "Git LFS is ready" : "Git LFS needs initialization";
-}
-
-function statusDescription(available: boolean, initialized: boolean) {
-	if (!available)
-		return "Install Git LFS or use the Git distribution bundled with LovelyGit.";
-	return initialized
-		? "The repository-local pre-push hook is installed."
-		: "Initialize repository-local hooks without changing global Git settings.";
-}
-
-function ActionButton({
-	disabled,
-	icon: Icon,
-	label,
-	onClick,
-}: {
-	disabled: boolean;
-	icon: typeof Download;
-	label: string;
-	onClick: () => void;
-}) {
-	return (
-		<Button
-			className="min-w-0"
-			disabled={disabled}
-			onClick={onClick}
-			variant="outline"
-		>
-			<Icon /> <span className="truncate">{label}</span>
-		</Button>
-	);
-}
-
-function Loading() {
-	return (
-		<div className="flex items-center justify-center gap-2 py-10 text-muted-foreground text-sm">
-			<LoaderCircle className="animate-spin" /> Reading Git LFS state…
-		</div>
 	);
 }

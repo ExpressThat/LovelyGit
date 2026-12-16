@@ -135,9 +135,9 @@ If a save was interrupted and a `.lovelygit-backup-…` file remains beside the 
 
 ### Manage Git LFS
 
-Use **Git LFS** to initialize local hooks, track a pattern such as `*.psd`, or manage the local object cache. The list shows up to 10,000 distinct patterns from the root `.gitattributes`. LovelyGit checks edits beyond that limit too.
+Use **Git LFS** to initialize local hooks, track a pattern such as `*.psd`, or manage the local object cache. **Filter tracked patterns** searches the first 10,000 distinct patterns in the root `.gitattributes`. LovelyGit checks edits beyond that limit too. **Refresh** reads the latest state without repeating a command.
 
-If the folder disappears during a command, reconnect the original checkout and review its files before retrying. Git LFS may have finished. The checkout stays reserved while Git runs, so other tabs remain usable.
+If the folder disappears during a command, reconnect the original checkout and review its files before retrying. Git LFS may have finished. The checkout stays reserved while Git runs, so other tabs remain usable. Before pruning, press **Escape** to cancel or confirm to remove unused local objects. Switching tabs dismisses a pending confirmation.
 
 ### Find and manage submodules
 

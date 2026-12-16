@@ -8,11 +8,13 @@ import code from "@/components/TopNavBar/components/LfsManagerContent.tsx?raw";
 
 <SourceReference source="src/components/TopNavBar/components/LfsManagerContent.tsx" />
 
-**Composes**  `ActionButton`, `AlertDialog`, `AlertDialogAction`, `AlertDialogCancel`, `AlertDialogContent`, `AlertDialogDescription`, `AlertDialogFooter`, `AlertDialogHeader`, `AlertDialogTitle`, `Button`, `DialogContent`, `DialogDescription`, `DialogHeader`, `DialogTitle`, `HardDriveDownload`, `Icon`, `Input`, `LfsPatternVirtualList`, `LoaderCircle`, `Loading`, `Plus`, `Sparkles`, `StatusCard`
+**Composes**  `Button`, `DialogContent`, `DialogDescription`, `DialogHeader`, `DialogTitle`, `HardDriveDownload`, `Input`, `LfsActions`, `LfsPatternVirtualList`, `LoaderCircle`, `Plus`, `PruneLfsDialog`, `RefreshCw`, `Search`
 
-**Accessibility attributes**  `aria-label`
+**Explicit roles**  `alert`, `status`
 
-**Event bindings**  `onChange`, `onClick`, `onInstall`, `onOpenChange`, `onRemove`, `onSubmit`
+**Accessibility attributes**  `aria-hidden`, `aria-label`
+
+**Event bindings**  `onAction`, `onCancel`, `onChange`, `onClick`, `onConfirm`, `onInput`, `onRemove`, `onSubmit`
 
 ## Implementation
 

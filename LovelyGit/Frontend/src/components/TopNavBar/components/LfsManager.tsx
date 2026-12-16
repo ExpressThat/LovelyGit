@@ -1,13 +1,23 @@
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { HardDriveDownload } from "@/components/icons/lovelyIcons";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 
 import { DeferredLfsManagerContent } from "./DeferredRepositoryManagerContent";
 
 export function LfsManager({ repositoryId }: { repositoryId: string | null }) {
-	const [open, setOpen] = useState(false);
+	const [owner, setOwner] = useState<string | null>(null);
+	const [busy, setBusy] = useState(false);
+	const open = !!repositoryId && owner === repositoryId;
+	useLayoutEffect(() => {
+		if (owner !== repositoryId) setOwner(null);
+	}, [owner, repositoryId]);
 	return (
-		<Dialog onOpenChange={setOpen} open={open}>
+		<Dialog
+			onOpenChange={(next) => {
+				if (!busy) setOwner(next ? repositoryId : null);
+			}}
+			open={open}
+		>
 			<DialogTrigger
 				disabled={!repositoryId}
 				render={
@@ -22,7 +32,11 @@ export function LfsManager({ repositoryId }: { repositoryId: string | null }) {
 				<HardDriveDownload aria-hidden="true" className="size-5" />
 			</DialogTrigger>
 			{open && repositoryId ? (
-				<DeferredLfsManagerContent repositoryId={repositoryId} />
+				<DeferredLfsManagerContent
+					key={repositoryId}
+					repositoryId={repositoryId}
+					onBusyChange={setBusy}
+				/>
 			) : null}
 		</Dialog>
 	);

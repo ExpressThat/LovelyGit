@@ -16,3 +16,11 @@ The original baseline used two complete runs on `7b419073`. The late-pattern bas
 | 10,000 patterns, a 4 MiB comment, 100,000 more patterns and a final quoted match | 72.49 ms / 18,474,488 B | 45.88–46.08 ms / 1,538,472–1,538,632 B |
 
 The normal scan used less memory with similar latency. These measurements exclude Git execution and rendering. The real Git LFS integration retained install, track and untrack, using an isolated initialized checkout with no inherited template hooks. The two full runs passed 2,079 cases and took 64.54 and 63.90 seconds with build and cleanup. The one-minute target remains open.
+
+## Panel filtering and retries
+
+**Scope Git LFS reviews to the active tab and filter tracked patterns locally** follows `1d3ad0b3`. The previous panel had no filter or refresh control. Two immediate prune requests and a refresh could all start before React rendered the busy state. The session test now allows one pending operation and discards responses after leaving the tab. Refresh after a timeout issues only a status read.
+
+Search reuses the existing array for an empty query. Otherwise it scans at most 10,000 strings and allocates the matching array and temporary lowercase strings. It keeps no second search index. Filtering uses no Git command or native request. The scroll region stays the same height while typing so its position stays stable.
+
+The Chromium story reaches item 10,000 and filters to one result. It also runs at 390 × 680 with reduced motion. The WebView2 check used a disposable repository with `*.psd` followed by 9,999 media patterns. Fewer than 20 rows were mounted. Searching for `media/9999/` showed only `Media/9999/**`. The attributes hash stayed unchanged. These checks measure work and correctness, without a desktop latency claim.
