@@ -11,7 +11,7 @@ using LovelyGit.Tests.Git.WorkingTree;
 
 namespace LovelyGit.Tests.NativeMessaging;
 
-[Collection(SavedCheckoutCollection.Name)]
+[Collection(SavedCommandCollection.Name)]
 public sealed class SavedConflictTests(ConflictRepositoryFixture fixture)
     : IClassFixture<ConflictRepositoryFixture>
 {

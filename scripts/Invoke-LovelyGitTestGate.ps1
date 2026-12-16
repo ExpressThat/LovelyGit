@@ -1,6 +1,7 @@
 param(
     [ValidateRange(1, 3600)] [int] $TimeoutSeconds = 90,
     [switch] $Coverage,
+    [switch] $PrewarmPerformanceTemplates,
     [Parameter(ValueFromRemainingArguments)] [string[]] $AdditionalArguments
 )
 
@@ -25,7 +26,10 @@ if ($AdditionalArguments) {
     $arguments += $AdditionalArguments
 }
 
-$env:LOVELYGIT_PREWARM_PERFORMANCE_TEMPLATES = '1'
+# A filtered run can finish before unrelated Git seeds are ready. Build
+# fixtures on demand there unless the caller selected the benchmark suite.
+$filtered = $AdditionalArguments -match '^--filter($|=)'
+$env:LOVELYGIT_PREWARM_PERFORMANCE_TEMPLATES = if ($PrewarmPerformanceTemplates -or !$filtered) { '1' } else { '0' }
 $gateTimer = [Diagnostics.Stopwatch]::StartNew()
 if ($useDotNetTest) {
     $exitCode = Invoke-KillOnCloseProcess `

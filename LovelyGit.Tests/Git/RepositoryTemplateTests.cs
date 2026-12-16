@@ -61,6 +61,15 @@ public sealed class RepositoryTemplateTests
             Assert.Equal(1, secondState);
             Assert.Equal("fixture", File.ReadAllText(Path.Combine(second.FullName, "fixture.txt")));
             Assert.NotEqual(first.FullName, second.FullName);
+            // Unclaimed copies must be recoverable through the same process root as the seed.
+            using var process = System.Diagnostics.Process.GetCurrentProcess();
+            var owner = $"{process.Id}|{process.StartTime.ToUniversalTime().Ticks}";
+            foreach (var copy in new[] { first, second })
+            {
+                var parent = Assert.IsType<DirectoryInfo>(copy.Parent);
+                Assert.StartsWith("lovelygit-template-process-", parent.Name);
+                Assert.Equal(owner, File.ReadAllText(Path.Combine(parent.FullName, ".owner")));
+            }
         }
         finally
         {

@@ -18,6 +18,7 @@ public sealed class BackendCollectionOrderer : ITestCollectionOrderer
             .OrderTestCollections(testCollections)
             .OrderByDescending(collection => collection.DisplayName == GitShellIntegrationCollection.Name)
             .ThenByDescending(collection => collection.DisplayName == SavedCheckoutCollection.Name)
-            .ThenByDescending(collection => collection.DisplayName == WorkingTreeLocationTests.CollectionName);
+            .ThenByDescending(collection => collection.DisplayName == WorkingTreeLocationTests.CollectionName)
+            .ThenByDescending(collection => collection.DisplayName == SavedCommandCollection.Name);
     }
 }

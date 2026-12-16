@@ -26,7 +26,8 @@ if (-not $coverage) {
 }
 
 try {
-    & $gate -Coverage:$coverage -TimeoutSeconds 300 -AdditionalArguments $arguments
+    & $gate -Coverage:$coverage -PrewarmPerformanceTemplates:(!$coverage) `
+        -TimeoutSeconds 300 -AdditionalArguments $arguments
 } finally {
     $report = Join-Path $results $file
     if (Test-Path -LiteralPath $report) {

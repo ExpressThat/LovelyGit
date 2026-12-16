@@ -6,7 +6,7 @@ using LovelyGit.Tests.Data;
 
 namespace LovelyGit.Tests.NativeMessaging;
 
-[Collection(SavedCheckoutCollection.Name)]
+[Collection(SavedCommandCollection.Name)]
 public sealed class RemoteCheckoutTests
 {
     [Theory]
@@ -20,24 +20,26 @@ public sealed class RemoteCheckoutTests
         using var fixture = new KnownRepositoryFixture();
         var root = fixture.RepositoryPath;
         var prior = Path.Combine(fixture.RootPath, "prior");
+        var replacement = Path.Combine(fixture.RootPath, "replacement");
+        if (interruption != "missing") Seed(replacement);
         Seed(root);
         var store = fixture.Repositories;
         var saved = await store.RegisterAsync(root);
         var calls = new List<string>();
-        var service = new GitRemoteCommandService((folder, args, _) =>
+        var service = new GitRemoteCommandService(async (folder, args, _) =>
         {
+            Assert.Equal(root, folder);
             calls.Add(string.Join(" ", args));
             if (calls.Count == (interruption == "rollback" ? 2 : 1))
             {
-                Directory.Move(folder, prior);
-                if (interruption != "missing") Seed(root);
+                await MoveFixtureAsync(root, prior);
+                if (interruption != "missing") await MoveFixtureAsync(replacement, root);
                 if (interruption == "rollback") throw new IOException("push URL rejected");
             }
             else if (Directory.Exists(prior))
             {
                 File.WriteAllText(Path.Combine(folder, "wrong-checkout"), calls[^1]);
             }
-            return Task.CompletedTask;
         });
         var command = Edit(saved.Id);
         if (interruption is "rename" or "clear push")
@@ -50,6 +52,8 @@ public sealed class RemoteCheckoutTests
         }
 
         var response = await new ManageRemoteCommandResolver(store, service).Resolve(command);
+        Assert.True(Directory.Exists(prior), response.ErrorMessage);
+        Assert.Equal(interruption != "missing", Directory.Exists(root));
         Assert.False(File.Exists(Path.Combine(root, "wrong-checkout")));
         Assert.False(response.IsSuccess);
         Assert.Contains("part", response.ErrorMessage, StringComparison.OrdinalIgnoreCase);
@@ -61,8 +65,8 @@ public sealed class RemoteCheckoutTests
         }, response.ErrorMessage);
         Assert.Equal(interruption == "rollback" ? 2 : 1, calls.Count);
         Assert.Equal(saved, Assert.Single(await store.GetAllAsync()));
-        if (interruption != "missing") Directory.Move(root, Path.Combine(fixture.RootPath, "other"));
-        Directory.Move(prior, root);
+        if (interruption != "missing") await MoveFixtureAsync(root, replacement);
+        await MoveFixtureAsync(prior, root);
         Assert.Equal(saved, await store.FindByIdAsync(saved.Id));
         await store.RemoveAsync(saved.Id);
         Assert.Empty(await store.GetAllAsync());
@@ -201,6 +205,25 @@ public sealed class RemoteCheckoutTests
         Assert.Equal(saved, Assert.Single(await store.GetAllAsync()));
         await store.RemoveAsync(saved.Id);
         Assert.Empty(await store.GetAllAsync());
+    }
+
+    private static async Task MoveFixtureAsync(string source, string destination)
+    {
+        // Retry only the fixture rename if Windows temporarily denies the move.
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                Directory.Move(source, destination);
+                return;
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException &&
+                OperatingSystem.IsWindows() && attempt < 3 &&
+                (error.HResult & 0xffff) is 5 or 32 && Directory.Exists(source) && !Path.Exists(destination))
+            {
+                await Task.Delay(10 << attempt);
+            }
+        }
     }
 
     private static void Seed(string path)

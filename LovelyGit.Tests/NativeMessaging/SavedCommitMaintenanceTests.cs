@@ -10,7 +10,7 @@ using LovelyGit.Tests.Git.RepositoryOperations;
 
 namespace LovelyGit.Tests.NativeMessaging;
 
-[Collection(SavedCheckoutCollection.Name)]
+[Collection(SavedCommandCollection.Name)]
 public sealed class SavedCommitMaintenanceTests
 {
     [Theory]

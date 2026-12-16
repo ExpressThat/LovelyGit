@@ -50,7 +50,8 @@ internal sealed class RepositoryTemplate<TState>
         var template = _template.Value;
         for (var index = 0; index < copyCount; index++)
         {
-            var copy = Directory.CreateTempSubdirectory("lovelygit-prewarmed-copy-");
+            // A filtered or interrupted run may never dequeue this copy.
+            var copy = RepositoryTemplateLifetime.CreateDirectory("copy-");
             CopyDirectory(template.Directory, copy);
             _preparedCopies.Enqueue(copy);
         }

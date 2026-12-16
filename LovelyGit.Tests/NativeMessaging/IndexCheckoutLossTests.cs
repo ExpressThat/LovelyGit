@@ -9,7 +9,7 @@ using LovelyGit.Tests.Git;
 
 namespace LovelyGit.Tests.NativeMessaging;
 
-[Collection(SavedCheckoutCollection.Name)]
+[Collection(SavedCommandCollection.Name)]
 public sealed class IndexCheckoutLossTests
 {
     [Fact]

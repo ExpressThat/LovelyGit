@@ -14,7 +14,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace LovelyGit.Tests.NativeMessaging;
 
-[Collection(SavedCheckoutCollection.Name)]
+[Collection(SavedCommandCollection.Name)]
 public sealed class SavedTagEditTests
 {
     private const string Tag = "refs/tags/harbor";

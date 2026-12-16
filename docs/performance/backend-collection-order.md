@@ -149,3 +149,32 @@ The fixture now collects, drains pending finalizers and collects again before ta
 The tab switch test also timed out at 5.32 s. Delivery of a worktree notification can precede the last ref event and its graph timer reset. An already advanced fake clock then leaves the final timer waiting indefinitely. The fixture now publishes each ref by atomic move and waits for the real watcher to arm its graph timer. The fake clock stays fixed for the 12-ref burst. The test checks every 200 ms arm, cancellation on switch, no graph update at 199 ms, one update at 200 ms and no duplicate after another 300 ms. The timer observer and channel live only in the test.
 
 With the stash regression cases in the same working tree, two full Windows runs passed 1,893 tests each. Status took 76.4 and 148.2 ms, allocated 713,272 and 714,408 bytes, and had zero full collections both times. The watcher test took 295 and 315 ms. VSTest took 52.43 and 51.72 s. The full gates with build and cleanup took 68.52 and 61.04 s.
+
+## Saved tabs and prepared checkouts
+
+**Overlap private saved-tab tests and keep prepared checkouts under testhost ownership** follows `4e5867ee`.
+
+The 207 saved-tab cases ran sequentially until 47.13 and 48.30 seconds into VSTest. The shell collection finished about nine seconds earlier. The 72 native command cases now share a second collection that runs alongside the data and Git integrations. Both groups use the existing worker pool. Every test still owns its database and checkout. The new isolation case registers the same path in two stores, removes it in one, adds another tab in the other and checks both after reopening. The nested shell collection remains sequential and process-wide performance checks remain exclusive.
+
+A Windows access error during the simulated remote checkout swap stopped the test before it reached its safety assertions. The test now prepares the second checkout before invoking the command. Only the external fixture rename can retry on Windows access or sharing errors, for at most 70 ms of delays. Both directories are checked before inspecting the command result. The number of Git operations and the checks against writes to the replacement are unchanged.
+
+### Fixture lifetime
+
+Preparing every performance checkout for a filtered run can leave unused copies directly in the temporary directory when the testhost exits. A local count after a run found 5,788 matching folders there without testhost ownership records. Existing folders were left untouched. All prepared copies now share the seed's process-owned parent and have separate writable directories. The ownership regression checks the parent name, process ID and start time. The original layout failed this check.
+
+Filtered gates now create fixtures on demand. Full local gates and the CI performance suite still prepare expensive seeds up front. Use `-PrewarmPerformanceTemplates` for a filtered run that needs the same setup as the performance suite. Unused copies stay under the same cleanup boundary as seeds on interruption. The Windows process-safety suite also checks that stale ownership records cannot stop unrelated processes.
+
+### Windows Debug results
+
+| Run | Tests | Saved data and Git end | Native command end | Shell end | VSTest | Whole gate |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Before 1 | 2,043 | 47.13 s | same group | 38.39 s | 65.98 s | 82.44 s |
+| Before 2 | 2,043 | 48.30 s | same group | 38.42 s | 67.18 s | 76.70 s |
+| Final 1 | 2,047 | 31.11 s | 23.46 s | 36.47 s | 54.71 s | 64.00 s |
+| Final 2 | 2,047 | 30.61 s | 23.89 s | 37.15 s | 55.35 s | 64.76 s |
+
+Group end times are relative to VSTest start. The first baseline failed the 200 ms bisect start limit at 222 ms. It passed at 163 ms on the second baseline and at 154 and 155 ms on the final runs with the same limit. The first baseline included a rebuild. Build and cleanup time varied, and the complete gate still exceeds the 60 s target. Running two database groups at once overlaps their memory and disk use. The number of testhosts, worker limit and timing budgets are unchanged.
+
+An intermediate run also lost the first edit after a repository returned. Commit `4e5867ee` adds three regressions that restore Git metadata during watcher installation. Offline recovery checks newly discovered metadata after installing the relevant watchers, bounded to three stages. Healthy startup continues to use one discovery pass. Neither the failed intermediate watcher run nor the interrupted remote swap is counted as a passing result.
+
+Both final runs passed, and the local CI coverage and performance suites passed 1,948 and 99 tests respectively. The TRX names and arguments matched the full gate, including all original cases. The count of old top-level copy directories remained 5,788 after both suites and both full runs.

@@ -8,7 +8,7 @@ using LovelyGit.Tests.Git.Cli;
 
 namespace LovelyGit.Tests.NativeMessaging;
 
-[Collection(SavedCheckoutCollection.Name)]
+[Collection(SavedCommandCollection.Name)]
 public sealed class SavedBranchEditTests
 {
     [Theory]
