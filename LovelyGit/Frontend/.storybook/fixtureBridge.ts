@@ -13,11 +13,10 @@ import { graphResponse } from "../stories/fixtures/graph";
 import { bisectRequest } from "./bisectFixture";
 import { searchHistory } from "./commitSearchFixture";
 import { diffRequest } from "./diffFixture";
-import { lfsRequest } from "./lfsFixture";
+import { managerRequest } from "./managerRequest";
 import { operationRequest } from "./operationFixture";
 import { patchRequest } from "./patchFixture";
 import { inspectionDetails, manageStash, stashRefs } from "./stashFixture";
-import { submoduleRequest } from "./submoduleFixture";
 import { checkoutTag, reviewTag } from "./tagCheckoutFixture";
 import { discardFiles, workingTreeRequest } from "./workingTreeFixture";
 import { manageWorktree } from "./worktreeFixture";
@@ -64,10 +63,11 @@ export async function requestNativeMessage(
 			return discardFiles(body, sampleRepository.id);
 		case "GetGitLfsState":
 		case "ManageGitLfs":
-			return lfsRequest(command, body);
+		case "GetSparseCheckoutState":
+		case "ManageSparseCheckout":
 		case "GetSubmodules":
 		case "ManageSubmodule":
-			return submoduleRequest(command, body);
+			return managerRequest(command, body);
 		case "ManageWorktree":
 			return manageWorktree(body, sampleRepository);
 		case "CheckRepositoryAvailability":

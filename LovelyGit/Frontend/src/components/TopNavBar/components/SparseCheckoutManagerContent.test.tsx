@@ -171,6 +171,8 @@ function renderContent() {
 function controller(overrides: Record<string, unknown> = {}) {
 	return {
 		busyAction: null,
+		clearFailure: vi.fn(),
+		failure: null,
 		error: null,
 		isLoading: false,
 		load: vi.fn().mockResolvedValue(undefined),
