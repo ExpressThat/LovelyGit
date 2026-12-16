@@ -127,40 +127,41 @@ public sealed class GitLfsServicesTests
         var reader = new NativeGitLfsStateReader(repository.Git);
         var service = new GitLfsCommandService(repository.Git, reader);
 
-        var initial = await reader.ReadAsync(repository.Path, CancellationToken.None);
+        var resolve = TestCheckout.At(repository.Path);
+        var initial = await reader.ReadAsync(await resolve(default), CancellationToken.None);
         Assert.False(initial.IsInitialized);
         await service.ExecuteAsync(
-            repository.Path,
+            resolve,
             GitLfsAction.Install,
             null,
             CancellationToken.None);
 
         await service.ExecuteAsync(
-            repository.Path,
+            resolve,
             GitLfsAction.Track,
             "*.asset",
             CancellationToken.None);
         await service.ExecuteAsync(
-            repository.Path,
+            resolve,
             GitLfsAction.Track,
             "large files/**",
             CancellationToken.None);
-        var tracked = await reader.ReadAsync(repository.Path, CancellationToken.None);
+        var tracked = await reader.ReadAsync(await resolve(default), CancellationToken.None);
         Assert.True(tracked.IsAvailable);
         Assert.True(tracked.IsInitialized);
         Assert.Equal(["*.asset", "large files/**"], tracked.TrackedPatterns);
 
         await service.ExecuteAsync(
-            repository.Path,
+            resolve,
             GitLfsAction.Untrack,
             "*.asset",
             CancellationToken.None);
         await service.ExecuteAsync(
-            repository.Path,
+            resolve,
             GitLfsAction.Untrack,
             "large files/**",
             CancellationToken.None);
-        var untracked = await reader.ReadAsync(repository.Path, CancellationToken.None);
+        var untracked = await reader.ReadAsync(await resolve(default), CancellationToken.None);
         Assert.Empty(untracked.TrackedPatterns);
     }
 
@@ -172,7 +173,7 @@ public sealed class GitLfsServicesTests
         var service = new GitLfsCommandService(git, new NativeGitLfsStateReader(git));
 
         await Assert.ThrowsAsync<ArgumentException>(() => service.ExecuteAsync(
-            directory.Path,
+            TestCheckout.At(directory.Path),
             GitLfsAction.Track,
             "*.asset\n*.secret",
             CancellationToken.None));
@@ -190,7 +191,7 @@ public sealed class GitLfsServicesTests
         cancellation.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.ExecuteAsync(
-            directory.Path,
+            TestCheckout.At(directory.Path),
             GitLfsAction.Track,
             "*.asset",
             cancellation.Token));
@@ -215,7 +216,7 @@ public sealed class GitLfsServicesTests
         {
             var directory = new TemporaryDirectory();
             var git = new GitCliService();
-            git.ExecuteBufferedAsync(["init"], directory.Path).GetAwaiter().GetResult();
+            InitializedRepositoryTemplate.CopyInto(new DirectoryInfo(directory.Path));
             return new TemporaryRepository(directory, git);
         }
 

@@ -3,28 +3,50 @@ using System.Text;
 
 namespace ExpressThat.LovelyGit.Services.Git.Lfs;
 
-internal static class LfsAttributesReader
+internal sealed class LfsAttributesReader(LfsAttributesReader.Lookup? lookup = null)
 {
     private const int BufferSize = 16 * 1024;
     private const int MaximumPatterns = 10_000;
+    private readonly List<string> _patterns = [];
+    private readonly HashSet<string> _seen = new(StringComparer.Ordinal);
 
-    public static async Task<List<string>> ReadAsync(
+    internal sealed class Lookup(string pattern)
+    {
+        public string Pattern { get; } = pattern;
+        public bool Found { get; set; }
+    }
+
+    private bool NeedsMore => _patterns.Count < MaximumPatterns || lookup is { Found: false };
+
+    internal static bool CheckAttributesFile(string path)
+    {
+        FileAttributes attributes;
+        try
+        {
+            attributes = File.GetAttributes(path);
+        }
+        catch (FileNotFoundException)
+        {
+            return false;
+        }
+        if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
+            throw new InvalidOperationException(
+                "Check .gitattributes. Git LFS needs a regular file in the working tree.");
+        return true;
+    }
+
+    public async Task<List<string>> ReadAsync(
         string repositoryPath,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var path = Path.Combine(repositoryPath, ".gitattributes");
-        if (!File.Exists(path)) return [];
-        var patterns = new List<string>();
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        await ReadLinesAsync(path, patterns, seen, cancellationToken).ConfigureAwait(false);
-        return patterns;
+        if (CheckAttributesFile(path)) await ReadLinesAsync(path, cancellationToken).ConfigureAwait(false);
+        if (lookup != null && _patterns.Count < MaximumPatterns) lookup.Found = _seen.Contains(lookup.Pattern);
+        return _patterns;
     }
 
-    private static async Task ReadLinesAsync(
-        string path,
-        List<string> patterns,
-        HashSet<string> seen,
-        CancellationToken cancellationToken)
+    private async Task ReadLinesAsync(string path, CancellationToken cancellationToken)
     {
         var buffer = ArrayPool<char>.Shared.Rent(BufferSize);
         StringBuilder? pending = null;
@@ -34,30 +56,46 @@ internal static class LfsAttributesReader
                 path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete,
                 BufferSize, FileOptions.Asynchronous);
             using var reader = new StreamReader(stream);
+            var carry = 0;
+            var comment = false;
             int read;
-            while (patterns.Count < MaximumPatterns &&
+            while (NeedsMore &&
                    (read = await reader.ReadAsync(
-                       buffer.AsMemory(0, BufferSize), cancellationToken).ConfigureAwait(false)) > 0)
+                       buffer.AsMemory(carry, BufferSize - carry), cancellationToken).ConfigureAwait(false)) > 0)
             {
-                var remaining = buffer.AsSpan(0, read);
-                while (patterns.Count < MaximumPatterns)
+                var remaining = buffer.AsSpan(0, carry + read);
+                carry = 0;
+                while (NeedsMore)
                 {
                     var newline = remaining.IndexOf('\n');
                     if (newline < 0) break;
-                    ProcessSegment(remaining[..newline], ref pending, patterns, seen);
+                    if (!comment) ProcessSegment(remaining[..newline], ref pending);
+                    comment = false;
                     cancellationToken.ThrowIfCancellationRequested();
                     remaining = remaining[(newline + 1)..];
                 }
-                if (!remaining.IsEmpty && patterns.Count < MaximumPatterns)
+                if (remaining.IsEmpty || !NeedsMore || comment) continue;
+                if (pending == null) remaining = remaining.TrimStart();
+                if (pending == null && remaining.StartsWith("#"))
+                {
+                    comment = true;
+                    continue;
+                }
+                // Keep an ordinary split line in the rented buffer. Only a
+                // non-comment line spanning a full buffer needs more space.
+                if (remaining.Length == BufferSize)
                 {
                     pending ??= new StringBuilder(remaining.Length + 128);
                     pending.Append(remaining);
                 }
+                else
+                {
+                    carry = remaining.Length;
+                    remaining.CopyTo(buffer);
+                }
             }
-            if (pending is { Length: > 0 } && patterns.Count < MaximumPatterns)
-            {
-                ProcessLine(pending.ToString(), patterns, seen);
-            }
+            if (NeedsMore && (carry > 0 || pending != null))
+                ProcessSegment(buffer.AsSpan(0, carry), ref pending);
         }
         finally
         {
@@ -65,26 +103,19 @@ internal static class LfsAttributesReader
         }
     }
 
-    private static void ProcessSegment(
-        ReadOnlySpan<char> segment,
-        ref StringBuilder? pending,
-        List<string> patterns,
-        HashSet<string> seen)
+    private void ProcessSegment(ReadOnlySpan<char> segment, ref StringBuilder? pending)
     {
         if (pending == null)
         {
-            ProcessLine(segment, patterns, seen);
+            ProcessLine(segment);
             return;
         }
         pending.Append(segment);
-        ProcessLine(pending.ToString(), patterns, seen);
+        ProcessLine(pending.ToString());
         pending = null;
     }
 
-    private static void ProcessLine(
-        ReadOnlySpan<char> raw,
-        List<string> patterns,
-        HashSet<string> seen)
+    private void ProcessLine(ReadOnlySpan<char> raw)
     {
         // Most attribute lines have no LFS filter. Still parse positive matches as tokens.
         if (!raw.Contains("filter=lfs", StringComparison.Ordinal)) return;
@@ -92,9 +123,25 @@ internal static class LfsAttributesReader
         if (line.IsEmpty || line[0] == '#') return;
         var separator = FindPatternEnd(line);
         if (separator <= 0 || !HasLfsFilter(line[separator..].TrimStart())) return;
-        var pattern = DecodePattern(line[..separator]);
-        if (seen.Add(pattern)) patterns.Add(pattern);
+        var rawPattern = line[..separator];
+        if (_patterns.Count == MaximumPatterns)
+        {
+            // Keep checking the requested edit without collecting another page.
+            if (lookup != null && Matches(rawPattern, lookup.Pattern)) lookup.Found = true;
+            return;
+        }
+        var pattern = DecodePattern(rawPattern);
+        if (_seen.Add(pattern)) _patterns.Add(pattern);
+        if (_patterns.Count == MaximumPatterns && lookup != null)
+            lookup.Found = _seen.Contains(lookup.Pattern);
     }
+
+    private static bool Matches(ReadOnlySpan<char> raw, string expected) =>
+        raw.Contains('\\') || raw.Contains("[[:space:]]", StringComparison.Ordinal)
+            ? DecodePattern(raw) == expected
+            : raw.Length >= 2 && raw[0] == '"' && raw[^1] == '"'
+                ? raw[1..^1].SequenceEqual(expected)
+                : raw.SequenceEqual(expected);
 
     private static int FindPatternEnd(ReadOnlySpan<char> line)
     {

@@ -5,14 +5,15 @@ internal static class LfsMutationResultValidator
     public static void EnsureApplied(
         GitLfsAction action,
         string? pattern,
-        LfsRepositoryState state)
+        LfsRepositoryState state,
+        bool? verifiedMatch = null)
     {
         if (action is not (GitLfsAction.Track or GitLfsAction.Untrack)) return;
 
         var expectedPattern = pattern?.Trim();
         if (string.IsNullOrEmpty(expectedPattern)) return;
 
-        var isTracked = state.TrackedPatterns.Contains(
+        var isTracked = verifiedMatch ?? state.TrackedPatterns.Contains(
             expectedPattern,
             StringComparer.Ordinal);
         if (action == GitLfsAction.Track && !isTracked)

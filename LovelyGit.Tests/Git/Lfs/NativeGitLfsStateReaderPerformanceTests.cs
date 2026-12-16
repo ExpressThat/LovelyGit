@@ -9,6 +9,34 @@ namespace LovelyGit.Tests.Git.Lfs;
 public sealed class NativeGitLfsStateReaderPerformanceTests(ITestOutputHelper output)
 {
     [Fact]
+    public async Task VerifyingALatePatternDoesNotCollectTheTailOrCopyAnEntireComment()
+    {
+        using var directory = WorkingTree.TemporaryDirectory.Create("lovelygit-lfs-late-pattern-");
+        var path = Path.Combine(directory.Path, ".gitattributes");
+        await using (var writer = File.CreateText(path))
+        {
+            for (var i = 0; i < 10_000; i++) writer.WriteLine($"asset-{i} filter=lfs");
+            writer.Write("  #");
+            var chunk = new string('x', 4096);
+            for (var i = 0; i < 1024; i++) writer.Write(chunk);
+            writer.WriteLine(" filter=lfs");
+            for (var i = 0; i < 100_000; i++) writer.WriteLine($"more-{i}.dat filter=lfs");
+            writer.Write("\"the last/**\" filter=lfs");
+        }
+        var lookup = new LfsAttributesReader.Lookup("the last/**");
+        var before = GC.GetTotalAllocatedBytes(precise: true);
+        var start = Stopwatch.GetTimestamp();
+        var patterns = await NativeGitLfsStateReader.ReadPatternsAsync(directory.Path, default, lookup);
+        var elapsed = Stopwatch.GetElapsedTime(start);
+        var bytes = GC.GetTotalAllocatedBytes(precise: true) - before;
+        output.WriteLine($"LatePatternMs={elapsed.TotalMilliseconds:F2}; AllocatedBytes={bytes:N0}");
+        Assert.True(lookup.Found);
+        Assert.Equal(10_000, patterns.Count);
+        Assert.Equal("asset-9999", patterns[^1]);
+        Assert.True(bytes < 5_000_000, $"LFS verification allocated {bytes:N0} bytes.");
+    }
+
+    [Fact]
     public async Task ReadPatternsAsync_ScansLargeAttributesFileWithinManagerBudget()
     {
         var directory = Directory.CreateTempSubdirectory("lovelygit-lfs-performance-");

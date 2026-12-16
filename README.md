@@ -133,6 +133,12 @@ Save and close the tool to let LovelyGit check the result and stage just that pa
 
 If a save was interrupted and a `.lovelygit-backup-…` file remains beside the original, inspect it and the staged changes before deleting it. It can contain your previous draft.
 
+### Manage Git LFS
+
+Use **Git LFS** to initialize local hooks, track a pattern such as `*.psd`, or manage the local object cache. The list shows up to 10,000 distinct patterns from the root `.gitattributes`. LovelyGit checks edits beyond that limit too.
+
+If the folder disappears during a command, reconnect the original checkout and review its files before retrying. Git LFS may have finished. The checkout stays reserved while Git runs, so other tabs remain usable.
+
 ### Find and manage submodules
 
 Open **Manage submodules** in the toolbar. Filter by name, path or part of a commit ID. The list compares the checked-out commit with the one recorded in the parent’s HEAD. **Initialize** checks out an uninitialized module. **Sync URLs** updates local URL settings and **Update** brings the checkout to the commit recorded in the index.

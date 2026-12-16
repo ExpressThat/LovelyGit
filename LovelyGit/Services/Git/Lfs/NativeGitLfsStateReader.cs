@@ -13,13 +13,11 @@ internal sealed class NativeGitLfsStateReader
     }
 
     public async Task<LfsRepositoryState> ReadAsync(
-        string repositoryPath,
-        CancellationToken cancellationToken)
+        GitRepositoryPaths paths,
+        CancellationToken cancellationToken,
+        LfsAttributesReader.Lookup? lookup = null)
     {
-        var patterns = await ReadPatternsAsync(repositoryPath, cancellationToken)
-            .ConfigureAwait(false);
-        var paths = await GitRepositoryDiscovery
-            .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
+        var patterns = await ReadPatternsAsync(paths.WorkTreeDirectory, cancellationToken, lookup)
             .ConfigureAwait(false);
         return new LfsRepositoryState
         {
@@ -62,11 +60,11 @@ internal sealed class NativeGitLfsStateReader
         return null;
     }
 
-    internal static async Task<List<string>> ReadPatternsAsync(
+    internal static Task<List<string>> ReadPatternsAsync(
         string repositoryPath,
-        CancellationToken cancellationToken)
-        => await LfsAttributesReader.ReadAsync(repositoryPath, cancellationToken)
-            .ConfigureAwait(false);
+        CancellationToken cancellationToken,
+        LfsAttributesReader.Lookup? lookup = null)
+        => new LfsAttributesReader(lookup).ReadAsync(repositoryPath, cancellationToken);
 
     private static async Task<bool> HasLfsPrePushHookAsync(
         string gitDirectory,

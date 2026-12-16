@@ -5,39 +5,69 @@ namespace ExpressThat.LovelyGit.Services.Git.Lfs;
 internal sealed class GitLfsCommandService
 {
     private const int MaximumPatternLength = 4_096;
-    private readonly GitCliService _gitCliService;
+    internal delegate Task<(int ExitCode, string StandardOutput, string StandardError)> RunGit(
+        string directory, string[] arguments, CancellationToken token);
+    private readonly RunGit _runGit;
     private readonly NativeGitLfsStateReader _stateReader;
 
     public GitLfsCommandService(
         GitCliService gitCliService,
         NativeGitLfsStateReader stateReader)
     {
-        _gitCliService = gitCliService;
+        _runGit = async (directory, arguments, token) =>
+        {
+            var result = await gitCliService.ExecuteBufferedAsync(arguments, directory, false, token)
+                .ConfigureAwait(false);
+            return (result.ExitCode, result.StandardOutput, result.StandardError);
+        };
+        _stateReader = stateReader;
+    }
+
+    internal GitLfsCommandService(RunGit runGit, NativeGitLfsStateReader stateReader)
+    {
+        _runGit = runGit;
         _stateReader = stateReader;
     }
 
     public async Task<LfsRepositoryState> ExecuteAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         GitLfsAction action,
         string? pattern,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var arguments = BuildArguments(action, pattern);
-        var result = await _gitCliService
-            .ExecuteBufferedAsync(arguments, repositoryPath, false, cancellationToken)
+        var paths = await resolve(cancellationToken).ConfigureAwait(false);
+        var edit = action is GitLfsAction.Track or GitLfsAction.Untrack;
+        if (edit) LfsAttributesReader.CheckAttributesFile(Path.Combine(paths.WorkTreeDirectory, ".gitattributes"));
+        cancellationToken.ThrowIfCancellationRequested();
+        var result = await _runGit(paths.WorkTreeDirectory, arguments, cancellationToken)
             .ConfigureAwait(false);
-        if (result.ExitCode == 0)
+        await resolve.RecheckAfterGitAsync(paths).ConfigureAwait(false);
+        if (result.ExitCode != 0)
         {
-            var state = await _stateReader.ReadAsync(repositoryPath, cancellationToken)
-                .ConfigureAwait(false);
-            LfsMutationResultValidator.EnsureApplied(action, pattern, state);
-            return state;
+            var error = result.StandardError.Trim();
+            if (string.IsNullOrEmpty(error)) error = result.StandardOutput.Trim();
+            throw new InvalidOperationException(
+                string.IsNullOrEmpty(error) ? "Git LFS could not complete the operation." : error);
         }
 
-        var error = result.StandardError.Trim();
-        if (string.IsNullOrEmpty(error)) error = result.StandardOutput.Trim();
-        throw new InvalidOperationException(
-            string.IsNullOrEmpty(error) ? "Git LFS could not complete the operation." : error);
+        // Once Git succeeds, cancellation cannot undo its effects. Finish verification.
+        var lookup = edit ? new LfsAttributesReader.Lookup(pattern!.Trim()) : null;
+        LfsRepositoryState state;
+        try
+        {
+            state = await _stateReader.ReadAsync(paths, CancellationToken.None, lookup).ConfigureAwait(false);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException
+            or ArgumentException or InvalidOperationException or NotSupportedException)
+        {
+            throw new InvalidOperationException(
+                "Git LFS finished, but its state could not be read. Refresh before retrying. " + error.Message, error);
+        }
+        await resolve.RecheckAfterGitAsync(paths).ConfigureAwait(false);
+        LfsMutationResultValidator.EnsureApplied(action, pattern, state, lookup?.Found);
+        return state;
     }
 
     internal static string[] BuildArguments(GitLfsAction action, string? pattern)

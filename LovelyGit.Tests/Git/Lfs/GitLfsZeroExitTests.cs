@@ -16,7 +16,8 @@ public sealed class GitLfsZeroExitTests
         try
         {
             var git = new GitCliService();
-            await git.ExecuteBufferedAsync(["init"], directory.FullName);
+            InitializedRepositoryTemplate.CopyInto(directory);
+            var resolve = TestCheckout.At(directory.FullName);
             await File.WriteAllTextAsync(
                 attributesPath,
                 "existing/** filter=lfs diff=lfs merge=lfs -text\n");
@@ -26,13 +27,13 @@ public sealed class GitLfsZeroExitTests
 
             var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 service.ExecuteAsync(
-                    directory.FullName,
+                    resolve,
                     GitLfsAction.Track,
                     "missing/**",
                     CancellationToken.None));
 
             Assert.Contains("did not add", exception.Message);
-            var state = await reader.ReadAsync(directory.FullName, CancellationToken.None);
+            var state = await reader.ReadAsync(await resolve(default), CancellationToken.None);
             Assert.Equal(["existing/**"], state.TrackedPatterns);
         }
         finally

@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
-using ExpressThat.LovelyGit.Services.Data.Models;
 using ExpressThat.LovelyGit.Services.Data.Repositorys;
 using ExpressThat.LovelyGit.Services.Git.Lfs;
 using ExpressThat.LovelyGit.Services.NativeMessaging.Commands;
@@ -30,15 +29,14 @@ internal sealed class GetGitLfsStateCommandResolver
     public override async Task<CommandResponseBase> Resolve(
         NativeCommand<GetGitLfsStateCommandArguments> command)
     {
-        var repository = await FindRepositoryAsync(command.Arguments?.RepositoryId)
-            .ConfigureAwait(false);
-        if (repository == null || string.IsNullOrWhiteSpace(repository.Path))
+        if (command.Arguments == null || command.Arguments.RepositoryId == Guid.Empty)
         {
-            return Failure(command, "Known repository not found.");
+            return Failure(command, "RepositoryId is required.");
         }
         try
         {
-            var state = await _reader.ReadAsync(repository.Path, CancellationToken.None)
+            var state = await _repositories.ReadVerifiedCheckoutAsync(
+                    command.Arguments.RepositoryId, paths => _reader.ReadAsync(paths, CancellationToken.None))
                 .ConfigureAwait(false);
             return Success(command, state);
         }
@@ -46,12 +44,6 @@ internal sealed class GetGitLfsStateCommandResolver
         {
             return Failure(command, exception.Message);
         }
-    }
-
-    private async Task<KnownGitRepository?> FindRepositoryAsync(Guid? repositoryId)
-    {
-        if (!repositoryId.HasValue || repositoryId.Value == Guid.Empty) return null;
-        return await _repositories.FindByIdAsync(repositoryId.Value).ConfigureAwait(false);
     }
 
     private static CommandResponse<LfsRepositoryState> Success(
@@ -103,20 +95,11 @@ internal sealed class ManageGitLfsCommandResolver
             return Failure(command, "RepositoryId is required.");
         }
 
-        var repository = await _repositories.FindByIdAsync(command.Arguments.RepositoryId)
-            .ConfigureAwait(false);
-        if (repository == null || string.IsNullOrWhiteSpace(repository.Path))
-        {
-            return Failure(command, "Known repository not found.");
-        }
-
         try
         {
-            var state = await _service.ExecuteAsync(
-                    repository.Path,
-                    command.Arguments.Action,
-                    command.Arguments.Pattern,
-                    CancellationToken.None)
+            var args = command.Arguments;
+            var state = await _repositories.WithVerifiedCheckoutAsync(args.RepositoryId,
+                    resolve => _service.ExecuteAsync(resolve, args.Action, args.Pattern, CancellationToken.None))
                 .ConfigureAwait(false);
             return new CommandResponse<LfsRepositoryState>
             {
