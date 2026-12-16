@@ -66,3 +66,9 @@ The pooled scanner compares UTF-8 rule bytes across buffer boundaries. A write n
 Writes wait only for the same destination. Linked worktrees share the local exclude file. An exact rule normally needs no Git process. When an exception could take priority, a scoped `git check-ignore` resolves the winning rule. A shared edit still requests Git status for just `.gitignore`, using the verified worktree and admin paths.
 
 Both full runs passed 2,162 tests. VSTest took 56.36 and 56.25 seconds. The entire gate took 69.91 and 64.24 seconds including build and cleanup, still above the one-minute target.
+
+## Optimistic ignore benchmark isolation
+
+Recorded in **Isolate the optimistic ignore benchmark from parallel unit tests**, following `5102902a`. On Windows, removing `path-10000.txt` from 20,000 untracked files took 15.65 ms in the parallel unit suite. The test now runs in the existing serial performance project without coverage probes. Both `pnpm test` (1,356 tests) and `pnpm test:performance` (60 tests) passed the original requirements of fewer than 10 ms and exactly 19,999 remaining files.
+
+The five functional cases still run under unit coverage. Both projects use the same fixture builders. This adds one isolated test file and changes no application allocations or runtime code. The measurements show that the budget passed under isolation. They do not establish a speedup in the client.

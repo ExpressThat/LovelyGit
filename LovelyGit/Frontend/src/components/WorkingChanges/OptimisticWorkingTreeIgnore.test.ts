@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type {
-	WorkingTreeChangedFile,
-	WorkingTreeChangesResponse,
-} from "@/generated/types";
+import { file, response } from "@/test/optimisticIgnoreFixture";
 import {
 	applyOptimisticIgnore,
 	clearCompletedOptimisticIgnore,
@@ -28,21 +25,6 @@ describe("applyOptimisticIgnore", () => {
 		const changes = response([file("a.txt"), file("z.txt")]);
 
 		expect(applyOptimisticIgnore(changes, "missing.txt")).toBe(changes);
-	});
-
-	it("remains within the interaction budget for 20,000 files", () => {
-		const changes = response(
-			Array.from({ length: 20_000 }, (_, index) =>
-				file(`path-${index.toString().padStart(5, "0")}.txt`),
-			),
-		);
-		const startedAt = performance.now();
-
-		const result = applyOptimisticIgnore(changes, "path-10000.txt");
-		const elapsed = performance.now() - startedAt;
-
-		expect(result.totalCount).toBe(19_999);
-		expect(elapsed).toBeLessThan(10);
 	});
 
 	it("clears only the optimistic view owned by the completed ignore", () => {
@@ -97,31 +79,3 @@ describe("applyOptimisticIgnore", () => {
 		expect(result.totalCount).toBe(2);
 	});
 });
-
-function response(
-	untracked: WorkingTreeChangedFile[],
-): WorkingTreeChangesResponse {
-	return {
-		isComplete: true,
-		staged: [],
-		totalCount: untracked.length,
-		unmerged: [],
-		unstaged: [],
-		untracked,
-	};
-}
-
-function file(
-	path: string,
-	group: WorkingTreeChangedFile["group"] = "Untracked",
-): WorkingTreeChangedFile {
-	return {
-		additions: 0,
-		deletions: 0,
-		group,
-		isBinary: false,
-		oldPath: null,
-		path,
-		status: "Added",
-	};
-}

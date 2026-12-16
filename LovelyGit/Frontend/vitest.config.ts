@@ -14,6 +14,7 @@ const performanceTestFiles = [
 	"src/components/ConflictResolution/conflictLineRanges.test.ts",
 	"src/components/FileHistory/FileHistoryDialog.test.tsx",
 	"src/components/WorkingChanges/OptimisticWorkingTreeChanges.test.ts",
+	"src/components/WorkingChanges/OptimisticWorkingTreeIgnore.performance.test.ts",
 	"src/components/WorkingChanges/OptimisticWorkingTreeIndex.test.ts",
 	"src/components/WorkingChanges/WorkingChangesDiscardCommand.test.ts",
 ];
