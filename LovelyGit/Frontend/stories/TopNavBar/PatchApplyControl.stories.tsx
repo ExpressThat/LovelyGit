@@ -3,6 +3,7 @@ import { expect, fn, waitFor, within } from "storybook/test";
 import { PatchApplyControl } from "@/components/TopNavBar/components/PatchApplyControl";
 import {
 	expectFocused,
+	expectFullyVisible,
 	expectOverlayCleanup,
 	expectZoomedDialogFits,
 } from "../checks";
@@ -31,9 +32,9 @@ export const StageInverse: Story = {
 		await userEvent.keyboard("{Enter}");
 		const body = within(canvasElement.ownerDocument.body);
 		const dialog = await body.findByRole("dialog", { name: "Apply patch" });
-		await expectZoomedDialogFits(dialog);
 		const preview = within(dialog);
-		await expect(preview.getByText("docs/shortcuts.md")).toBeVisible();
+		await expectFullyVisible(await preview.findByText("docs/shortcuts.md"));
+		await expectZoomedDialogFits(dialog);
 		await userEvent.click(
 			preview.getByRole("checkbox", { name: "Reverse patch" }),
 		);
@@ -56,6 +57,7 @@ export const ChangedAfterPreview: Story = {
 		await userEvent.click(trigger);
 		const body = within(canvasElement.ownerDocument.body);
 		const dialog = within(await body.findByRole("dialog"));
+		await expectFullyVisible(await dialog.findByText("docs/shortcuts.md"));
 		await userEvent.click(dialog.getByRole("button", { name: "Apply patch" }));
 		await expect(await dialog.findByRole("alert")).toHaveTextContent(
 			"Choose the file again",
