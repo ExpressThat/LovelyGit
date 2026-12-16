@@ -44,22 +44,24 @@ public sealed class ReusableDiffPayloadTests
     [Fact]
     public void LateRenderCannotReplaceAnotherSourceOrRefillAClearedCache()
     {
+        var first = new CommitDiffSourceKey(Guid.Empty, "repo", "hash", null, 0, null, "first");
+        var second = first with { Path = "second" };
         var cache = new CommitFileDiffSourceCache();
-        cache.Set("first", new() { OldText = "before", NewText = "after" });
-        cache.SetRendered("first", true, Referenced());
-        Assert.Null(cache.GetRendered("first", View.Combined, false));
-        Assert.Equal(View.Combined, cache.GetRendered("first", View.Combined, true)?.ViewMode);
-        cache.Set("second", new() { OldText = "other", NewText = "different" });
-        Assert.Null(cache.GetRendered("first", View.Combined, true));
-        Assert.Null(cache.GetRendered("second", View.Combined, true));
+        cache.Set(first, new() { OldText = "before", NewText = "after" });
+        cache.SetRendered(first, true, Referenced());
+        Assert.Null(cache.GetRendered(first, View.Combined, false));
+        Assert.Equal(View.Combined, cache.GetRendered(first, View.Combined, true)?.ViewMode);
+        cache.Set(second, new() { OldText = "other", NewText = "different" });
+        Assert.Null(cache.GetRendered(first, View.Combined, true));
+        Assert.Null(cache.GetRendered(second, View.Combined, true));
 
-        cache.SetRendered("second", false, Referenced() with { Path = "second" });
-        cache.SetRendered("first", true, Referenced());
-        var result = cache.GetRendered("second", View.SideBySide, false);
+        cache.SetRendered(second, false, Referenced() with { Path = "second" });
+        cache.SetRendered(first, true, Referenced());
+        var result = cache.GetRendered(second, View.SideBySide, false);
         Assert.Equal("second", result?.Path);
         cache.Clear();
-        cache.SetRendered("second", false, Referenced());
-        Assert.Null(cache.GetRendered("second", View.SideBySide, false));
+        cache.SetRendered(second, false, Referenced());
+        Assert.Null(cache.GetRendered(second, View.SideBySide, false));
     }
 
     private static CommitFileDiffResponse Referenced() => new()

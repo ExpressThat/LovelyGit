@@ -68,9 +68,9 @@ internal class GetCommitDetailsCommandResolver : CommandResponder<GetCommitDetai
             if (_backgroundWorkerOptions.EnableCommitFileDiffPreparationWorker &&
                 command.Arguments.ParentIndex == 0)
             {
-                _commitFileDiffService.StartPreparingCommitDiffs(
+                _ = _commitFileDiffService.StartPreparingCommitDiffs(
                     id,
-                    source.Path,
+                    source,
                     response.Hash,
                     response.ChangedFiles);
             }

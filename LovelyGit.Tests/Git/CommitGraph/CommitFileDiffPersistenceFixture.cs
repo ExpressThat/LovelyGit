@@ -11,46 +11,36 @@ internal sealed class FakeCache : ICommitFileDiffCache
     public Func<CommitFileDiffResponse, CancellationToken, Task> Save { get; set; } =
         static (_, _) => Task.CompletedTask;
 
-    public Task<CommitFileDiffResponse?> GetAsync(
-        Guid repositoryId,
-        string commitHash,
-        string path,
-        CommitDiffViewMode viewMode,
-        bool ignoreWhitespace,
-        CancellationToken cancellationToken) => Task.FromResult(Get());
+    public Func<CommitDiffKey, Task<CommitFileDiffResponse?>>? Lookup { get; init; }
+    public List<CommitDiffKey> Removed { get; } = [];
+    public int Clears { get; private set; }
 
-    public Task<bool> HasAsync(
-        Guid repositoryId,
-        string commitHash,
-        string path,
-        CommitDiffViewMode viewMode,
-        bool ignoreWhitespace,
-        CancellationToken cancellationToken) => Task.FromResult(Get() is not null);
+    public Task<CommitFileDiffResponse?> GetAsync(CommitDiffKey key, CancellationToken cancellationToken) =>
+        Lookup?.Invoke(key) ?? Task.FromResult(Get());
 
-    public Task SaveAsync(
-        Guid repositoryId,
-        string commitHash,
-        string path,
-        CommitFileDiffResponse response,
-        bool ignoreWhitespace,
-        CancellationToken cancellationToken) => Save(response, cancellationToken);
+    public Task<bool> HasAsync(CommitDiffKey key, CancellationToken cancellationToken) => Task.FromResult(Get() is not null);
 
-    public Task RemoveAsync(
-        Guid repositoryId,
-        string commitHash,
-        string path,
-        CommitDiffViewMode viewMode,
-        bool ignoreWhitespace,
-        CancellationToken cancellationToken) => Task.CompletedTask;
+    public Task SaveAsync(CommitDiffKey key, CommitFileDiffResponse response, CancellationToken cancellationToken) => Save(response, cancellationToken);
+
+    public Task RemoveAsync(CommitDiffKey key, CancellationToken cancellationToken)
+    {
+        Removed.Add(key);
+        return Task.CompletedTask;
+    }
 
     public Task ClearAsync(
         Guid repositoryId,
         string commitHash,
-        CancellationToken cancellationToken) => Task.CompletedTask;
+        CancellationToken cancellationToken)
+    {
+        Clears++;
+        return Task.CompletedTask;
+    }
 }
 
 internal sealed class RepositoryFixture : IDisposable
 {
+    public const string Previous = "before % 日本語.txt";
     private static readonly RepositoryTemplate<GitObjectId> Template = new(
         "lovelygit-file-diff-persistence-template-",
         Initialize);
@@ -85,12 +75,15 @@ internal sealed class RepositoryFixture : IDisposable
     {
         InitializedRepositoryTemplate.CopyInto(directory);
         File.WriteAllText(System.IO.Path.Combine(directory.FullName, "sample.txt"), "before\n");
-        Run(directory, ["add", "sample.txt"]);
+        File.WriteAllText(System.IO.Path.Combine(directory.FullName, Previous), "legacy\n");
+        Run(directory, ["add", "sample.txt", Previous]);
         Run(directory, ["commit", "-m", "Add sample"]);
         File.WriteAllText(System.IO.Path.Combine(directory.FullName, "sample.txt"), "after\nadded\n");
-        Run(directory, ["add", "sample.txt"]);
+        File.Delete(System.IO.Path.Combine(directory.FullName, Previous));
+        Run(directory, ["add", "sample.txt", Previous]);
         Run(directory, ["commit", "-m", "Change sample"]);
-        return GitObjectId.Parse(Run(directory, ["rev-parse", "HEAD"]).StandardOutput.Trim());
+        return GitObjectId.Parse(File.ReadAllText(
+            System.IO.Path.Combine(directory.FullName, ".git", "refs", "heads", "main")).Trim());
     }
 
     private static CliWrap.Buffered.BufferedCommandResult Run(

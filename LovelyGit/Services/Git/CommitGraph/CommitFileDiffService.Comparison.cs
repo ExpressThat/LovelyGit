@@ -30,10 +30,10 @@ internal sealed partial class CommitFileDiffService
                 .ConfigureAwait(false);
         }
 
-        if (commit.ParentHashes.Count > 0 && parentIndex < commit.ParentHashes.Count)
+        if (commit.ParentHashCount > 0 && parentIndex < commit.ParentHashCount)
         {
             return await repository.GetCommitAsync(
-                    commit.ParentHashes[parentIndex],
+                    commit.GetParentHash(parentIndex),
                     cancellationToken)
                 .ConfigureAwait(false);
         }

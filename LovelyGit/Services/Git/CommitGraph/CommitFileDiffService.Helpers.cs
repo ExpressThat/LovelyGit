@@ -47,26 +47,7 @@ internal sealed partial class CommitFileDiffService : IDisposable
     private static bool IsMissingFinalNewline(string text) =>
         text.Length > 0 && text[^1] is not '\r' and not '\n';
 
-    private static string MakeDiffGateKey(
-        Guid repositoryId,
-        string commitHash,
-        string path,
-        CommitDiffViewMode viewMode,
-        bool ignoreWhitespace)
-    {
-        return string.Concat(
-            repositoryId.ToString("N"),
-            ':',
-            commitHash,
-            ':',
-            viewMode.ToString(),
-            ':',
-            ignoreWhitespace ? "ignore-ws" : "exact",
-            ':',
-            path);
-    }
-
-    private BuildGate GetBuildGate(string key)
+    private BuildGate GetBuildGate(CommitDiffKey key)
     {
         lock (_diffBuildGateLock)
         {
@@ -81,7 +62,7 @@ internal sealed partial class CommitFileDiffService : IDisposable
         }
     }
 
-    private void ReleaseBuildGate(string key, BuildGate gate)
+    private void ReleaseBuildGate(CommitDiffKey key, BuildGate gate)
     {
         lock (_diffBuildGateLock)
         {

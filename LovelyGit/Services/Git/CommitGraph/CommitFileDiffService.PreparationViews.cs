@@ -6,20 +6,21 @@ internal sealed partial class CommitFileDiffService
 {
     private async Task SaveMissingViewModesAsync(
         Guid repositoryId,
-        string repositoryPath,
+        CommitDetailsSource checkout,
         string commitHash,
         string path,
         string? oldPath,
-        CancellationToken cancellationToken)
+        CancellationToken token)
     {
-        var hasSideBySide = await HasCachedViewAsync(
-            repositoryId, commitHash, path, CommitDiffViewMode.SideBySide, cancellationToken);
-        var hasCombined = await HasCachedViewAsync(
-            repositoryId, commitHash, path, CommitDiffViewMode.Combined, cancellationToken);
-        if (hasSideBySide && hasCombined) return;
+        var side = new CommitDiffKey(repositoryId, commitHash, path, CommitDiffViewMode.SideBySide, false, oldPath);
+        var combined = side with { ViewMode = CommitDiffViewMode.Combined };
+        var hasSide = await HasCachedViewAsync(side, token).ConfigureAwait(false);
+        var hasCombined = await HasCachedViewAsync(combined, token).ConfigureAwait(false);
+        if (hasSide && hasCombined) return;
 
+        await checkout.VerifyAsync(token).ConfigureAwait(false);
         var source = await BuildCommitFileDiffSourceAsync(
-                repositoryPath, commitHash, null, 0, path, oldPath, cancellationToken)
+                checkout, commitHash, null, 0, path, side.OldPath, token)
             .ConfigureAwait(false);
         if (!source.IsBinary
             && !CommitFileDiffPreparationPolicy.CanPersistPreparedText(source.OldText, source.NewText))
@@ -27,66 +28,30 @@ internal sealed partial class CommitFileDiffService
             return;
         }
 
-        if (!hasSideBySide && !hasCombined)
+        if (!hasSide && !hasCombined)
         {
-            await BuildAndCacheMissingDiffPairAsync(
-                    repositoryId,
-                    commitHash,
-                    path,
-                    source,
-                    cancellationToken)
-                .ConfigureAwait(false);
+            await BuildAndCacheMissingDiffPairAsync(checkout, side, combined, source, token).ConfigureAwait(false);
             return;
         }
 
-        if (!hasSideBySide)
+        var missing = hasSide ? combined : side;
+        var gate = GetBuildGate(missing);
+        var entered = false;
+        try
         {
-            await BuildAndCacheMissingDiffAsync(
-                    repositoryId,
-                    repositoryPath,
-                    commitHash,
-                    path,
-                    CommitDiffViewMode.SideBySide,
-                    source,
-                    cancellationToken)
-                .ConfigureAwait(false);
+            await gate.Semaphore.WaitAsync(token).ConfigureAwait(false);
+            entered = true;
+            if (await TryGetCachedDiffAsync(missing, checkout, token).ConfigureAwait(false) != null) return;
+            var response = BuildResponseFromSource(commitHash, path, missing.ViewMode, false, source);
+            await SavePreparedResponseAsync(checkout, missing, response, token).ConfigureAwait(false);
         }
-
-        if (!hasCombined)
+        finally
         {
-            await BuildAndCacheMissingDiffAsync(
-                    repositoryId,
-                    repositoryPath,
-                    commitHash,
-                    path,
-                    CommitDiffViewMode.Combined,
-                    source,
-                    cancellationToken)
-                .ConfigureAwait(false);
+            if (entered) gate.Semaphore.Release();
+            ReleaseBuildGate(missing, gate);
         }
     }
 
-    private async Task<bool> HasCachedViewAsync(
-        Guid repositoryId,
-        string commitHash,
-        string path,
-        CommitDiffViewMode viewMode,
-        CancellationToken cancellationToken)
-    {
-        var key = MakeDiffGateKey(
-            repositoryId,
-            commitHash,
-            path,
-            viewMode,
-            ignoreWhitespace: false);
-        if (TryGetPendingDiff(key, out _)) return true;
-        return await _persistentCache!.HasAsync(
-                repositoryId,
-                commitHash,
-                path,
-                viewMode,
-                ignoreWhitespace: false,
-                cancellationToken)
-            .ConfigureAwait(false);
-    }
+    private Task<bool> HasCachedViewAsync(CommitDiffKey key, CancellationToken token) =>
+        TryGetPendingDiff(key, out _) ? Task.FromResult(true) : _persistentCache!.HasAsync(key, token);
 }

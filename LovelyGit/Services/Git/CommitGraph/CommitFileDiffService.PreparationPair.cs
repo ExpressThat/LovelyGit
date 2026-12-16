@@ -6,65 +6,38 @@ namespace ExpressThat.LovelyGit.Services.Git.CommitGraph;
 internal sealed partial class CommitFileDiffService
 {
     private async Task BuildAndCacheMissingDiffPairAsync(
-        Guid repositoryId,
-        string commitHash,
-        string path,
+        CommitDetailsSource checkout,
+        CommitDiffKey sideKey,
+        CommitDiffKey combinedKey,
         CommitFileDiffSource source,
-        CancellationToken cancellationToken)
+        CancellationToken token)
     {
-        const bool ignoreWhitespace = false;
-        var sideKey = MakeDiffGateKey(
-            repositoryId, commitHash, path, CommitDiffViewMode.SideBySide, ignoreWhitespace);
-        var combinedKey = MakeDiffGateKey(
-            repositoryId, commitHash, path, CommitDiffViewMode.Combined, ignoreWhitespace);
         var sideGate = GetBuildGate(sideKey);
         var combinedGate = GetBuildGate(combinedKey);
         var sideEntered = false;
         var combinedEntered = false;
         try
         {
-            await sideGate.Semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
+            await sideGate.Semaphore.WaitAsync(token).ConfigureAwait(false);
             sideEntered = true;
-            await combinedGate.Semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
+            await combinedGate.Semaphore.WaitAsync(token).ConfigureAwait(false);
             combinedEntered = true;
 
-            var side = await TryGetCachedDiffAsync(
-                    repositoryId,
-                    commitHash,
-                    path,
-                    CommitDiffViewMode.SideBySide,
-                    ignoreWhitespace,
-                    cancellationToken)
-                .ConfigureAwait(false);
-            var combined = await TryGetCachedDiffAsync(
-                    repositoryId,
-                    commitHash,
-                    path,
-                    CommitDiffViewMode.Combined,
-                    ignoreWhitespace,
-                    cancellationToken)
-                .ConfigureAwait(false);
+            var side = await TryGetCachedDiffAsync(sideKey, checkout, token).ConfigureAwait(false);
+            var combined = await TryGetCachedDiffAsync(combinedKey, checkout, token).ConfigureAwait(false);
             if (side != null && combined != null) return;
 
             if (side == null && combined == null)
             {
-                (side, combined) = BuildResponsePairFromSource(commitHash, path, source);
-            }
-            else if (side == null)
-            {
-                side = BuildResponseFromSource(
-                    commitHash, path, CommitDiffViewMode.SideBySide, ignoreWhitespace, source);
-            }
-            else
-            {
-                combined = BuildResponseFromSource(
-                    commitHash, path, CommitDiffViewMode.Combined, ignoreWhitespace, source);
+                (side, combined) = BuildResponsePairFromSource(sideKey.CommitHash, sideKey.Path, source);
+                await SavePreparedResponseAsync(checkout, sideKey, side, token).ConfigureAwait(false);
+                await SavePreparedResponseAsync(checkout, combinedKey, combined, token).ConfigureAwait(false);
+                return;
             }
 
-            await SavePreparedResponseAsync(repositoryId, commitHash, path, side!, cancellationToken)
-                .ConfigureAwait(false);
-            await SavePreparedResponseAsync(repositoryId, commitHash, path, combined!, cancellationToken)
-                .ConfigureAwait(false);
+            var missing = side == null ? sideKey : combinedKey;
+            var response = BuildResponseFromSource(missing.CommitHash, missing.Path, missing.ViewMode, false, source);
+            await SavePreparedResponseAsync(checkout, missing, response, token).ConfigureAwait(false);
         }
         finally
         {
@@ -76,21 +49,11 @@ internal sealed partial class CommitFileDiffService
     }
 
     private async Task SavePreparedResponseAsync(
-        Guid repositoryId,
-        string commitHash,
-        string path,
-        CommitFileDiffResponse response,
-        CancellationToken cancellationToken)
+        CommitDetailsSource checkout, CommitDiffKey key, CommitFileDiffResponse response, CancellationToken token)
     {
         if (!CommitFileDiffCachingPolicy.ShouldPersist(response)) return;
-        await SavePersistentDiffAsync(
-                repositoryId,
-                commitHash,
-                path,
-                response,
-                ignoreWhitespace: false,
-                cancellationToken)
-            .ConfigureAwait(false);
+        await checkout.VerifyAsync(token).ConfigureAwait(false);
+        await SavePersistentDiffAsync(key, response, token).ConfigureAwait(false);
     }
 
     internal static (CommitFileDiffResponse SideBySide, CommitFileDiffResponse Combined)

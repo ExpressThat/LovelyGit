@@ -12,57 +12,45 @@ namespace ExpressThat.LovelyGit.Services.Git.CommitGraph;
 internal sealed partial class CommitFileDiffService : IDisposable
 {
     private async Task<CommitFileDiffResponse> BuildCommitFileDiffAsync(
-        string repositoryPath,
-        string commitHash,
+        CommitDetailsSource checkout,
+        CommitDiffKey request,
         string? comparisonCommitHash,
         int parentIndex,
-        string path,
-        string? oldPath,
-        CommitDiffViewMode viewMode,
-        bool ignoreWhitespace,
-        CancellationToken cancellationToken)
+        CancellationToken token)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        var key = string.Concat(repositoryPath, '\0', commitHash, '\0', comparisonCommitHash, '\0',
-            parentIndex, '\0', oldPath, '\0', path);
-        if (_sourceCache.GetRendered(key, viewMode, ignoreWhitespace) is { } ready) return ready;
-        if (!_sourceCache.TryGet(key, out var source))
+        token.ThrowIfCancellationRequested();
+        var key = new CommitDiffSourceKey(request.RepositoryId, checkout.Path, request.CommitHash,
+            comparisonCommitHash, parentIndex, request.OldPath, request.Path);
+        if (_sourceCache.GetRendered(key, request.ViewMode, request.IgnoreWhitespace) is { } ready)
+        {
+            await checkout.VerifyAsync(token).ConfigureAwait(false);
+            return ready;
+        }
+        var found = _sourceCache.TryGet(key, out var source);
+        if (!found)
         {
             source = await BuildCommitFileDiffSourceAsync(
-                    repositoryPath,
-                    commitHash,
-                    comparisonCommitHash,
-                    parentIndex,
-                    path,
-                    oldPath,
-                    cancellationToken)
+                checkout, request.CommitHash, comparisonCommitHash, parentIndex, request.Path, request.OldPath, token)
                 .ConfigureAwait(false);
-            _sourceCache.Set(key, source);
         }
-        var hasCompressedSourceBundle = _sourceCache.TryGetCompressedSourceBundle(
-            key,
-            out var compressedSourceBundle);
-        var response = BuildResponseFromSource(
-            commitHash,
-            path,
-            viewMode,
-            ignoreWhitespace,
-            source,
-            hasCompressedSourceBundle ? compressedSourceBundle : null);
-        cancellationToken.ThrowIfCancellationRequested();
-        _sourceCache.SetRendered(key, ignoreWhitespace, response);
-        if (!string.IsNullOrEmpty(response.CompactSourceBundleGzipBase64)
-            && !hasCompressedSourceBundle)
+        var hasBundle = _sourceCache.TryGetCompressedSourceBundle(key, out var bundle);
+        var response = BuildResponseFromSource(request.CommitHash, request.Path, request.ViewMode,
+            request.IgnoreWhitespace, source, hasBundle ? bundle : null);
+
+        // Do not publish source text, rendered views or bundles until the
+        // original worktree is still present after the read and rendering.
+        await checkout.VerifyAsync(token).ConfigureAwait(false);
+        if (!found) _sourceCache.Set(key, source);
+        _sourceCache.SetRendered(key, request.IgnoreWhitespace, response);
+        if (!string.IsNullOrEmpty(response.CompactSourceBundleGzipBase64) && !hasBundle)
         {
-            _sourceCache.SetCompressedSourceBundle(
-                key,
-                response.CompactSourceBundleGzipBase64);
+            _sourceCache.SetCompressedSourceBundle(key, response.CompactSourceBundleGzipBase64);
         }
         return response;
     }
 
     private static async Task<CommitFileDiffSource> BuildCommitFileDiffSourceAsync(
-        string repositoryPath,
+        CommitDetailsSource checkout,
         string commitHash,
         string? comparisonCommitHash,
         int parentIndex,
@@ -75,8 +63,7 @@ internal sealed partial class CommitFileDiffService : IDisposable
             throw new InvalidDataException("CommitHash is invalid.");
         }
 
-        using var repository = await LovelyGitRepository
-            .OpenObjectDatabaseAsync(repositoryPath, cancellationToken)
+        using var repository = await checkout.OpenObjectsAsync(cancellationToken)
             .ConfigureAwait(false);
         var commit = await repository.GetCommitAsync(commitId, cancellationToken).ConfigureAwait(false);
         var comparisonParent = await ResolveComparisonCommitAsync(

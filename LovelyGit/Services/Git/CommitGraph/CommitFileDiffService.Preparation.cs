@@ -1,11 +1,4 @@
-using ColorCode;
-using ColorCode.Common;
-using ColorCode.Compilation;
-using ColorCode.Parsing;
-using ExpressThat.LovelyGit.Services.Data.Repositorys;
-using ExpressThat.LovelyGit.Services.Git.CommitGraph.Details;
 using ExpressThat.LovelyGit.Services.Git.CommitGraph.Models;
-using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 
 namespace ExpressThat.LovelyGit.Services.Git.CommitGraph;
 
@@ -13,7 +6,7 @@ internal sealed partial class CommitFileDiffService : IDisposable
 {
     private async Task PrepareCommitDiffsAsync(
         Guid repositoryId,
-        string repositoryPath,
+        CommitDetailsSource checkout,
         string commitHash,
         IReadOnlyList<CommitChangedFile> changedFiles,
         string? previousCommitHash,
@@ -21,12 +14,14 @@ internal sealed partial class CommitFileDiffService : IDisposable
     {
         try
         {
+            await checkout.VerifyAsync(cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
             if (!string.IsNullOrEmpty(previousCommitHash))
             {
                 await ClearPersistentDiffsAsync(
                         repositoryId,
                         previousCommitHash,
-                        CancellationToken.None)
+                        cancellationToken)
                     .ConfigureAwait(false);
             }
 
@@ -36,7 +31,7 @@ internal sealed partial class CommitFileDiffService : IDisposable
 
                 await SaveMissingViewModesAsync(
                         repositoryId,
-                        repositoryPath,
+                        checkout,
                         commitHash,
                         file.Path,
                         file.OldPath,
@@ -55,138 +50,12 @@ internal sealed partial class CommitFileDiffService : IDisposable
             lock (_preparationLock)
             {
                 if (_activePreparations.TryGetValue(repositoryId, out var active)
-                    && string.Equals(active.CommitHash, commitHash, StringComparison.Ordinal))
+                    && active.CancellationTokenSource.Token == cancellationToken)
                 {
                     _activePreparations.Remove(repositoryId);
                     active.Dispose();
                 }
             }
-
         }
     }
-
-    private async Task<CommitFileDiffResponse> BuildAndCacheMissingDiffAsync(
-        Guid repositoryId,
-        string repositoryPath,
-        string commitHash,
-        string path,
-        string? oldPath,
-        CommitDiffViewMode viewMode,
-        bool ignoreWhitespace,
-        CancellationToken cancellationToken)
-    {
-        var gateKey = MakeDiffGateKey(repositoryId, commitHash, path, viewMode, ignoreWhitespace);
-        var gate = GetBuildGate(gateKey);
-        var enteredGate = false;
-        try
-        {
-            await gate.Semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
-            enteredGate = true;
-
-            var cached = await TryGetCachedDiffAsync(
-                    repositoryId,
-                    commitHash,
-                    path,
-                    viewMode,
-                    ignoreWhitespace,
-                    cancellationToken)
-                .ConfigureAwait(false);
-            if (cached != null)
-            {
-                return cached;
-            }
-
-            var response = await BuildCommitFileDiffAsync(
-                    repositoryPath,
-                    commitHash,
-                    null,
-                    0,
-                    path,
-                    oldPath,
-                    viewMode,
-                    ignoreWhitespace,
-                    cancellationToken)
-                .ConfigureAwait(false);
-
-            if (CommitFileDiffCachingPolicy.ShouldPersist(response))
-            {
-                QueueDiffPersistence(
-                    repositoryId,
-                    commitHash,
-                    path,
-                    response,
-                    ignoreWhitespace,
-                    cancellationToken);
-            }
-
-            return response;
-        }
-        finally
-        {
-            if (enteredGate)
-            {
-                gate.Semaphore.Release();
-            }
-
-            ReleaseBuildGate(gateKey, gate);
-        }
-    }
-
-    private async Task<CommitFileDiffResponse> BuildAndCacheMissingDiffAsync(
-        Guid repositoryId,
-        string repositoryPath,
-        string commitHash,
-        string path,
-        CommitDiffViewMode viewMode,
-        CommitFileDiffSource source,
-        CancellationToken cancellationToken)
-    {
-        const bool ignoreWhitespace = false;
-        var gateKey = MakeDiffGateKey(repositoryId, commitHash, path, viewMode, ignoreWhitespace);
-        var gate = GetBuildGate(gateKey);
-        var enteredGate = false;
-        try
-        {
-            await gate.Semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
-            enteredGate = true;
-
-            var cached = await TryGetCachedDiffAsync(
-                    repositoryId,
-                    commitHash,
-                    path,
-                    viewMode,
-                    ignoreWhitespace,
-                    cancellationToken)
-                .ConfigureAwait(false);
-            if (cached != null)
-            {
-                return cached;
-            }
-
-            var response = BuildResponseFromSource(commitHash, path, viewMode, ignoreWhitespace, source);
-            if (CommitFileDiffCachingPolicy.ShouldPersist(response))
-            {
-                await SavePersistentDiffAsync(
-                        repositoryId,
-                        commitHash,
-                        path,
-                        response,
-                        ignoreWhitespace,
-                        cancellationToken)
-                    .ConfigureAwait(false);
-            }
-
-            return response;
-        }
-        finally
-        {
-            if (enteredGate)
-            {
-                gate.Semaphore.Release();
-            }
-
-            ReleaseBuildGate(gateKey, gate);
-        }
-    }
-
 }

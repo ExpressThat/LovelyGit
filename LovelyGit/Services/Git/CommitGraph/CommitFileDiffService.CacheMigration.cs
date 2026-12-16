@@ -5,107 +5,60 @@ namespace ExpressThat.LovelyGit.Services.Git.CommitGraph;
 
 internal sealed partial class CommitFileDiffService
 {
-    private async Task<CommitFileDiffResponse?> TryGetCachedDiffAsync(
-        Guid repositoryId,
-        string commitHash,
-        string path,
-        CommitDiffViewMode viewMode,
-        bool ignoreWhitespace,
-        CancellationToken cancellationToken)
+    private async ValueTask<CommitFileDiffResponse?> TryGetCachedDiffAsync(
+        CommitDiffKey key, CommitDetailsSource checkout, CancellationToken token)
     {
-        var key = MakeDiffGateKey(
-            repositoryId,
-            commitHash,
-            path,
-            viewMode,
-            ignoreWhitespace);
+        token.ThrowIfCancellationRequested();
         if (TryGetPendingDiff(key, out var pending))
         {
+            await checkout.VerifyAsync(token).ConfigureAwait(false);
             return pending;
         }
 
+        CommitFileDiffResponse? cached;
         try
         {
-            var cached = await _persistentCache!
-                .GetAsync(
-                    repositoryId,
-                    commitHash,
-                    path,
-                    viewMode,
-                    ignoreWhitespace,
-                    cancellationToken)
-                .ConfigureAwait(false);
-            if (cached is not null && !IsValidCachedDiff(cached))
-                throw new InvalidDataException("Cached diff payload is incomplete.");
-            if (cached is not null)
-            {
-                var expandedLineCount = cached.Lines.Count;
-                CompactDiffPayloadBuilder.CompactIfUseful(cached);
-                if (!CommitFileDiffCachingPolicy.ShouldPersist(cached))
-                {
-                    await RemovePersistentDiffAsync(
-                            repositoryId,
-                            commitHash,
-                            path,
-                            viewMode,
-                            ignoreWhitespace,
-                            CancellationToken.None)
-                        .ConfigureAwait(false);
-                    return null;
-                }
-                if (expandedLineCount > 0 && cached.Lines.Count == 0)
-                {
-                    _ = PersistCompactedCachedDiffAsync(
-                        repositoryId,
-                        commitHash,
-                        path,
-                        ignoreWhitespace,
-                        cached);
-                }
-            }
-            return cached;
+            cached = await _persistentCache!.GetAsync(key, token).ConfigureAwait(false);
         }
-        catch when (!cancellationToken.IsCancellationRequested)
+        catch when (!token.IsCancellationRequested)
         {
-            try
-            {
-                await ClearPersistentDiffsAsync(
-                        repositoryId,
-                        commitHash,
-                        CancellationToken.None)
-                    .ConfigureAwait(false);
-            }
-            catch
-            {
-            }
+            // A temporary cache read failure says nothing about other files in the commit.
+            cached = null;
+        }
 
+        await checkout.VerifyAsync(token).ConfigureAwait(false);
+        if (cached == null) return null;
+        if (cached.CommitHash != key.CommitHash || cached.Path != key.Path || cached.ViewMode != key.ViewMode
+            || !IsValidCachedDiff(cached))
+        {
+            await DropInvalidEntryAsync(key, token).ConfigureAwait(false);
             return null;
         }
+
+        var expandedLineCount = cached.Lines.Count;
+        CompactDiffPayloadBuilder.CompactIfUseful(cached);
+        token.ThrowIfCancellationRequested();
+        if (!CommitFileDiffCachingPolicy.ShouldPersist(cached))
+        {
+            await DropInvalidEntryAsync(key, token).ConfigureAwait(false);
+            return null;
+        }
+        if (expandedLineCount > 0 && cached.Lines.Count == 0)
+        {
+            QueueDiffPersistence(key, cached, token);
+        }
+        return cached;
     }
 
-    private async Task PersistCompactedCachedDiffAsync(
-        Guid repositoryId,
-        string commitHash,
-        string path,
-        bool ignoreWhitespace,
-        CommitFileDiffResponse response)
+    private async Task DropInvalidEntryAsync(CommitDiffKey key, CancellationToken token)
     {
-        await Task.Yield();
-        if (!CommitFileDiffCachingPolicy.ShouldPersist(response)) return;
         try
         {
-            await SavePersistentDiffAsync(
-                    repositoryId,
-                    commitHash,
-                    path,
-                    response,
-                    ignoreWhitespace,
-                    CancellationToken.None)
-                .ConfigureAwait(false);
+            await RemovePersistentDiffAsync(key, token).ConfigureAwait(false);
         }
-        catch
+        catch when (!token.IsCancellationRequested)
         {
-            // Cache migration must never fail the user's diff request.
+            // A failed eviction must not prevent a native rebuild.
         }
     }
 }

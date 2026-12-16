@@ -1,3 +1,4 @@
+using ExpressThat.LovelyGit.Services.Git.CommitGraph;
 using BLite.Core.Query;
 using ExpressThat.LovelyGit.Services.Data.Models.Git.CommitGraph;
 using ExpressThat.LovelyGit.Services.Git.CommitGraph.Models;
@@ -6,7 +7,7 @@ using System.Text;
 
 namespace ExpressThat.LovelyGit.Services.Data.Repositorys;
 
-internal sealed partial class CommitFileDiffCacheRepository
+internal sealed partial class CommitFileDiffCacheRepository : ICommitFileDiffCache
 {
     private const int LineTransactionBatchSize = 250;
     private const int MaxCachedLineLength = 12000;
@@ -49,50 +50,34 @@ internal sealed partial class CommitFileDiffCacheRepository
         }
     }
 
-    public async Task<CommitFileDiffResponse?> GetCommitFileDiffAsync(
-        Guid repositoryId,
-        string hash,
-        string path,
-        CommitDiffViewMode viewMode,
-        bool ignoreWhitespace,
-        CancellationToken cancellationToken)
+    public async Task<CommitFileDiffResponse?> GetAsync(CommitDiffKey key, CancellationToken cancellationToken)
     {
-        var id = MakeDiffId(repositoryId, hash, path, viewMode, ignoreWhitespace);
+        var id = MakeDiffId(key);
         var entry = await _gitRepoCache.CommitFileDiffs
             .FindByIdAsync(id, cancellationToken)
             .ConfigureAwait(false);
-        if (entry == null)
+        if (entry == null || entry.RepositoryId != key.RepositoryId || entry.Hash != key.CommitHash
+            || entry.Path != key.Path || entry.ViewMode != key.ViewMode.ToString() || entry.IgnoreWhitespace != key.IgnoreWhitespace)
         {
             return null;
         }
 
         var lines = await GetLineEntriesAsync(entry, cancellationToken).ConfigureAwait(false);
 
-        return ToResponse(entry, lines);
+        return lines.Count == entry.LineCount ? ToResponse(entry, lines) : null;
     }
 
-    public async Task<bool> HasCommitFileDiffAsync(
-        Guid repositoryId,
-        string hash,
-        string path,
-        CommitDiffViewMode viewMode,
-        bool ignoreWhitespace,
-        CancellationToken cancellationToken)
+    public async Task<bool> HasAsync(CommitDiffKey key, CancellationToken cancellationToken)
     {
         return await _gitRepoCache.CommitFileDiffs
-            .FindByIdAsync(MakeDiffId(repositoryId, hash, path, viewMode, ignoreWhitespace), cancellationToken)
+            .FindByIdAsync(MakeDiffId(key), cancellationToken)
             .ConfigureAwait(false) != null;
     }
 
-    public async Task SaveCommitFileDiffAsync(
-        Guid repositoryId,
-        string hash,
-        string path,
-        CommitFileDiffResponse response,
-        bool ignoreWhitespace,
-        CancellationToken cancellationToken)
+    public async Task SaveAsync(CommitDiffKey key, CommitFileDiffResponse response, CancellationToken cancellationToken)
     {
-        var id = MakeDiffId(repositoryId, hash, path, response.ViewMode, ignoreWhitespace);
+        var (repositoryId, hash, path, _, ignoreWhitespace, _) = key;
+        var id = MakeDiffId(key);
         var gate = GetSaveGate(id);
         var enteredGate = false;
         try
@@ -107,19 +92,12 @@ internal sealed partial class CommitFileDiffCacheRepository
                 .FindByIdAsync(id, cancellationToken)
                 .ConfigureAwait(false);
 
-            using (var metadataDeleteTransaction = _gitRepoCache.BeginTransaction())
+            if (existingEntry != null)
             {
-                using var transactionRetention = BLiteTransactionRetention.Track(metadataDeleteTransaction);
-                await DeleteDiffEntryAsync(
-                        repositoryId,
-                        hash,
-                        path,
-                        response.ViewMode,
-                        ignoreWhitespace,
-                        metadataDeleteTransaction,
-                        cancellationToken)
-                    .ConfigureAwait(false);
-                await _gitRepoCache.SaveChangesAsync(metadataDeleteTransaction, cancellationToken).ConfigureAwait(false);
+                using var transaction = _gitRepoCache.BeginTransaction();
+                using var retention = BLiteTransactionRetention.Track(transaction);
+                await _gitRepoCache.CommitFileDiffs.DeleteAsync(id, transaction, cancellationToken).ConfigureAwait(false);
+                await _gitRepoCache.SaveChangesAsync(transaction, cancellationToken).ConfigureAwait(false);
             }
 
             await DeleteLineEntriesInBatchesAsync(

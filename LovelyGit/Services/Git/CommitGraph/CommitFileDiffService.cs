@@ -1,11 +1,5 @@
-using ColorCode;
-using ColorCode.Common;
-using ColorCode.Compilation;
-using ColorCode.Parsing;
 using ExpressThat.LovelyGit.Services.Data.Repositorys;
-using ExpressThat.LovelyGit.Services.Git.CommitGraph.Details;
 using ExpressThat.LovelyGit.Services.Git.CommitGraph.Models;
-using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 
 namespace ExpressThat.LovelyGit.Services.Git.CommitGraph;
 
@@ -17,15 +11,13 @@ internal sealed partial class CommitFileDiffService : IDisposable
     private readonly object _preparationLock = new();
     private readonly object _diffBuildGateLock = new();
     private readonly Dictionary<Guid, ActivePreparation> _activePreparations = new();
-    private readonly Dictionary<string, BuildGate> _diffBuildGates = new(StringComparer.Ordinal);
+    private readonly Dictionary<CommitDiffKey, BuildGate> _diffBuildGates = new();
     private readonly CommitFileDiffSourceCache _sourceCache = new();
     private bool _disposed;
 
     public CommitFileDiffService(CommitGraphRepository commitGraphRepository)
     {
-        _persistentCache = commitGraphRepository is null
-            ? null
-            : new CommitFileDiffCacheAdapter(commitGraphRepository);
+        _persistentCache = commitGraphRepository?.FileDiffCache;
     }
 
     internal CommitFileDiffService(ICommitFileDiffCache persistentCache, bool _)
@@ -33,92 +25,58 @@ internal sealed partial class CommitFileDiffService : IDisposable
         _persistentCache = persistentCache;
     }
 
-    public void StartPreparingCommitDiffs(
+    public Task StartPreparingCommitDiffs(
         Guid repositoryId,
-        string repositoryPath,
+        CommitDetailsSource checkout,
         string commitHash,
         IReadOnlyList<CommitChangedFile> changedFiles)
     {
-        ActivePreparation? previous = null;
-        var shouldStart = true;
         lock (_preparationLock)
         {
             ThrowIfDisposed();
-            if (_activePreparations.TryGetValue(repositoryId, out previous))
+            if (_persistentCache == null) return Task.CompletedTask;
+            if (_activePreparations.TryGetValue(repositoryId, out var previous))
             {
-                if (string.Equals(previous.CommitHash, commitHash, StringComparison.Ordinal))
-                {
-                    shouldStart = false;
-                }
-                else
-                {
-                    previous.CancellationTokenSource.Cancel();
-                }
+                if (previous.CommitHash == commitHash) return previous.Task;
+                previous.CancellationTokenSource.Cancel();
             }
 
-            if (shouldStart)
+            var cancellation = new CancellationTokenSource();
+            var token = cancellation.Token;
+            // Always run cleanup, even if this request is replaced before
+            // the thread pool can start it. The work itself observes the token.
+            var task = Task.Run(async () =>
             {
-                var cancellationTokenSource = new CancellationTokenSource();
-                var previousPreparation = previous;
-                var task = Task.Run(
-                    async () =>
+                if (previous != null)
+                {
+                    try
                     {
-                        if (previousPreparation != null)
-                        {
-                            try
-                            {
-                                await previousPreparation.Task.ConfigureAwait(false);
-                            }
-                            finally
-                            {
-                                previousPreparation.Dispose();
-                            }
-                        }
+                        await previous.Task.ConfigureAwait(false);
+                    }
+                    finally
+                    {
+                        previous.Dispose();
+                    }
+                }
 
-                        await PrepareCommitDiffsAsync(
-                                repositoryId,
-                                repositoryPath,
-                                commitHash,
-                                changedFiles,
-                                previousPreparation?.CommitHash,
-                                cancellationTokenSource.Token)
-                            .ConfigureAwait(false);
-                    },
-                    cancellationTokenSource.Token);
-
-                _activePreparations[repositoryId] = new ActivePreparation(
-                    commitHash,
-                    cancellationTokenSource,
-                    task);
-            }
-        }
-
-        if (!shouldStart)
-        {
-            return;
+                await PrepareCommitDiffsAsync(repositoryId, checkout, commitHash, changedFiles,
+                    previous?.CommitHash, token).ConfigureAwait(false);
+            });
+            _activePreparations[repositoryId] = new ActivePreparation(commitHash, cancellation, task);
+            return task;
         }
     }
 
-    public async Task<CommitFileDiffResponse> GetCommitFileDiffAsync(
+    public Task<CommitFileDiffResponse> GetCommitFileDiffAsync(
         Guid repositoryId,
         string repositoryPath,
         string commitHash,
         string path,
         CommitDiffViewMode viewMode,
         bool ignoreWhitespace,
-        CancellationToken cancellationToken)
-    {
-        return await GetCommitFileDiffAsync(
-                repositoryId,
-                repositoryPath,
-                commitHash,
-                0,
-                path,
-                viewMode,
-                ignoreWhitespace,
-                cancellationToken)
-            .ConfigureAwait(false);
-    }
+        CancellationToken cancellationToken) =>
+        GetCommitFileDiffAsync(repositoryId, repositoryPath, commitHash, 0, path, null,
+            viewMode, ignoreWhitespace, cancellationToken);
 
     public void CancelPreparingCommitDiffs(Guid repositoryId, string commitHash)
     {

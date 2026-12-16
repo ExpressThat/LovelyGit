@@ -1,11 +1,8 @@
-using ExpressThat.LovelyGit.Services.Data.Models;
-using ExpressThat.LovelyGit.Services.NativeMessaging;
 using ExpressThat.LovelyGit.Services.Data.Repositorys;
 using ExpressThat.LovelyGit.Services.Git.CommitGraph;
 using ExpressThat.LovelyGit.Services.Git.CommitGraph.Models;
 using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 using ExpressThat.LovelyGit.Services.NativeMessaging.Commands;
-using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
@@ -39,51 +36,42 @@ internal class GetCommitFileDiffCommandResolver : CommandResponder<GetCommitFile
             return Failure(command, "RepositoryId is required.");
         }
 
-        if (!GitObjectId.TryParse(command.Arguments.CommitHash, out _))
-        {
+        var args = command.Arguments;
+        if (!GitObjectId.TryParse(args.CommitHash, out var commit))
             return Failure(command, "CommitHash is invalid.");
-        }
+        if (string.IsNullOrWhiteSpace(args.Path) || args.Path.Contains('\0'))
+            return Failure(command, "Path is required and must be a valid Git path.");
+        if (args.OldPath?.Contains('\0') == true)
+            return Failure(command, "OldPath is invalid.");
+        if (!Enum.IsDefined(args.ViewMode))
+            return Failure(command, "ViewMode is invalid.");
+        if (args.ParentIndex < 0)
+            return Failure(command, "ParentIndex cannot be negative.");
 
-        if (string.IsNullOrWhiteSpace(command.Arguments.Path))
+        string? comparison = null;
+        if (!string.IsNullOrWhiteSpace(args.ComparisonCommitHash))
         {
-            return Failure(command, "Path is required.");
-        }
-
-        KnownGitRepository foundRepo = await _knownGitRepositorysRepository.FindByIdAsync(command.Arguments.RepositoryId);
-        if (foundRepo == null || string.IsNullOrWhiteSpace(foundRepo.Path))
-        {
-            return Failure(command, "Known repository not found.");
+            if (args.ParentIndex != 0)
+                return Failure(command, "ParentIndex cannot be combined with ComparisonCommitHash.");
+            if (!GitObjectId.TryParse(args.ComparisonCommitHash, commit.ObjectFormat, out var parsed))
+                return Failure(command, "ComparisonCommitHash is invalid.");
+            comparison = parsed.Value;
         }
 
         try
         {
-            var response = string.IsNullOrWhiteSpace(command.Arguments.ComparisonCommitHash)
-                ? await _commitFileDiffService.GetCommitFileDiffAsync(
-                    foundRepo.Id,
-                    foundRepo.Path,
-                    command.Arguments.CommitHash,
-                    command.Arguments.ParentIndex,
-                    command.Arguments.Path,
-                    command.Arguments.OldPath,
-                    command.Arguments.ViewMode,
-                    command.Arguments.IgnoreWhitespace,
-                    CancellationToken.None).ConfigureAwait(false)
-                : await _commitFileDiffService.GetCommitComparisonFileDiffAsync(
-                    foundRepo.Path,
-                    command.Arguments.CommitHash,
-                    command.Arguments.ComparisonCommitHash,
-                    command.Arguments.Path,
-                    command.Arguments.OldPath,
-                    command.Arguments.ViewMode,
-                    command.Arguments.IgnoreWhitespace,
-                    CancellationToken.None).ConfigureAwait(false);
-
+            var checkout = await CommitDetailsSource.OpenSavedAsync(
+                _knownGitRepositorysRepository.CreateReadResolver(args.RepositoryId), CancellationToken.None)
+                .ConfigureAwait(false);
+            var key = new CommitDiffKey(args.RepositoryId, commit.Value, args.Path, args.ViewMode,
+                args.IgnoreWhitespace, args.OldPath);
+            var response = await _commitFileDiffService
+                .ReadDiffAsync(checkout, key, args.ParentIndex, comparison, CancellationToken.None)
+                .ConfigureAwait(false);
             return Success(command, response);
         }
         catch (Exception ex)
         {
-            Trace.TraceError("GetCommitFileDiff failed: {0}", ex);
-            Console.Error.WriteLine("GetCommitFileDiff failed: {0}", ex);
             return Failure(command, ex.Message);
         }
     }

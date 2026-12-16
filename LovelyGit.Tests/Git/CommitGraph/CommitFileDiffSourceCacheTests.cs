@@ -4,6 +4,9 @@ namespace LovelyGit.Tests.Git.CommitGraph;
 
 public sealed class CommitFileDiffSourceCacheTests
 {
+    private static CommitDiffSourceKey Key(string path) =>
+        new(Guid.Empty, "checkout", "commit", null, 0, null, path);
+
     [Fact]
     public void Set_KeepsOnlyTheMostRecentSource()
     {
@@ -11,11 +14,11 @@ public sealed class CommitFileDiffSourceCacheTests
         var first = Source("old", "new");
         var second = Source("before", "after");
 
-        cache.Set("first", first);
-        cache.Set("second", second);
+        cache.Set(Key("first"), first);
+        cache.Set(Key("second"), second);
 
-        Assert.False(cache.TryGet("first", out _));
-        Assert.True(cache.TryGet("second", out var cached));
+        Assert.False(cache.TryGet(Key("first"), out _));
+        Assert.True(cache.TryGet(Key("second"), out var cached));
         Assert.Same(second, cached);
     }
 
@@ -23,59 +26,59 @@ public sealed class CommitFileDiffSourceCacheTests
     public void Set_OversizedTextReleasesThePreviousSource()
     {
         var cache = new CommitFileDiffSourceCache();
-        cache.Set("previous", Source("old", "new"));
+        cache.Set(Key("previous"), Source("old", "new"));
 
-        cache.Set("large", Source(new string('a', 2_000_001), string.Empty));
+        cache.Set(Key("large"), Source(new string('a', 2_000_001), string.Empty));
 
-        Assert.False(cache.TryGet("previous", out _));
-        Assert.False(cache.TryGet("large", out _));
+        Assert.False(cache.TryGet(Key("previous"), out _));
+        Assert.False(cache.TryGet(Key("large"), out _));
     }
 
     [Fact]
     public void Clear_ReleasesTheRetainedSource()
     {
         var cache = new CommitFileDiffSourceCache();
-        cache.Set("key", Source("old", "new"));
+        cache.Set(Key("key"), Source("old", "new"));
 
         cache.Clear();
 
-        Assert.False(cache.TryGet("key", out _));
+        Assert.False(cache.TryGet(Key("key"), out _));
     }
 
     [Fact]
     public void CompressedBundle_SurvivesAnOversizedSourceForTheSameDiff()
     {
         var cache = new CommitFileDiffSourceCache();
-        cache.SetCompressedSourceBundle("large", "compressed");
+        cache.SetCompressedSourceBundle(Key("large"), "compressed");
 
-        cache.Set("large", Source(new string('a', 2_000_001), string.Empty));
+        cache.Set(Key("large"), Source(new string('a', 2_000_001), string.Empty));
 
-        Assert.True(cache.TryGetCompressedSourceBundle("large", out var bundle));
+        Assert.True(cache.TryGetCompressedSourceBundle(Key("large"), out var bundle));
         Assert.Equal("compressed", bundle);
-        Assert.False(cache.TryGet("large", out _));
+        Assert.False(cache.TryGet(Key("large"), out _));
     }
 
     [Fact]
     public void DifferentSource_ReleasesThePreviousCompressedBundle()
     {
         var cache = new CommitFileDiffSourceCache();
-        cache.SetCompressedSourceBundle("first", "compressed");
+        cache.SetCompressedSourceBundle(Key("first"), "compressed");
 
-        cache.Set("second", Source("before", "after"));
+        cache.Set(Key("second"), Source("before", "after"));
 
-        Assert.False(cache.TryGetCompressedSourceBundle("first", out _));
+        Assert.False(cache.TryGetCompressedSourceBundle(Key("first"), out _));
     }
 
     [Fact]
     public void CompressedBundle_RejectsAnOversizedPayloadAndClearsExplicitly()
     {
         var cache = new CommitFileDiffSourceCache();
-        cache.SetCompressedSourceBundle("large", new string('a', 2_000_001));
-        Assert.False(cache.TryGetCompressedSourceBundle("large", out _));
+        cache.SetCompressedSourceBundle(Key("large"), new string('a', 2_000_001));
+        Assert.False(cache.TryGetCompressedSourceBundle(Key("large"), out _));
 
-        cache.SetCompressedSourceBundle("small", "compressed");
+        cache.SetCompressedSourceBundle(Key("small"), "compressed");
         cache.Clear();
-        Assert.False(cache.TryGetCompressedSourceBundle("small", out _));
+        Assert.False(cache.TryGetCompressedSourceBundle(Key("small"), out _));
     }
 
     private static CommitFileDiffService.CommitFileDiffSource Source(string oldText, string newText) => new()

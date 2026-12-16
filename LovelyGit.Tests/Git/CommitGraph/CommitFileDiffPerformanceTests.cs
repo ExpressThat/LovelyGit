@@ -15,6 +15,33 @@ namespace LovelyGit.Tests.Git.CommitGraph;
 [Collection(PerformanceTestCollection.Name)]
 public sealed class CommitFileDiffPerformanceTests(ITestOutputHelper output)
 {
+    [Fact]
+    public async Task WarmLookupDoesNotBuildAFormattedCacheKeyForEveryRequest()
+    {
+        using var root = TemporaryDirectory.Create("lovelygit-diff-hits-");
+        var hash = InitializedRepositoryTemplate.CopyInto(new DirectoryInfo(root.Path));
+        var id = Guid.NewGuid();
+        var expected = new CommitFileDiffResponse { CommitHash = hash, Path = "sample.txt", Status = "Modified" };
+        using var service = new CommitFileDiffService(new FakeCache { Get = () => expected }, true);
+        Task<CommitFileDiffResponse> Read() => service.GetCommitFileDiffAsync(id, root.Path, hash, "sample.txt",
+            CommitDiffViewMode.SideBySide, false, default);
+        Assert.Same(expected, await Read());
+        const int count = 4096;
+        var hits = 0;
+        var started = Stopwatch.GetTimestamp();
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < count; i++)
+        {
+            var request = Read();
+            if (request.IsCompletedSuccessfully && ReferenceEquals(await request, expected)) hits++;
+        }
+        var bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        var elapsed = Stopwatch.GetElapsedTime(started);
+        output.WriteLine($"WarmDiffBytes={bytes / count}, TotalMs={elapsed.TotalMilliseconds:F2}");
+        Assert.Equal(count, hits);
+        Assert.True(bytes < count * 900L, $"Warm diff allocated {bytes / count} bytes.");
+    }
+
     private const int LineCount = 5_000;
     private static readonly RepositoryTemplate<GitObjectId> Template = new(
         "lovelygit-file-diff-performance-template-",

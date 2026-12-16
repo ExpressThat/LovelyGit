@@ -1,3 +1,4 @@
+using ExpressThat.LovelyGit.Services.Git.CommitGraph;
 using ExpressThat.LovelyGit.Services.Data.Models.Git.CommitGraph;
 using ExpressThat.LovelyGit.Services.Git.CommitGraph.Models;
 
@@ -101,6 +102,8 @@ namespace ExpressThat.LovelyGit.Services.Data.Repositorys
             return _detailsCache.SaveCommitDetailsAsync(repositoryId, hash, response, cancellationToken);
         }
 
+        internal ICommitFileDiffCache FileDiffCache => _fileDiffCache;
+
         public Task<CommitFileDiffResponse?> GetCommitFileDiffAsync(
             Guid repositoryId,
             string hash,
@@ -109,13 +112,8 @@ namespace ExpressThat.LovelyGit.Services.Data.Repositorys
             bool ignoreWhitespace,
             CancellationToken cancellationToken)
         {
-            return _fileDiffCache.GetCommitFileDiffAsync(
-                repositoryId,
-                hash,
-                path,
-                viewMode,
-                ignoreWhitespace,
-                cancellationToken);
+            return _fileDiffCache.GetAsync(
+                new(repositoryId, hash, path, viewMode, ignoreWhitespace), cancellationToken);
         }
 
         public Task<bool> HasCommitFileDiffAsync(
@@ -126,13 +124,8 @@ namespace ExpressThat.LovelyGit.Services.Data.Repositorys
             bool ignoreWhitespace,
             CancellationToken cancellationToken)
         {
-            return _fileDiffCache.HasCommitFileDiffAsync(
-                repositoryId,
-                hash,
-                path,
-                viewMode,
-                ignoreWhitespace,
-                cancellationToken);
+            return _fileDiffCache.HasAsync(
+                new(repositoryId, hash, path, viewMode, ignoreWhitespace), cancellationToken);
         }
 
         public Task SaveCommitFileDiffAsync(
@@ -143,13 +136,8 @@ namespace ExpressThat.LovelyGit.Services.Data.Repositorys
             bool ignoreWhitespace,
             CancellationToken cancellationToken)
         {
-            return _fileDiffCache.SaveCommitFileDiffAsync(
-                repositoryId,
-                hash,
-                path,
-                response,
-                ignoreWhitespace,
-                cancellationToken);
+            return _fileDiffCache.SaveAsync(
+                new(repositoryId, hash, path, response.ViewMode, ignoreWhitespace), response, cancellationToken);
         }
 
         public Task ClearCommitFileDiffsAsync(
@@ -157,7 +145,7 @@ namespace ExpressThat.LovelyGit.Services.Data.Repositorys
             string hash,
             CancellationToken cancellationToken)
         {
-            return _fileDiffCache.ClearCommitFileDiffsAsync(repositoryId, hash, cancellationToken);
+            return _fileDiffCache.ClearAsync(repositoryId, hash, cancellationToken);
         }
 
         public Task RemoveCommitFileDiffAsync(
@@ -168,8 +156,8 @@ namespace ExpressThat.LovelyGit.Services.Data.Repositorys
             bool ignoreWhitespace,
             CancellationToken cancellationToken)
         {
-            return _fileDiffCache.RemoveCommitFileDiffAsync(
-                repositoryId, hash, path, viewMode, ignoreWhitespace, cancellationToken);
+            return _fileDiffCache.RemoveAsync(
+                new(repositoryId, hash, path, viewMode, ignoreWhitespace), cancellationToken);
         }
 
         public Task AddSeenAsync(

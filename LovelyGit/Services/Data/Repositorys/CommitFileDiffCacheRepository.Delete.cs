@@ -1,3 +1,4 @@
+using ExpressThat.LovelyGit.Services.Git.CommitGraph;
 using BLite.Core.Query;
 using ExpressThat.LovelyGit.Services.Data.Models.Git.CommitGraph;
 using ExpressThat.LovelyGit.Services.Git.CommitGraph.Models;
@@ -24,7 +25,7 @@ internal sealed partial class CommitFileDiffCacheRepository
         await _gitRepoCache.SaveChangesAsync(transaction, cancellationToken).ConfigureAwait(false);
     }
 
-    public async Task ClearCommitFileDiffsAsync(
+    public async Task ClearAsync(
         Guid repositoryId,
         string hash,
         CancellationToken cancellationToken)
@@ -52,15 +53,9 @@ internal sealed partial class CommitFileDiffCacheRepository
         }
     }
 
-    public async Task RemoveCommitFileDiffAsync(
-        Guid repositoryId,
-        string hash,
-        string path,
-        CommitDiffViewMode viewMode,
-        bool ignoreWhitespace,
-        CancellationToken cancellationToken)
+    public async Task RemoveAsync(CommitDiffKey key, CancellationToken cancellationToken)
     {
-        var id = MakeDiffId(repositoryId, hash, path, viewMode, ignoreWhitespace);
+        var id = MakeDiffId(key);
         var gate = GetSaveGate(id);
         var enteredGate = false;
         try
@@ -150,7 +145,10 @@ internal sealed partial class CommitFileDiffCacheRepository
             var lineEntry = await _gitRepoCache.CommitFileDiffLines
                 .FindByIdAsync(MakeLineId(lineLookupId, index), cancellationToken)
                 .ConfigureAwait(false);
-            if (lineEntry != null)
+            if (lineEntry != null && lineEntry.DiffId == lineLookupId && lineEntry.LineIndex == index
+                && lineEntry.RepositoryId == entry.RepositoryId && lineEntry.Hash == entry.Hash
+                && lineEntry.Path == entry.Path && lineEntry.ViewMode == entry.ViewMode
+                && lineEntry.IgnoreWhitespace == entry.IgnoreWhitespace && lineEntry.Line != null)
             {
                 lineEntries.Add(lineEntry);
             }
@@ -159,31 +157,13 @@ internal sealed partial class CommitFileDiffCacheRepository
         return lineEntries;
     }
 
-    private async Task DeleteDiffEntryAsync(
-        Guid repositoryId,
-        string hash,
-        string path,
-        CommitDiffViewMode viewMode,
-        bool ignoreWhitespace,
-        BLite.Core.Transactions.ITransaction transaction,
-        CancellationToken cancellationToken)
+    private static string MakeDiffId(CommitDiffKey key)
     {
-        var id = MakeDiffId(repositoryId, hash, path, viewMode, ignoreWhitespace);
-        if (await _gitRepoCache.CommitFileDiffs.FindByIdAsync(id, cancellationToken).ConfigureAwait(false) != null)
-        {
-            await _gitRepoCache.CommitFileDiffs.DeleteAsync(id, transaction, cancellationToken).ConfigureAwait(false);
-        }
-    }
-
-    private static string MakeDiffId(
-        Guid repositoryId,
-        string hash,
-        string path,
-        CommitDiffViewMode viewMode,
-        bool ignoreWhitespace)
-    {
-        var whitespaceMode = ignoreWhitespace ? "ignore-ws" : "exact";
-        return $"{repositoryId:N}:{hash}:{viewMode}:{whitespaceMode}:{Uri.EscapeDataString(path)}";
+        // Legacy IDs could contain either a rename or a plain diff. Never
+        // reuse them. Escaping keeps a colon in either Git path unambiguous.
+        var oldPath = key.OldPath == null ? "" : Uri.EscapeDataString(key.OldPath);
+        var path = Uri.EscapeDataString(key.Path);
+        return $"v2:{key.RepositoryId:N}:{key.CommitHash}:{key.ViewMode}:{key.IgnoreWhitespace}:{oldPath}:{path}";
     }
 
     private static string MakeLineId(
