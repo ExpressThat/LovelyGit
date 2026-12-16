@@ -38,8 +38,9 @@ public sealed class SubmoduleDeinitializationTests
             var index = File.ReadAllBytes(Path.Combine(admin, "index"));
             var service = new SubmoduleCommandService(cli);
 
+            var review = await SubmoduleRepositoryTemplate.ReviewAsync(parent);
             var error = await Record.ExceptionAsync(() =>
-                service.ExecuteAsync(TestCheckout.At(parent), relative, SubmoduleAction.Deinitialize, default));
+                service.ExecuteAsync(TestCheckout.At(parent), relative, SubmoduleAction.Deinitialize, default, review));
 
             Assert.True(File.Exists(local), $"Lost {change} file during deinitialization");
             Assert.Equal("local changes", File.ReadAllText(local));
@@ -74,8 +75,9 @@ public sealed class SubmoduleDeinitializationTests
             };
             var service = new SubmoduleCommandService(new GitCliService());
 
+            var review = await SubmoduleRepositoryTemplate.ReviewAsync(parent);
             var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                service.ExecuteAsync(resolve, "deps/library", SubmoduleAction.Deinitialize, default));
+                service.ExecuteAsync(resolve, "deps/library", SubmoduleAction.Deinitialize, default, review));
 
             Assert.Equal("keep", File.ReadAllText(local));
             Assert.Contains("ignored", error.Message);
@@ -99,8 +101,9 @@ public sealed class SubmoduleDeinitializationTests
             var config = File.ReadAllText(definition);
             var service = new SubmoduleCommandService(new GitCliService());
 
+            var review = await SubmoduleRepositoryTemplate.ReviewAsync(parent);
             var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                service.ExecuteAsync(TestCheckout.At(parent), "deps/library", SubmoduleAction.Deinitialize, default));
+                service.ExecuteAsync(TestCheckout.At(parent), "deps/library", SubmoduleAction.Deinitialize, default, review));
 
             Assert.Equal(config, File.ReadAllText(definition));
             Assert.True(File.Exists(Path.Combine(parent, "deps", "library", ".git")));
@@ -133,8 +136,9 @@ public sealed class SubmoduleDeinitializationTests
                 return Task.FromResult<string?>(null);
             });
 
+            var review = await SubmoduleRepositoryTemplate.ReviewAsync(parent);
             var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                service.ExecuteAsync(TestCheckout.At(parent), "deps/library", SubmoduleAction.Deinitialize, default));
+                service.ExecuteAsync(TestCheckout.At(parent), "deps/library", SubmoduleAction.Deinitialize, default, review));
 
             Assert.Equal("new work", File.ReadAllText(local));
             Assert.Contains("files remain", error.Message);

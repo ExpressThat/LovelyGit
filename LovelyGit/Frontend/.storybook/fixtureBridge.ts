@@ -16,6 +16,7 @@ import { diffRequest } from "./diffFixture";
 import { operationRequest } from "./operationFixture";
 import { patchRequest } from "./patchFixture";
 import { inspectionDetails, manageStash, stashRefs } from "./stashFixture";
+import { submoduleRequest } from "./submoduleFixture";
 import { checkoutTag, reviewTag } from "./tagCheckoutFixture";
 import { discardFiles, workingTreeRequest } from "./workingTreeFixture";
 import { manageWorktree } from "./worktreeFixture";
@@ -60,6 +61,9 @@ export async function requestNativeMessage(
 			return { review: "fixture-review" };
 		case "DiscardWorkingTreeChanges":
 			return discardFiles(body, sampleRepository.id);
+		case "GetSubmodules":
+		case "ManageSubmodule":
+			return submoduleRequest(command, body);
 		case "ManageWorktree":
 			return manageWorktree(body, sampleRepository);
 		case "CheckRepositoryAvailability":

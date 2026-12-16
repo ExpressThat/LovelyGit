@@ -27,17 +27,20 @@ describe("useSubmoduleManager", () => {
 
 	it("runs a mutation and refreshes native state", async () => {
 		vi.mocked(sendRequestWithResponse)
+			.mockResolvedValueOnce([submodule])
 			.mockResolvedValueOnce(undefined)
 			.mockResolvedValueOnce([{ ...submodule, state: "Current" }]);
 		const { result } = renderHook(() => useSubmoduleManager("repository-id"));
 
+		await act(() => result.current.load());
 		await act(() => result.current.run("deps/library", "Initialize"));
 
 		expect(sendRequestWithResponse).toHaveBeenNthCalledWith(
-			1,
+			2,
 			{
 				arguments: {
 					action: "Initialize",
+					expectedReviewId: null,
 					path: "deps/library",
 					repositoryId: "repository-id",
 				},
@@ -88,6 +91,7 @@ describe("useSubmoduleManager", () => {
 });
 
 const submodule = {
+	reviewId: null,
 	branch: null,
 	currentCommit: null,
 	expectedCommit: "1".repeat(40),
@@ -96,3 +100,21 @@ const submodule = {
 	state: "Uninitialized" as const,
 	url: "../library.git",
 };
+
+it("does not submit an old review after the selected path changes identity", async () => {
+	const row = { ...submodule, state: "Current" as const, reviewId: "new" };
+	vi.mocked(sendRequestWithResponse).mockReset().mockResolvedValueOnce([row]);
+	const { result } = renderHook(() => useSubmoduleManager("repo"));
+	await act(async () => {
+		await result.current.run("deps/library", "Update");
+	});
+	expect(sendRequestWithResponse).not.toHaveBeenCalled();
+	await act(() => result.current.load());
+	await act(async () => {
+		await result.current.run(row.path, "Deinitialize", "old");
+	});
+	expect(sendRequestWithResponse).toHaveBeenCalledOnce();
+	expect(result.current.failure).toMatch(/review/i);
+	expect(result.current.submodules).toEqual([row]);
+	expect(result.current.busyPath).toBeNull();
+});

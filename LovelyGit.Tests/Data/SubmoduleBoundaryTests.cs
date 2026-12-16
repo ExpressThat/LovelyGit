@@ -24,6 +24,7 @@ public sealed class SubmoduleBoundaryTests
             var file = Path.Combine(child.Path!, "library.txt");
             var bytes = File.ReadAllBytes(file);
             var request = Request(parent.Id);
+            request.Arguments!.ExpectedReviewId = await SubmoduleRepositoryTemplate.ReviewAsync(parent.Path!);
             var handler = new ManageSubmoduleCommandResolver(store,
                 new SubmoduleCommandService(new GitCliService(), async (arguments, directory, _) =>
                 {

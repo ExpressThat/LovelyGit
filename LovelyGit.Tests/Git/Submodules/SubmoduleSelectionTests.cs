@@ -80,6 +80,7 @@ public sealed class SubmoduleSelectionTests
             var child = Path.Combine(parent, Relative);
             var admin = (await TestCheckout.At(child)(default)).WorktreeGitDirectory;
             var pointer = Path.Combine(child, ".git");
+            var review = await SubmoduleRepositoryTemplate.ReviewAsync(parent);
             switch (damage)
             {
                 case "ambiguous":
@@ -109,7 +110,7 @@ public sealed class SubmoduleSelectionTests
             File.WriteAllText(local, "keep");
             var service = new SubmoduleCommandService(null!);
             var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                service.ExecuteAsync(TestCheckout.At(parent), Relative, SubmoduleAction.Deinitialize, default));
+                service.ExecuteAsync(TestCheckout.At(parent), Relative, SubmoduleAction.Deinitialize, default, review));
 
             Assert.Contains(reason, error.Message);
             Assert.Equal(config, File.ReadAllBytes(definition));
@@ -138,6 +139,7 @@ public sealed class SubmoduleSelectionTests
             var original = File.ReadAllBytes(file);
             var config = Path.Combine(parent, ".git", "config");
             var before = File.ReadAllText(config);
+            var review = await SubmoduleRepositoryTemplate.ReviewAsync(parent);
             var checks = 0;
             using var cancellation = new CancellationTokenSource();
             ResolveSavedCheckout resolve = token =>
@@ -158,7 +160,7 @@ public sealed class SubmoduleSelectionTests
             };
             var service = new SubmoduleCommandService(new GitCliService());
             var error = await Record.ExceptionAsync(() =>
-                service.ExecuteAsync(resolve, Relative, action, cancellation.Token));
+                service.ExecuteAsync(resolve, Relative, action, cancellation.Token, review));
 
             if (change == "cancel") Assert.IsAssignableFrom<OperationCanceledException>(error);
             else Assert.Contains("changed", Assert.IsType<InvalidOperationException>(error).Message);

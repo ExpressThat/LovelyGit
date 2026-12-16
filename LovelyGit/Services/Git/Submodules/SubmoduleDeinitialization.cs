@@ -11,7 +11,7 @@ namespace ExpressThat.LovelyGit.Services.Git.Submodules;
 internal readonly record struct SubmoduleDeinitialization(string Admin, DirectoryIdentity Identity)
 {
     internal static async Task<SubmoduleDeinitialization> VerifyAsync(
-        GitRepositoryPaths parent, SubmoduleSelection selected, CancellationToken token)
+        GitRepositoryPaths parent, SubmoduleSelection selected, string? expectedReviewId, CancellationToken token)
     {
         var folder = SubmoduleSelection.ResolveFolder(parent.WorkTreeDirectory, selected.Definition.Path);
         SubmoduleSelection.RejectLink(Path.Combine(folder, ".git"));
@@ -30,10 +30,14 @@ internal readonly record struct SubmoduleDeinitialization(string Admin, Director
             throw new InvalidOperationException("The checkout no longer points to this submodule. Check the .git link.");
 
         var format = selected.Commit.ObjectFormat;
-        var head = await GitHeadReader.ResolveAsync(expected, format, token).ConfigureAwait(false);
-        if (head != selected.Commit)
+        var head = await GitHeadReader.ReadAsync(expected, expected, format, token).ConfigureAwait(false);
+        if (head.Target != selected.Commit)
             throw new InvalidOperationException(
                 "The submodule has a different commit. Save local work and check the recorded commit first.");
+        var review = SubmoduleReview.Create(selected.Definition, selected.Identity.Value, identity, head);
+        if (review != expectedReviewId)
+            throw new InvalidOperationException(
+                "The submodule changed. Refresh the list and review the checkout before deinitializing.");
         return new SubmoduleDeinitialization(expected, identity);
     }
 

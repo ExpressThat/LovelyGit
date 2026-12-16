@@ -33,9 +33,9 @@ internal sealed class NativeSubmoduleReader
                     .TryGetTreeFileAsync(head.TreeHash.Value, definition.Path, cancellationToken)
                     .ConfigureAwait(false);
             var expected = gitlink?.Mode == "160000" ? gitlink.ObjectId.ToString() : null;
-            var current = submodulePath == null
-                ? null
-                : await TryReadCurrentCommitAsync(submodulePath, cancellationToken)
+            var (current, review) = submodulePath == null
+                ? (null, null)
+                : await TryReadCurrentCommitAsync(submodulePath, definition, expected, cancellationToken)
                     .ConfigureAwait(false);
             results.Add(new GitSubmodule
             {
@@ -45,6 +45,7 @@ internal sealed class NativeSubmoduleReader
                 Branch = definition.Branch,
                 ExpectedCommit = expected,
                 CurrentCommit = current,
+                ReviewId = review,
                 State = GetState(expected, current),
             });
         }
@@ -52,14 +53,14 @@ internal sealed class NativeSubmoduleReader
         return results;
     }
 
-    private static async Task<string?> TryReadCurrentCommitAsync(
-        string path,
+    private static async Task<(string? Commit, string? Review)> TryReadCurrentCommitAsync(
+        string path, GitSubmoduleDefinition definition, string? expected,
         CancellationToken cancellationToken)
     {
         if (!Directory.Exists(path) ||
             (!Directory.Exists(Path.Combine(path, ".git")) && !File.Exists(Path.Combine(path, ".git"))))
         {
-            return null;
+            return default;
         }
 
         try
@@ -70,34 +71,33 @@ internal sealed class NativeSubmoduleReader
             var objectFormat = await GitRepositoryDiscovery
                 .ReadObjectFormatAsync(paths.GitDirectory, cancellationToken)
                 .ConfigureAwait(false);
-            return (await GitHeadReader.ResolveAsync(
-                    paths.WorktreeGitDirectory,
-                    paths.GitDirectory,
-                    objectFormat,
-                    cancellationToken)
-                .ConfigureAwait(false))?.ToString();
+            var head = await GitHeadReader.ReadAsync(
+                paths.WorktreeGitDirectory, paths.GitDirectory, objectFormat, cancellationToken).ConfigureAwait(false);
+            var current = head.Target?.Value;
+            if (current == null || current != expected || paths.WorktreeGitDirectory != paths.GitDirectory ||
+                DirectoryIdentity.Read(path) is not { } folder ||
+                DirectoryIdentity.Read(paths.WorktreeGitDirectory) is not { } admin)
+                return (current, null);
+            return (current, SubmoduleReview.Create(definition, folder, admin, head));
         }
         catch (Exception exception) when (exception is
             InvalidOperationException or IOException or UnauthorizedAccessException)
         {
-            return null;
+            return default;
         }
     }
 
     private static string? ResolveSubmodulePath(string repositoryPath, string relativePath)
     {
-        if (Path.IsPathRooted(relativePath)) return null;
         try
         {
-            var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(repositoryPath)) +
-                Path.DirectorySeparatorChar;
-            var candidate = Path.GetFullPath(Path.Combine(root, relativePath));
-            return candidate.StartsWith(root, StringComparison.OrdinalIgnoreCase)
-                ? candidate
-                : null;
+            var folder = SubmoduleSelection.ResolveFolder(
+                repositoryPath, SubmoduleSelection.Normalize(relativePath));
+            SubmoduleSelection.RejectLink(Path.Combine(folder, ".git"));
+            return folder;
         }
-        catch (Exception exception) when (exception is
-            ArgumentException or NotSupportedException or PathTooLongException)
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException
+            or NotSupportedException or IOException or UnauthorizedAccessException)
         {
             return null;
         }

@@ -10,11 +10,13 @@ const ANIMATED_ROW_LIMIT = 20;
 
 export function SubmoduleVirtualList({
 	busyPath,
+	busyAction,
 	onDeinitialize,
 	onRun,
 	submodules,
 }: {
 	busyPath: string | null;
+	busyAction?: SubmoduleAction | null;
 	onDeinitialize: (path: string) => void;
 	onRun: (path: string, action: SubmoduleAction) => void;
 	submodules: GitSubmodule[];
@@ -40,7 +42,7 @@ export function SubmoduleVirtualList({
 	return (
 		<section
 			aria-label="Configured submodules"
-			className="custom-scrollbar h-full min-h-24 overflow-y-auto"
+			className="custom-scrollbar h-full max-h-[min(54dvh,36rem)] min-h-24 overflow-y-auto"
 			ref={scrollRef}
 		>
 			<div
@@ -53,8 +55,9 @@ export function SubmoduleVirtualList({
 						<SubmoduleRow
 							animateRow={animateRows}
 							busy={busyPath === submodule.path}
+							busyAction={busyAction}
 							disabled={busyPath !== null}
-							key={submodule.path}
+							key={`${submodule.path}:${row.index}`}
 							onDeinitialize={() => onDeinitialize(submodule.path)}
 							onRun={(action) => onRun(submodule.path, action)}
 							position={{

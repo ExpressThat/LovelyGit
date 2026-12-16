@@ -10,6 +10,13 @@ internal static class SubmoduleRepositoryTemplate
 
     public static DirectoryInfo CreateCopy(string prefix) => Template.CreateCopy(prefix).Directory;
 
+    internal static async Task<string> ReviewAsync(string parent)
+    {
+        var reader = new ExpressThat.LovelyGit.Services.Git.Submodules.NativeSubmoduleReader();
+        var review = Assert.Single(await reader.ReadAsync(parent, default)).ReviewId;
+        return Assert.IsType<string>(review);
+    }
+
     private static string Initialize(DirectoryInfo root)
     {
         var childPath = Path.Combine(root.FullName, "child");

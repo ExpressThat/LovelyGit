@@ -23,6 +23,7 @@ public record GitSubmodule
     public string? Branch { get; set; }
     public string? ExpectedCommit { get; set; }
     public string? CurrentCommit { get; set; }
+    public string? ReviewId { get; set; }
     public SubmoduleState State { get; set; }
 }
 

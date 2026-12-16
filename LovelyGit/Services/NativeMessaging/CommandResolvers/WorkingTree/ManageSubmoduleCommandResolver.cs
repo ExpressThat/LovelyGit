@@ -38,7 +38,8 @@ internal sealed class ManageSubmoduleCommandResolver
         {
             var args = command.Arguments;
             await _knownRepositories.ManageSubmoduleAsync(args.RepositoryId, args.Path, args.Action,
-                resolve => _service.ExecuteAsync(resolve, args.Path, args.Action, CancellationToken.None))
+                resolve => _service.ExecuteAsync(
+                    resolve, args.Path, args.Action, CancellationToken.None, args.ExpectedReviewId))
                 .ConfigureAwait(false);
             return new CommandResponseBase
             {

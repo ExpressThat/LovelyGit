@@ -35,7 +35,8 @@ internal sealed class SubmoduleCommandService
         ResolveSavedCheckout resolve,
         string submodulePath,
         SubmoduleAction action,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? expectedReviewId = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         submodulePath = SubmoduleSelection.Normalize(submodulePath);
@@ -46,14 +47,16 @@ internal sealed class SubmoduleCommandService
         if (action == SubmoduleAction.Deinitialize)
         {
             await resolve.RecheckAsync(paths, cancellationToken).ConfigureAwait(false);
-            child = await SubmoduleDeinitialization.VerifyAsync(paths, selected, cancellationToken).ConfigureAwait(false);
+            child = await SubmoduleDeinitialization.VerifyAsync(
+                paths, selected, expectedReviewId, cancellationToken).ConfigureAwait(false);
             await child.Value.RequireCleanAsync(_gitCliService, selected, cancellationToken).ConfigureAwait(false);
         }
 
         await resolve.RecheckAsync(paths, cancellationToken).ConfigureAwait(false);
         var current = await SubmoduleSelection.ReadAsync(paths, submodulePath, cancellationToken).ConfigureAwait(false);
         if (selected != current ||
-            (child.HasValue && child != await SubmoduleDeinitialization.VerifyAsync(paths, current, cancellationToken)
+            (child.HasValue && child != await SubmoduleDeinitialization.VerifyAsync(
+                paths, current, expectedReviewId, cancellationToken)
                 .ConfigureAwait(false)))
             throw new InvalidOperationException("The submodule changed. Refresh and review the selected checkout.");
         cancellationToken.ThrowIfCancellationRequested();

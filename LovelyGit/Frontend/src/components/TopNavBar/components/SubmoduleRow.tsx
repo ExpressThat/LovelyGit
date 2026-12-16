@@ -1,3 +1,4 @@
+import { useId } from "react";
 import {
 	Box,
 	LoaderCircle,
@@ -7,11 +8,13 @@ import {
 } from "@/components/icons/lovelyIcons";
 import { Button } from "@/components/ui/button";
 import type { GitSubmodule, SubmoduleAction } from "@/generated/types";
+import { gitTextForDisplay } from "@/lib/gitTextDisplay";
 import { motion, useReducedMotion } from "@/lib/motion";
 
 export function SubmoduleRow({
 	animateRow = true,
 	busy,
+	busyAction,
 	disabled,
 	onDeinitialize,
 	onRun,
@@ -20,6 +23,7 @@ export function SubmoduleRow({
 }: {
 	animateRow?: boolean;
 	busy: boolean;
+	busyAction?: SubmoduleAction | null;
 	disabled: boolean;
 	onDeinitialize: () => void;
 	onRun: (action: SubmoduleAction) => void;
@@ -30,15 +34,24 @@ export function SubmoduleRow({
 	};
 	submodule: GitSubmodule;
 }) {
+	const pathId = useId();
+	const name = gitTextForDisplay(submodule.name);
+	const path = gitTextForDisplay(submodule.path);
+	const url = gitTextForDisplay(
+		submodule.url.replace(/^(https?:\/\/)[^/]*@/i, "$1").split(/[?#]/)[0],
+	);
+	const canRemove = submodule.state === "Current" && !!submodule.reviewId;
 	const uninitialized = submodule.state === "Uninitialized";
 	const reduceMotion = useReducedMotion();
 	const shouldAnimate = animateRow && !reduceMotion;
 	return (
 		<motion.article
-			animate={{ opacity: 1, y: 0 }}
-			className="grid gap-3 rounded-lg border bg-card p-3"
+			aria-label={name}
+			aria-busy={busy}
+			animate={{ y: 0 }}
+			className="grid min-w-0 grid-cols-1 gap-3 rounded-lg border bg-card p-3"
 			data-index={position?.index}
-			initial={shouldAnimate ? { opacity: 0, y: 6 } : false}
+			initial={shouldAnimate ? { y: 6 } : false}
 			layout={shouldAnimate}
 			ref={position?.measureElement}
 			style={
@@ -56,29 +69,48 @@ export function SubmoduleRow({
 				<Box className="mt-0.5 size-5 shrink-0 text-primary" />
 				<div className="min-w-0 flex-1">
 					<div className="flex items-center gap-2">
-						<span className="truncate font-medium">{submodule.name}</span>
+						<span title={name} className="truncate font-medium">
+							{name}
+						</span>
 						<StateBadge state={submodule.state} />
 					</div>
-					<div className="truncate font-mono text-muted-foreground text-xs">
-						{submodule.path}
-					</div>
 					<div
-						className="truncate text-muted-foreground text-xs"
-						title={submodule.url}
+						id={pathId}
+						title={path}
+						className="truncate font-mono text-muted-foreground text-xs"
 					>
-						{submodule.url}
+						{path}
+					</div>
+					<div className="truncate text-muted-foreground text-xs" title={url}>
+						{url}
 					</div>
 				</div>
 			</div>
-			<div className="flex flex-wrap justify-end gap-2">
+			<div className="flex flex-wrap items-center justify-end gap-2">
+				<span className="mr-auto font-mono text-xs text-muted-foreground">
+					{!uninitialized && submodule.currentCommit && (
+						<span title={submodule.currentCommit}>
+							{submodule.currentCommit.slice(0, 8)}
+						</span>
+					)}
+					{(uninitialized ||
+						submodule.currentCommit !== submodule.expectedCommit) &&
+						submodule.expectedCommit && (
+							<span title={submodule.expectedCommit}>
+								{" "}
+								HEAD {submodule.expectedCommit.slice(0, 8)}
+							</span>
+						)}
+				</span>
 				{uninitialized ? (
 					<Button
+						aria-describedby={pathId}
 						disabled={disabled}
 						onClick={() => onRun("Initialize")}
 						size="sm"
 					>
-						{busy ? (
-							<LoaderCircle className="animate-spin" />
+						{busy && busyAction === "Initialize" ? (
+							<LoaderCircle className="motion-safe:animate-spin" />
 						) : (
 							<WandSparkles />
 						)}
@@ -87,26 +119,39 @@ export function SubmoduleRow({
 				) : (
 					<>
 						<Button
+							aria-describedby={pathId}
 							disabled={disabled}
 							onClick={() => onRun("Synchronize")}
 							size="sm"
 							variant="outline"
 						>
-							<RefreshCw /> Sync URLs
+							{busy && busyAction === "Synchronize" ? (
+								<LoaderCircle className="motion-safe:animate-spin" />
+							) : (
+								<RefreshCw />
+							)}{" "}
+							Sync URLs
 						</Button>
 						<Button
+							aria-describedby={pathId}
 							disabled={disabled}
 							onClick={() => onRun("Update")}
 							size="sm"
 						>
-							{busy ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}
+							{busy && busyAction === "Update" ? (
+								<LoaderCircle className="motion-safe:animate-spin" />
+							) : (
+								<RefreshCw />
+							)}
 							Update
 						</Button>
 						<Button
-							aria-label={`Deinitialize ${submodule.name}`}
-							disabled={disabled}
+							aria-describedby={pathId}
+							aria-label={`Deinitialize ${name}`}
+							disabled={disabled || !canRemove}
 							onClick={onDeinitialize}
 							size="sm"
+							className="text-foreground focus-visible:outline-2 focus-visible:outline-ring"
 							variant="destructive"
 						>
 							<Unplug /> Deinitialize…
@@ -114,6 +159,13 @@ export function SubmoduleRow({
 					</>
 				)}
 			</div>
+			{!uninitialized && !canRemove && (
+				<p className="text-xs text-muted-foreground">
+					{submodule.state === "DifferentCommit"
+						? "Save local commits before returning to the recorded commit to deinitialize."
+						: "Refresh to verify the recorded checkout before deinitializing."}
+				</p>
+			)}
 		</motion.article>
 	);
 }

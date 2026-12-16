@@ -8,5 +8,6 @@ public record ManageSubmoduleCommandArguments
 {
     public Guid RepositoryId { get; set; }
     public string Path { get; set; } = string.Empty;
+    public string? ExpectedReviewId { get; set; }
     public SubmoduleAction Action { get; set; }
 }

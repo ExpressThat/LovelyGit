@@ -27,3 +27,16 @@ Full runs before and after the fixture and command-runner changes used the same 
 | Full gate with build and cleanup | 75.67 / 74.96 s | 78.48 / 71.79 s |
 
 The one-minute target remains unmet. The saved-checkout collection took 36.96 and 37.88 seconds after the changes, down from 42.06 and 43.03 seconds. Builds and filesystem load varied. The runs show test overhead and provide no desktop latency estimate. For comparison, the real Git lifecycle test took 6.41 and 5.94 seconds before adding removal safeguards.
+
+## Reviewing a checkout before removal
+
+Recorded in **Review the exact submodule checkout and recover safely from stale panel actions**, following `3297fae3`. A current submodule now carries a review ID derived from its checkout and admin directory identities, local branch or detached HEAD, commit and parsed definition. The native reader uses the HEAD read already needed for the row. It adds directory identity lookups and SHA-256 hashing. The ID goes back with the existing command. No extra Git process, bridge round trip or long-lived backend cache is required. Unavailable or mismatched rows cannot authorize a removal.
+
+| Single initialized checkout, 1,500 unrelated refs | Run 1 | Run 2 |
+| --- | ---: | ---: |
+| Native read before | 10.66 ms / 51,656 B | 10.43 ms / 51,656 B |
+| Native read with review | 11.71 ms / 52,728 B | 13.01 ms / 53,136 B |
+
+These are local Debug samples from `NativeSubmoduleReaderPerformanceTests`. The 2,039-test runs took 62.87 and 64.00 seconds in VSTest, 72.30 and 73.37 seconds including build and cleanup. The one-minute target remains open.
+
+Filtering runs over the already loaded rows. An empty query reuses the list. A nonempty query allocates a filtered array without another native request. During development a flex container let the virtualizer mount all 1,000 articles in the large-list story. The list now has its own bounded scroll area. The Chromium story verifies fewer than 20 mounted rows, reaches the last row and filters down to a single match. That test also passed at 390 × 680 with reduced motion.

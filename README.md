@@ -133,9 +133,15 @@ Save and close the tool to let LovelyGit check the result and stage just that pa
 
 If a save was interrupted and a `.lovelygit-backup-…` file remains beside the original, inspect it and the staged changes before deleting it. It can contain your previous draft.
 
+### Find and manage submodules
+
+Open **Manage submodules** in the toolbar. Filter by name, path or part of a commit ID. The list compares the checked-out commit with the one recorded in the parent’s HEAD. **Initialize** checks out an uninitialized module. **Sync URLs** updates local URL settings and **Update** brings the checkout to the commit recorded in the index.
+
+If the parent disconnects or a completed operation cannot reload the list, restore access and choose **Refresh**. This reads the current state without repeating the Git operation.
+
 ### Deinitialize a submodule safely
 
-**Deinitialize** removes a submodule's checked-out files. Close its own LovelyGit tab and save local work first. The parent tab can stay open. Select one submodule and confirm the action.
+**Deinitialize** removes a submodule's checked-out files. Close its own LovelyGit tab and save local work first. The parent tab can stay open. Check the name, folder and commit before confirming. Escape cancels before removal starts. If the folder, branch, commit or submodule definition changes, refresh the list and review the target again.
 
 LovelyGit checks the submodule directly, including ignored files such as local configuration and build outputs. Move any files you want to keep outside that folder. If the submodule is at another commit, preserve it on a branch before returning to the commit recorded in the parent's index. Check nested submodules separately before removing their parent.
 

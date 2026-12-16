@@ -25,11 +25,13 @@ public sealed class SubmoduleServicesTests
             TestCheckout.At(fixture.ParentPath),
             "deps/library",
             SubmoduleAction.Deinitialize,
-            CancellationToken.None);
+            CancellationToken.None,
+            initialized.ReviewId);
         var deinitialized = Assert.Single(await reader.ReadAsync(
             fixture.ParentPath,
             CancellationToken.None));
         Assert.Equal(SubmoduleState.Uninitialized, deinitialized.State);
+        Assert.Null(deinitialized.ReviewId);
 
         await service.ExecuteAsync(
             TestCheckout.At(fixture.ParentPath),
