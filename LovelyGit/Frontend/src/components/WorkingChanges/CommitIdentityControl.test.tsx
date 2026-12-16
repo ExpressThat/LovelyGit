@@ -59,8 +59,11 @@ describe("CommitIdentityControl", () => {
 		);
 		const input = await screen.findByLabelText<HTMLInputElement>("Name");
 		expect(input).toHaveValue(identity.name);
-		expect(input).toHaveFocus();
+		// The portal can mount before Base UI transfers focus from the trigger.
+		await waitFor(() => expect(input).toHaveFocus());
 		expect(input.selectionStart).toBe(0);
+		expect(input.selectionEnd).toBe(0);
+		expect(input.scrollLeft).toBe(0);
 	});
 
 	it("saves a repository-local override and updates the summary", async () => {
