@@ -24,3 +24,15 @@ The warm fixture issues 4,096 requests with a synchronously completed in-memory 
 The first attempt reduced allocations but serialized hits unnecessarily. The final version checks pending saves and looks up the persistent entry before taking a build semaphore. After an uncontended miss, the old code performed a second database read. The new code checks pending results and a completed-save counter. It only repeats the persistent lookup if a write could have overtaken the miss.
 
 The existing 5,000-line benchmark changes every twentieth line and seeds 1,500 unrelated refs. Two complete runs on `68fca16b` measured 19.1 / 20.0 ms to open, 7.5 / 8.4 ms to switch to combined and 0.2 ms to repeat. With this change those measured 24.3 / 22.9 ms, 10.1 / 8.9 ms and 0.1 ms. Process-wide open allocations were 7,391,408 / 7,324,656 bytes before and 7,949,984 / 7,948,480 after. Cold open and switching were slower in these samples. The isolated warm-hit result does not describe the cost of constructing the first diff.
+
+## Diff row allocations
+
+**Construct diff rows with their final highlight lists** follows `12a362bf`.
+
+The old row initializer created six empty lists before object initializers replaced up to six of them. The renderer and BLite mapper now pass their final lists into an internal constructor. The public parameterless constructor and the six mutable list properties remain available. Every unused list still belongs to a single row and column.
+
+Generating both views of a 512-line file with a single changed line allocated 477,216 bytes in both baseline runs. With the new constructor the same fixture allocated 395,200 bytes. The 82,016-byte reduction matches 2,563 avoided list allocations on this runtime. This test measures only synchronous row construction and comparison on the calling thread. The paired-view tests also compare serialized output with separate renders. A cache restoration test uses distinct syntax scopes and change types across all six properties.
+
+On the same 5,000-line fixture, the two full runs now measured 17.6 / 22.9 ms to open, 8.2 / 9.1 ms to switch and 0.2 / 0.1 ms to repeat. Process-wide allocation on open was 7,308,624 / 6,349,048 bytes. Timing and process-wide counts vary with runtime work and buffer reuse. The 512-line fixture provides the more repeatable allocation comparison.
+
+Both 2,261-case runs passed in 56.2 / 57.3 seconds inside VSTest and 65.8 / 65.3 seconds overall. The complete gate still exceeds one minute.

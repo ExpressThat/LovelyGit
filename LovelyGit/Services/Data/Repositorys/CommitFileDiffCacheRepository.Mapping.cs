@@ -100,7 +100,13 @@ internal sealed partial class CommitFileDiffCacheRepository
 
     private static CommitFileDiffLine ToResponse(CommitFileDiffLineCache line)
     {
-        return new CommitFileDiffLine
+        return new CommitFileDiffLine(
+            ToResponse(line.SyntaxSpans),
+            ToResponse(line.ChangeSpans),
+            ToResponse(line.OldSyntaxSpans),
+            ToResponse(line.NewSyntaxSpans),
+            ToResponse(line.OldChangeSpans),
+            ToResponse(line.NewChangeSpans))
         {
             OldLineNumber = line.OldLineNumber,
             NewLineNumber = line.NewLineNumber,
@@ -108,12 +114,6 @@ internal sealed partial class CommitFileDiffCacheRepository
             NewText = line.NewText,
             Text = line.Text,
             ChangeType = line.ChangeType,
-            OldSyntaxSpans = ToResponse(line.OldSyntaxSpans),
-            NewSyntaxSpans = ToResponse(line.NewSyntaxSpans),
-            SyntaxSpans = ToResponse(line.SyntaxSpans),
-            OldChangeSpans = ToResponse(line.OldChangeSpans),
-            NewChangeSpans = ToResponse(line.NewChangeSpans),
-            ChangeSpans = ToResponse(line.ChangeSpans),
         };
     }
 

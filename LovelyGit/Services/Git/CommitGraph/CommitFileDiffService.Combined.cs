@@ -68,13 +68,11 @@ internal sealed partial class CommitFileDiffService
         string text,
         string type,
         List<CommitFileDiffChangeSpan> spans,
-        SyntaxSpanBuilder syntax) => lines.Add(new()
+        SyntaxSpanBuilder syntax) => lines.Add(new CommitFileDiffLine(BuildSyntaxSpans(text, syntax), spans)
         {
             OldLineNumber = oldLine,
             NewLineNumber = newLine,
             Text = text,
             ChangeType = type,
-            SyntaxSpans = BuildSyntaxSpans(text, syntax),
-            ChangeSpans = spans,
         });
 }

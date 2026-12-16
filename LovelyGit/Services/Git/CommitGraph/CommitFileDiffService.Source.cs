@@ -206,17 +206,19 @@ internal sealed partial class CommitFileDiffService : IDisposable
             var newLineText = row.NewIndex is int newIndex ? model.NewLines[newIndex] : string.Empty;
             var changeSpans = LineDiffRendering.ChangeSpans(oldLineText, newLineText, row);
 
-            lines.Add(new CommitFileDiffLine
+            lines.Add(new CommitFileDiffLine(
+                syntaxSpans: [],
+                changeSpans: [],
+                oldSyntaxSpans: BuildSyntaxSpans(oldLineText, syntaxSpanBuilder),
+                newSyntaxSpans: BuildSyntaxSpans(newLineText, syntaxSpanBuilder),
+                oldChangeSpans: changeSpans.Old,
+                newChangeSpans: changeSpans.New)
             {
                 OldLineNumber = row.OldIndex + 1,
                 NewLineNumber = row.NewIndex + 1,
                 OldText = oldLineText,
                 NewText = newLineText,
                 ChangeType = LineDiffRendering.ChangeType(row),
-                OldSyntaxSpans = BuildSyntaxSpans(oldLineText, syntaxSpanBuilder),
-                NewSyntaxSpans = BuildSyntaxSpans(newLineText, syntaxSpanBuilder),
-                OldChangeSpans = changeSpans.Old,
-                NewChangeSpans = changeSpans.New,
             });
         }
 

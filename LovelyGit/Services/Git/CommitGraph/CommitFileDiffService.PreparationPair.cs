@@ -95,38 +95,33 @@ internal sealed partial class CommitFileDiffService
         {
             if (line.ChangeType == "Unchanged")
             {
-                lines.Add(new CommitFileDiffLine
+                lines.Add(new CommitFileDiffLine(line.OldSyntaxSpans, [])
                 {
                     OldLineNumber = line.OldLineNumber,
                     NewLineNumber = line.NewLineNumber,
                     Text = line.OldText,
                     ChangeType = "Unchanged",
-                    SyntaxSpans = line.OldSyntaxSpans,
                 });
                 continue;
             }
 
             if (line.OldLineNumber.HasValue)
             {
-                lines.Add(new CommitFileDiffLine
+                lines.Add(new CommitFileDiffLine(line.OldSyntaxSpans, line.OldChangeSpans)
                 {
                     OldLineNumber = line.OldLineNumber,
                     Text = line.OldText,
                     ChangeType = "Deleted",
-                    SyntaxSpans = line.OldSyntaxSpans,
-                    ChangeSpans = line.OldChangeSpans,
                 });
             }
 
             if (line.NewLineNumber.HasValue)
             {
-                lines.Add(new CommitFileDiffLine
+                lines.Add(new CommitFileDiffLine(line.NewSyntaxSpans, line.NewChangeSpans)
                 {
                     NewLineNumber = line.NewLineNumber,
                     Text = line.NewText,
                     ChangeType = "Inserted",
-                    SyntaxSpans = line.NewSyntaxSpans,
-                    ChangeSpans = line.NewChangeSpans,
                 });
             }
         }

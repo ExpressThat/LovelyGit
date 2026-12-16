@@ -7,6 +7,31 @@ namespace LovelyGit.Tests.Data;
 public sealed class CommitFileDiffCacheRepositoryTests
 {
     [Fact]
+    public void RestoredRowsKeepSyntaxAndChangeSpansInTheirOriginalColumns()
+    {
+        var saved = new CommitFileDiffLineCacheEntry
+        {
+            Line = new CommitFileDiffLineCache
+            {
+                OldSyntaxSpans = [new() { Scope = "comment", Length = 4 }],
+                NewSyntaxSpans = [new() { Scope = "keyword", Length = 3 }],
+                SyntaxSpans = [new() { Scope = "string", Length = 2 }],
+                OldChangeSpans = [new() { ChangeType = "Deleted", Length = 1 }],
+                NewChangeSpans = [new() { ChangeType = "Inserted", Length = 2 }],
+                ChangeSpans = [new() { ChangeType = "Modified", Length = 3 }],
+            },
+        };
+        var response = CommitFileDiffCacheRepository.ToResponse(new CommitFileDiffCacheEntry(), [saved]);
+        var line = Assert.Single(response.Lines);
+        Assert.Equal("comment", Assert.Single(line.OldSyntaxSpans).Scope);
+        Assert.Equal("keyword", Assert.Single(line.NewSyntaxSpans).Scope);
+        Assert.Equal("string", Assert.Single(line.SyntaxSpans).Scope);
+        Assert.Equal("Deleted", Assert.Single(line.OldChangeSpans).ChangeType);
+        Assert.Equal("Inserted", Assert.Single(line.NewChangeSpans).ChangeType);
+        Assert.Equal("Modified", Assert.Single(line.ChangeSpans).ChangeType);
+    }
+
+    [Fact]
     public void ToResponse_PreservesCompactColoredPayload()
     {
         var cached = CommitFileDiffCacheRepository.CreateCacheEntry(

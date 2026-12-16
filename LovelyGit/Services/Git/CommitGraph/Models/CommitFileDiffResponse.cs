@@ -45,18 +45,40 @@ public record CommitFileDiffResponse
 [TypeSharp]
 public record CommitFileDiffLine
 {
+    public CommitFileDiffLine() : this([], [])
+    {
+    }
+
+    // Renderers already own the populated lists. Initialize each unused
+    // lane separately so mutating a row never affects another empty lane.
+    internal CommitFileDiffLine(
+        List<CommitFileDiffSyntaxSpan> syntaxSpans,
+        List<CommitFileDiffChangeSpan> changeSpans,
+        List<CommitFileDiffSyntaxSpan>? oldSyntaxSpans = null,
+        List<CommitFileDiffSyntaxSpan>? newSyntaxSpans = null,
+        List<CommitFileDiffChangeSpan>? oldChangeSpans = null,
+        List<CommitFileDiffChangeSpan>? newChangeSpans = null)
+    {
+        SyntaxSpans = syntaxSpans;
+        ChangeSpans = changeSpans;
+        OldSyntaxSpans = oldSyntaxSpans ?? [];
+        NewSyntaxSpans = newSyntaxSpans ?? [];
+        OldChangeSpans = oldChangeSpans ?? [];
+        NewChangeSpans = newChangeSpans ?? [];
+    }
+
     public int? OldLineNumber { get; set; }
     public int? NewLineNumber { get; set; }
     public string OldText { get; set; } = string.Empty;
     public string NewText { get; set; } = string.Empty;
     public string Text { get; set; } = string.Empty;
     public string ChangeType { get; set; } = string.Empty;
-    public List<CommitFileDiffSyntaxSpan> OldSyntaxSpans { get; set; } = new();
-    public List<CommitFileDiffSyntaxSpan> NewSyntaxSpans { get; set; } = new();
-    public List<CommitFileDiffSyntaxSpan> SyntaxSpans { get; set; } = new();
-    public List<CommitFileDiffChangeSpan> OldChangeSpans { get; set; } = new();
-    public List<CommitFileDiffChangeSpan> NewChangeSpans { get; set; } = new();
-    public List<CommitFileDiffChangeSpan> ChangeSpans { get; set; } = new();
+    public List<CommitFileDiffSyntaxSpan> OldSyntaxSpans { get; set; }
+    public List<CommitFileDiffSyntaxSpan> NewSyntaxSpans { get; set; }
+    public List<CommitFileDiffSyntaxSpan> SyntaxSpans { get; set; }
+    public List<CommitFileDiffChangeSpan> OldChangeSpans { get; set; }
+    public List<CommitFileDiffChangeSpan> NewChangeSpans { get; set; }
+    public List<CommitFileDiffChangeSpan> ChangeSpans { get; set; }
 }
 
 [TypeSharp]
