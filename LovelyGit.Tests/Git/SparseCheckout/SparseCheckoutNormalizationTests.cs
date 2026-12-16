@@ -30,10 +30,19 @@ public sealed class SparseCheckoutNormalizationTests(ITestOutputHelper output)
     [InlineData("../src")]
     [InlineData("src/../docs")]
     [InlineData("src/.git/hooks")]
+    [InlineData("nested/.Git/objects")]
+    [InlineData("\"../outside\"")]
     public void NormalizePatternText_RejectsForbiddenConeSegments(string pattern)
     {
         Assert.Throws<ArgumentException>(() =>
             GitSparseCheckoutCommandService.NormalizePatternText(pattern, coneMode: true));
+    }
+
+    [Fact]
+    public void CommentsAloneCannotEmptyTheWorkingDirectory()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            GitSparseCheckoutCommandService.NormalizePatternText("# instructions\n  # TODO\n", false));
     }
 
     [Theory]

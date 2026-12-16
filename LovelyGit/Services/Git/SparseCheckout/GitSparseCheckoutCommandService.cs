@@ -1,155 +1,87 @@
 using CliWrap;
 using CliWrap.Buffered;
 using ExpressThat.LovelyGit.Services.Git.Cli;
+using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 using System.Text;
 
 namespace ExpressThat.LovelyGit.Services.Git.SparseCheckout;
 
-internal sealed class GitSparseCheckoutCommandService(
-    GitCliService git,
-    NativeSparseCheckoutReader reader)
+internal sealed partial class GitSparseCheckoutCommandService
 {
-    private const int MaximumPatterns = 250_000;
-    private const int MaximumPatternLength = 4_096;
-    private const string RestoreCheckoutWorkerCount = "checkout.workers=6";
-    internal const int MaximumPatternTextLength = 64 * 1024 * 1024;
+    internal delegate Task InspectIgnored(GitRepositoryPaths paths, string selection, CancellationToken token);
+    internal delegate Task Apply(GitRepositoryPaths paths, string[] arguments, string? input, CancellationToken token);
+    private readonly NativeSparseCheckoutReader _reader;
+    private readonly InspectIgnored _inspect;
+    private readonly Apply _apply;
+
+    public GitSparseCheckoutCommandService(GitCliService git, NativeSparseCheckoutReader reader)
+        : this(reader,
+            (paths, selection, token) => SparseIgnoredFiles.CheckAsync(git, paths, selection, token),
+            (paths, arguments, input, token) => ExecuteGitAsync(git, paths, arguments, input, token))
+    {
+    }
+
+    internal GitSparseCheckoutCommandService(NativeSparseCheckoutReader reader, InspectIgnored inspect, Apply apply)
+    {
+        _reader = reader;
+        _inspect = inspect;
+        _apply = apply;
+    }
 
     public async Task<SparseCheckoutState> ExecuteAsync(
-        string repositoryPath,
+        ResolveSavedCheckout resolve,
         SparseCheckoutAction action,
         bool coneMode,
         string? patternText,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Func<IDisposable>? suppress = null)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var arguments = BuildArguments(action, coneMode);
-        BufferedCommandResult result;
-        if (action == SparseCheckoutAction.Disable)
+        var input = action == SparseCheckoutAction.Set ? NormalizePatternText(patternText, coneMode) : null;
+        var paths = await resolve(cancellationToken).ConfigureAwait(false);
+        if (input != null && coneMode)
+            await _inspect(paths, input, cancellationToken).ConfigureAwait(false);
+        using (suppress?.Invoke())
         {
-            result = await git.ExecuteBufferedAsync(
-                    arguments, repositoryPath, false, cancellationToken)
-                .ConfigureAwait(false);
+            await resolve.RecheckAsync(paths, cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            await _apply(paths, arguments, input, cancellationToken).ConfigureAwait(false);
         }
-        else
+
+        await resolve.RecheckAfterGitAsync(paths).ConfigureAwait(false);
+        SparseCheckoutState state;
+        try
         {
-            var normalized = NormalizePatternText(patternText, coneMode);
-            result = await git.CreateCommand(arguments, repositoryPath, false)
-                .WithStandardInputPipe(PipeSource.FromString(normalized, Encoding.UTF8))
-                .ExecuteBufferedAsync(cancellationToken)
-                .ConfigureAwait(false);
+            state = await _reader.ReadAsync(paths, CancellationToken.None).ConfigureAwait(false);
         }
-        if (result.ExitCode != 0)
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException
+            or NotSupportedException or ArgumentException or InvalidOperationException)
         {
-            var error = result.StandardError.Trim();
-            if (error.Length == 0) error = result.StandardOutput.Trim();
             throw new InvalidOperationException(
-                error.Length == 0 ? "Sparse checkout could not complete the operation." : error);
+                "Git finished, but the sparse checkout could not be read. Refresh before retrying. " +
+                error.Message, error);
         }
-        return await reader.ReadAsync(repositoryPath, cancellationToken).ConfigureAwait(false);
+        await resolve.RecheckAfterGitAsync(paths).ConfigureAwait(false);
+        if (state.Enabled != (action == SparseCheckoutAction.Set) || (state.Enabled && state.ConeMode != coneMode))
+            throw new InvalidOperationException(
+                "Git finished, but the sparse checkout mode differs from the request. Refresh before retrying.");
+        return state;
     }
 
-    internal static string[] BuildArguments(
-        SparseCheckoutAction action,
-        bool coneMode)
+    private static async Task ExecuteGitAsync(GitCliService git, GitRepositoryPaths paths, string[] arguments,
+        string? input, CancellationToken token)
     {
-        if (action == SparseCheckoutAction.Disable)
-        {
-            return ["-c", RestoreCheckoutWorkerCount, "sparse-checkout", "disable"];
-        }
-
-        if (action != SparseCheckoutAction.Set)
-        {
-            throw new ArgumentOutOfRangeException(nameof(action));
-        }
-
-        return [
-            "sparse-checkout",
-            "set",
-            coneMode ? "--cone" : "--no-cone",
-            "--skip-checks",
-            "--stdin",
-        ];
-    }
-
-    internal static string NormalizePatternText(string? patternText, bool coneMode)
-    {
-        if (string.IsNullOrWhiteSpace(patternText) || patternText.Length > MaximumPatternTextLength)
-        {
-            throw new ArgumentException("The sparse-checkout specification is empty or too large.");
-        }
-
-        var normalized = patternText.Replace('\\', '/');
-        var text = normalized.AsMemory();
-        var capacity = Math.Min(normalized.AsSpan().Count('\n') + 1, MaximumPatterns);
-        var seen = new HashSet<ReadOnlyMemory<char>>(capacity, PatternComparer.Instance);
-        StringBuilder? result = null;
-        foreach (var range in normalized.AsSpan().Split('\n'))
-        {
-            var start = range.Start.Value;
-            if (start == normalized.Length) break;
-            var raw = text[range];
-            var pattern = raw.Trim();
-            if (pattern.Length > MaximumPatternLength ||
-                pattern.Span.IndexOfAny('\0', '\r') >= 0)
-            {
-                throw new ArgumentException("A sparse-checkout path or pattern is invalid.");
-            }
-            if (coneMode && !pattern.IsEmpty) pattern = ValidateConePath(pattern);
-            var keep = !pattern.IsEmpty && seen.Add(pattern);
-            if (seen.Count > MaximumPatterns)
-            {
-                throw new ArgumentException($"Choose at most {MaximumPatterns:N0} sparse paths.");
-            }
-
-            // Reuse a clean prefix until a trim, duplicate or blank line
-            // makes it necessary to rebuild the output.
-            if (result == null && (!keep || pattern.Length != raw.Length))
-            {
-                result = new StringBuilder(normalized.Length + 1);
-                result.Append(normalized.AsSpan(0, start));
-            }
-            if (keep && result != null) result.Append(pattern.Span).Append('\n');
-        }
-        if (seen.Count == 0) throw new ArgumentException("Choose at least one sparse path.");
-        if (result != null) return result.ToString();
-        return normalized.EndsWith('\n') ? normalized : normalized + "\n";
-    }
-
-    private sealed class PatternComparer : IEqualityComparer<ReadOnlyMemory<char>>
-    {
-        public static readonly PatternComparer Instance = new();
-
-        public bool Equals(ReadOnlyMemory<char> left, ReadOnlyMemory<char> right) =>
-            left.Span.SequenceEqual(right.Span);
-
-        public int GetHashCode(ReadOnlyMemory<char> value) =>
-            string.GetHashCode(value.Span, StringComparison.Ordinal);
-    }
-
-    private static ReadOnlyMemory<char> ValidateConePath(ReadOnlyMemory<char> pattern)
-    {
-        if (Path.IsPathRooted(pattern.Span))
-        {
-            throw new ArgumentException("Cone-mode paths must be relative to the repository.");
-        }
-
-        pattern = pattern.Trim('/');
-        if (pattern.IsEmpty || ContainsForbiddenConeSegment(pattern.Span))
-        {
-            throw new ArgumentException("A cone-mode sparse path is invalid.");
-        }
-        return pattern;
-    }
-
-    private static bool ContainsForbiddenConeSegment(ReadOnlySpan<char> pattern)
-    {
-        while (!pattern.IsEmpty)
-        {
-            var separator = pattern.IndexOf('/');
-            var segment = separator < 0 ? pattern : pattern[..separator];
-            if (segment.SequenceEqual("..") || segment.SequenceEqual(".git")) return true;
-            if (separator < 0) break;
-            pattern = pattern[(separator + 1)..];
-        }
-        return false;
+        var command = git.CreateCommand(
+            ["--git-dir", paths.WorktreeGitDirectory, "--work-tree", paths.WorkTreeDirectory, .. arguments],
+            paths.WorkTreeDirectory, false);
+        if (input != null)
+            command = command.WithStandardInputPipe(PipeSource.FromString(input, Encoding.UTF8));
+        var result = await command.ExecuteBufferedAsync(token).ConfigureAwait(false);
+        if (result.ExitCode == 0) return;
+        var error = result.StandardError.Trim();
+        if (error.Length == 0) error = result.StandardOutput.Trim();
+        throw new InvalidOperationException(
+            error.Length == 0 ? "Sparse checkout could not complete the operation." : error);
     }
 }

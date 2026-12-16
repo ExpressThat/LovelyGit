@@ -26,7 +26,7 @@ public sealed class SparseCheckoutServicesTests
         var service = CreateService();
 
         var state = await service.ExecuteAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             SparseCheckoutAction.Set,
             coneMode: true,
             "src/feature\ndocs",
@@ -46,7 +46,7 @@ public sealed class SparseCheckoutServicesTests
         using var repository = SparseRepository.Create();
 
         var state = await CreateService().ExecuteAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             SparseCheckoutAction.Set,
             coneMode: false,
             "/*\n!/src/other/",
@@ -64,14 +64,14 @@ public sealed class SparseCheckoutServicesTests
         using var repository = SparseRepository.Create();
         var service = CreateService();
         await service.ExecuteAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             SparseCheckoutAction.Set,
             true,
             "docs",
             CancellationToken.None);
 
         var state = await service.ExecuteAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             SparseCheckoutAction.Disable,
             false,
             null,
@@ -94,7 +94,7 @@ public sealed class SparseCheckoutServicesTests
         try
         {
             await Assert.ThrowsAsync<ArgumentException>(() => CreateService().ExecuteAsync(
-                directory.FullName,
+                TestCheckout.At(directory.FullName),
                 SparseCheckoutAction.Set,
                 true,
                 path,
@@ -119,7 +119,7 @@ public sealed class SparseCheckoutServicesTests
         });
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => CreateService(failingGit).ExecuteAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             SparseCheckoutAction.Set,
             true,
             "docs",
@@ -201,9 +201,7 @@ internal sealed class SparseRepository : IDisposable
     private static bool InitializeTemplate(DirectoryInfo directory)
     {
         var repository = new SparseRepository(directory);
-        repository.Run(["init", "-b", "main"]);
-        repository.Run(["config", "user.name", "LovelyGit Test"]);
-        repository.Run(["config", "user.email", "test@example.invalid"]);
+        InitializedRepositoryTemplate.CopyInto(directory);
         repository.Write("src/feature/file.txt");
         repository.Write("src/other/file.txt");
         repository.Write("docs/readme.md");

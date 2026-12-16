@@ -13,6 +13,12 @@ internal sealed partial class NativeSparseCheckoutReader
         var paths = await GitRepositoryDiscovery
             .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
             .ConfigureAwait(false);
+        return await ReadAsync(paths, cancellationToken).ConfigureAwait(false);
+    }
+
+    internal async Task<SparseCheckoutState> ReadAsync(GitRepositoryPaths paths, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         var settings = new SparseConfigSettings();
         await ReadConfigAsync(Path.Combine(paths.GitDirectory, "config"), settings, cancellationToken)
             .ConfigureAwait(false);

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
+using ExpressThat.LovelyGit.Services.Git.Cli;
 using ExpressThat.LovelyGit.Services.Git.SparseCheckout;
 using ExpressThat.LovelyGit.Services.NativeMessaging.CommandResolvers.SparseCheckout;
 using Xunit.Abstractions;
@@ -10,6 +11,56 @@ namespace LovelyGit.Tests.Git.SparseCheckout;
 [Collection(PerformanceTestCollection.Name)]
 public sealed class NativeSparseCheckoutReaderPerformanceTests(ITestOutputHelper output)
 {
+    [Fact]
+    public async Task MeasureIgnoredFileProtectionIncludingGit()
+    {
+        using var repo = SparseRepository.Create();
+        var paths = await TestCheckout.At(repo.Path)(default);
+        var git = new GitCliService();
+        var root = Directory.CreateDirectory(Path.Combine(repo.Path, "build"));
+        var cache = Path.Combine(root.FullName, "cache.bin");
+        File.WriteAllText(cache, "keep");
+        File.AppendAllText(Path.Combine(repo.Path, ".git", "info", "exclude"), "\nbuild/\n");
+        var selection = string.Join('\n', Enumerable.Range(0, 100_000).Select(i => $"modules/module-{i}"));
+        var index = Path.Combine(repo.Path, ".git", "index");
+        var original = File.ReadAllBytes(index);
+        var before = GC.GetTotalAllocatedBytes(precise: true);
+        var start = Stopwatch.GetTimestamp();
+        await SparseIgnoredFiles.CheckAsync(git, paths, selection, default);
+        var elapsed = Stopwatch.GetElapsedTime(start);
+        var bytes = GC.GetTotalAllocatedBytes(precise: true) - before;
+        output.WriteLine($"IgnoredWithGitMs={elapsed.TotalMilliseconds:F2}; AllocatedBytes={bytes:N0}");
+        Assert.Equal(original, File.ReadAllBytes(index));
+        Assert.Equal("keep", File.ReadAllText(cache));
+        Assert.False(File.Exists(Path.Combine(repo.Path, ".git", "info", "sparse-checkout")));
+    }
+
+    [Fact]
+    public void CheckIgnoredDirectoriesDoesNotCopyEverySelectedPath()
+    {
+        var input = string.Join('\n', Enumerable.Range(0, 100_000).Select(i => $"modules/module-{i}"));
+        Check("modules/module-99999\n");
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var start = Stopwatch.GetTimestamp();
+        var candidates = Check(input);
+        var elapsed = Stopwatch.GetElapsedTime(start);
+        var bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        output.WriteLine($"IgnoredCheckMs={elapsed.TotalMilliseconds:F2}; AllocatedBytes={bytes:N0}");
+        var error = Assert.Throws<InvalidOperationException>(() => candidates.CheckTracked("modules/private/doc.md"));
+        Assert.Contains("local.ini", error.Message);
+        Assert.True(bytes < 500_000, $"Checking ignored directories allocated {bytes:N0} bytes.");
+
+        static SparseIgnoredFiles Check(string input)
+        {
+            var check = new SparseIgnoredFiles();
+            check.AddIgnored("modules/module-99999/cache/");
+            check.AddIgnored("modules/private/local.ini");
+            check.ApplySelection(input, default);
+            check.CheckTracked("modules/module-99999/file");
+            return check;
+        }
+    }
+
     private static readonly RepositoryTemplate<bool> Template = new(
         "lovelygit-sparse-performance-template-",
         InitializeTemplate,

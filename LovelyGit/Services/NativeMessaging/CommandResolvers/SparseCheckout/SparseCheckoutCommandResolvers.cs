@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
-using ExpressThat.LovelyGit.Services.Data.Models;
 using ExpressThat.LovelyGit.Services.Data.Repositorys;
 using ExpressThat.LovelyGit.Services.Git.SparseCheckout;
 using ExpressThat.LovelyGit.Services.Git.WorkingTree;
@@ -22,27 +21,18 @@ internal sealed class GetSparseCheckoutStateCommandResolver(
     public override async Task<CommandResponseBase> Resolve(
         NativeCommand<GetSparseCheckoutStateCommandArguments> command)
     {
-        var repository = await FindRepositoryAsync(knownRepositories, command.Arguments?.RepositoryId)
-            .ConfigureAwait(false);
-        if (repository == null) return Failure(command, "Known repository not found.");
+        if (command.Arguments == null || command.Arguments.RepositoryId == Guid.Empty)
+            return Failure(command, "RepositoryId is required.");
         try
         {
-            var state = await reader.ReadAsync(repository.Path!, CancellationToken.None).ConfigureAwait(false);
+            var state = await knownRepositories.ReadVerifiedCheckoutAsync(command.Arguments.RepositoryId,
+                paths => reader.ReadAsync(paths, CancellationToken.None)).ConfigureAwait(false);
             return Success(command, state);
         }
         catch (Exception exception)
         {
             return Failure(command, exception.Message);
         }
-    }
-
-    internal static async Task<KnownGitRepository?> FindRepositoryAsync(
-        KnownGitRepositorysRepository knownRepositories,
-        Guid? repositoryId)
-    {
-        if (!repositoryId.HasValue || repositoryId.Value == Guid.Empty) return null;
-        var repository = await knownRepositories.FindByIdAsync(repositoryId.Value);
-        return string.IsNullOrWhiteSpace(repository?.Path) ? null : repository;
     }
 
     internal static CommandResponseBase Success<TArguments>(
@@ -83,25 +73,18 @@ internal sealed class ManageSparseCheckoutCommandResolver(
     public override async Task<CommandResponseBase> Resolve(
         NativeCommand<ManageSparseCheckoutCommandArguments> command)
     {
-        var repository = await GetSparseCheckoutStateCommandResolver
-            .FindRepositoryAsync(knownRepositories, command.Arguments?.RepositoryId)
-            .ConfigureAwait(false);
-        if (repository == null || command.Arguments == null)
+        var args = command.Arguments;
+        if (args == null || args.RepositoryId == Guid.Empty)
         {
-            return GetSparseCheckoutStateCommandResolver.Failure(command, "Known repository not found.");
+            return GetSparseCheckoutStateCommandResolver.Failure(command, "RepositoryId is required.");
         }
 
         try
         {
-            using var suppression = watcherSuppression.Suppress(repository.Id);
-            var state = await commandService.ExecuteAsync(
-                    repository.Path!,
-                    command.Arguments.Action,
-                    command.Arguments.ConeMode,
-                    SparseCheckoutPayloadCompactor.ExpandRequest(
-                        command.Arguments.PatternText,
-                        command.Arguments.PatternTextGzipBase64),
-                    CancellationToken.None)
+            var state = await knownRepositories.WithVerifiedCheckoutAsync(args.RepositoryId,
+                resolve => commandService.ExecuteAsync(resolve, args.Action, args.ConeMode,
+                    SparseCheckoutPayloadCompactor.ExpandRequest(args.PatternText, args.PatternTextGzipBase64),
+                    CancellationToken.None, () => watcherSuppression.Suppress(args.RepositoryId)))
                 .ConfigureAwait(false);
             return GetSparseCheckoutStateCommandResolver.Success(command, state);
         }

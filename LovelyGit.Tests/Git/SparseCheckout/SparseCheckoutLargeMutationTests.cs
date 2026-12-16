@@ -17,7 +17,7 @@ public sealed class SparseCheckoutLargeMutationTests
             new NativeSparseCheckoutReader());
 
         var state = await service.ExecuteAsync(
-            repository.Path,
+            TestCheckout.At(repository.Path),
             SparseCheckoutAction.Set,
             coneMode: true,
             patternText,
