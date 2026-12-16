@@ -30,24 +30,30 @@ public sealed record GitCommitIdentity
 
 internal sealed class GitIdentityAccumulator
 {
+    private bool _authorName;
+    private bool _authorEmail;
     public string? Name { get; private set; }
     public string? Email { get; private set; }
     public GitIdentityValueSource NameSource { get; private set; }
     public GitIdentityValueSource EmailSource { get; private set; }
     public bool HasRepositoryOverride { get; private set; }
 
-    public void ApplyName(string value, GitIdentityValueSource source)
+    public void ApplyName(string value, GitIdentityValueSource source, bool author = false)
     {
+        TrackRepositoryOverride(source);
+        if (_authorName && !author) return;
+        _authorName = author;
         Name = value;
         NameSource = source;
-        TrackRepositoryOverride(source);
     }
 
-    public void ApplyEmail(string value, GitIdentityValueSource source)
+    public void ApplyEmail(string value, GitIdentityValueSource source, bool author = false)
     {
+        TrackRepositoryOverride(source);
+        if (_authorEmail && !author) return;
+        _authorEmail = author;
         Email = value;
         EmailSource = source;
-        TrackRepositoryOverride(source);
     }
 
     public GitCommitIdentity Build() => new()

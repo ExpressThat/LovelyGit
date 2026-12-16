@@ -1,0 +1,30 @@
+# Check your commit identity
+
+In **Working Changes**, check the name and email beside the pencil button. Select **Edit commit identity** to review both fields.
+
+- **Save for this repository** updates `user.name` and `user.email` together in the repository’s shared Git config. Linked worktrees use this file too.
+- **Use Git defaults** removes the direct repository values. Your global settings, included profiles, signing keys and remote URLs stay in place. If there are no defaults, configure a name and email before committing.
+
+A change affects future commits. Existing commits keep their recorded authors.
+
+## When the displayed name is unexpected
+
+Git can take the name and email from different settings. Check for a worktree-specific `config.worktree`, an included profile, `author.name` or `author.email`, and environment variables such as `GIT_AUTHOR_NAME`. A branch profile matching `topic/*` covers `topic/one`. Use `topic/**` or `topic/` to include `topic/one/two`.
+
+If another setting would override the requested identity, LovelyGit can refuse the edit before publishing it. Review the named settings first. For complex conditional includes, compare the summary with Git in the selected working tree. Run the following commands in the same environment as LovelyGit.
+
+```sh
+git var GIT_AUTHOR_IDENT
+git config --show-origin --get-all user.name
+git config --show-origin --get-all user.email
+```
+
+These commands can print personal details and local paths. Review the output before sharing it.
+
+## When a save is interrupted
+
+If a commit is in progress, wait until it finishes. If Git reports a lock, check for another active operation before taking any action on the lock file.
+
+LovelyGit prepares the pair in the common Git directory. It checks that the original checkout and config still match before replacing the file. If the drive disconnects, [reconnect that working tree](../README.md#recover-a-missing-repository) and check both fields before retrying. A write may already have finished.
+
+An interrupted operation can leave a private `.lovelygit-identity-*` copy or a `config.lock` in the Git directory. These files can contain the full repository configuration. Keep them private and check for outstanding edits before cleaning up.

@@ -21,6 +21,7 @@ internal static class GitConfigConditionMatcher
         var pattern = condition[(separator + 1)..];
         if (kind.Equals("onbranch", StringComparison.OrdinalIgnoreCase))
         {
+            if (pattern.EndsWith('/')) pattern += "**";
             return branchName is not null && MatchesGlob(pattern, branchName, false);
         }
 
@@ -43,7 +44,7 @@ internal static class GitConfigConditionMatcher
 
         return MatchesGlob(
             Normalize(expanded),
-            Normalize(Path.GetFullPath(gitDirectory)) + "/",
+            Normalize(Path.GetFullPath(gitDirectory)).TrimEnd('/'),
             kind.Equals("gitdir/i", StringComparison.OrdinalIgnoreCase));
     }
 
@@ -53,7 +54,7 @@ internal static class GitConfigConditionMatcher
         string includingConfigPath)
     {
         var expanded = ExpandPath(value, homeDirectory, includingConfigPath);
-        return Path.GetFullPath(expanded);
+        return Path.GetFullPath(expanded, Path.GetDirectoryName(Path.GetFullPath(includingConfigPath))!);
     }
 
     private static string ExpandPath(
@@ -82,8 +83,41 @@ internal static class GitConfigConditionMatcher
         return value;
     }
 
-    private static bool MatchesGlob(string pattern, string value, bool ignoreCase) =>
-        FileSystemName.MatchesSimpleExpression(pattern, value, ignoreCase);
+    private static bool MatchesGlob(string pattern, string value, bool ignoreCase)
+    {
+        // Ordinary wildcards match only one path component. Only a whole
+        // double-star component can consume multiple directories.
+        var parts = pattern.Split('/');
+        var segments = value.Split('/');
+        var part = 0;
+        var segment = 0;
+        var afterStar = -1;
+        var retry = 0;
+        while (segment < segments.Length)
+        {
+            if (part < parts.Length && parts[part] == "**")
+            {
+                afterStar = ++part;
+                retry = segment;
+            }
+            else if (part < parts.Length && MatchesPart(parts[part], segments[segment], ignoreCase))
+            {
+                part++;
+                segment++;
+            }
+            else if (afterStar >= 0)
+            {
+                part = afterStar;
+                segment = ++retry;
+            }
+            else return false;
+        }
+        while (part < parts.Length && parts[part] == "**") part++;
+        return part == parts.Length;
+    }
+
+    private static bool MatchesPart(string pattern, string value, bool ignoreCase) =>
+        pattern.Length == 0 ? value.Length == 0 : FileSystemName.MatchesSimpleExpression(pattern, value, ignoreCase);
 
     private static string Normalize(string value) => value.Replace('\\', '/');
 }

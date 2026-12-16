@@ -7,6 +7,12 @@ namespace ExpressThat.LovelyGit.Services.Git.Configuration;
 internal sealed class NativeGitCommitIdentityReader
 {
     private readonly GitCliService? _gitCliService;
+    private readonly GitIdentityReadOptions? _options;
+
+    internal NativeGitCommitIdentityReader(GitIdentityReadOptions options)
+    {
+        _options = options;
+    }
 
     public NativeGitCommitIdentityReader()
     {
@@ -18,14 +24,15 @@ internal sealed class NativeGitCommitIdentityReader
     }
 
     public async Task<GitCommitIdentity> ReadAsync(
-        string repositoryPath,
-        CancellationToken cancellationToken)
+        GitRepositoryPaths paths,
+        CancellationToken cancellationToken,
+        string? repositoryConfig = null)
     {
         using var trace = LovelyGitTrace.Time("git.identity.read");
         return await ReadAsync(
-            repositoryPath,
-            GitIdentityReadOptions.CreateCurrent(GetWindowsGitRootDirectory()),
-            cancellationToken)
+            paths,
+            _options ?? GitIdentityReadOptions.CreateCurrent(GetWindowsGitRootDirectory()),
+            cancellationToken, repositoryConfig)
             .ConfigureAwait(false);
     }
 
@@ -35,16 +42,25 @@ internal sealed class NativeGitCommitIdentityReader
         CancellationToken cancellationToken)
     {
         GitRepositoryPaths paths;
-        string? branchName;
         using (LovelyGitTrace.Time("git.identity.discovery"))
         {
             paths = await GitRepositoryDiscovery
                 .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
                 .ConfigureAwait(false);
-            branchName = ReadBranchName(paths.WorktreeGitDirectory);
         }
+        return await ReadAsync(paths, options, cancellationToken).ConfigureAwait(false);
+    }
+
+    internal static async Task<GitCommitIdentity> ReadAsync(
+        GitRepositoryPaths paths,
+        GitIdentityReadOptions options,
+        CancellationToken cancellationToken,
+        string? repositoryConfig = null)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var branchName = ReadBranchName(paths.WorktreeGitDirectory);
         var parser = new GitIdentityConfigParser(
-            paths.GitDirectory, branchName, options.HomeDirectory);
+            paths.WorktreeGitDirectory, branchName, options.HomeDirectory);
         var identity = new GitIdentityAccumulator();
 
         foreach (var path in options.SystemConfigPaths)
@@ -62,7 +78,7 @@ internal sealed class NativeGitCommitIdentityReader
         }
 
         var worktreeConfigEnabled = await parser.ReadAsync(
-            Path.Combine(paths.GitDirectory, "config"),
+            repositoryConfig ?? Path.Combine(paths.GitDirectory, "config"),
             GitIdentityValueSource.Repository,
             identity,
             cancellationToken,
@@ -85,18 +101,18 @@ internal sealed class NativeGitCommitIdentityReader
         GitIdentityAccumulator identity)
     {
         ApplyEnvironmentConfiguration(options, identity);
-        var name = options.GetEnvironment("GIT_COMMITTER_NAME") ??
-                   options.GetEnvironment("GIT_AUTHOR_NAME");
-        var email = options.GetEnvironment("GIT_COMMITTER_EMAIL") ??
-                    options.GetEnvironment("GIT_AUTHOR_EMAIL");
+        var author = options.GetEnvironment("GIT_AUTHOR_NAME");
+        var authorEmail = options.GetEnvironment("GIT_AUTHOR_EMAIL");
+        var name = author ?? options.GetEnvironment("GIT_COMMITTER_NAME");
+        var email = authorEmail ?? options.GetEnvironment("GIT_COMMITTER_EMAIL");
         if (!string.IsNullOrWhiteSpace(name))
         {
-            identity.ApplyName(name, GitIdentityValueSource.Environment);
+            identity.ApplyName(name, GitIdentityValueSource.Environment, author != null);
         }
 
         if (!string.IsNullOrWhiteSpace(email))
         {
-            identity.ApplyEmail(email, GitIdentityValueSource.Environment);
+            identity.ApplyEmail(email, GitIdentityValueSource.Environment, authorEmail != null);
         }
     }
 
@@ -138,6 +154,14 @@ internal sealed class NativeGitCommitIdentityReader
             else if (key?.Equals("user.email", StringComparison.OrdinalIgnoreCase) == true)
             {
                 identity.ApplyEmail(value, GitIdentityValueSource.Environment);
+            }
+            else if (key?.Equals("author.name", StringComparison.OrdinalIgnoreCase) == true)
+            {
+                identity.ApplyName(value, GitIdentityValueSource.Environment, author: true);
+            }
+            else if (key?.Equals("author.email", StringComparison.OrdinalIgnoreCase) == true)
+            {
+                identity.ApplyEmail(value, GitIdentityValueSource.Environment, author: true);
             }
         }
     }

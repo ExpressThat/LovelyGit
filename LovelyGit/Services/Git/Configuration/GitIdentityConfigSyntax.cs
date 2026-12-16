@@ -6,6 +6,7 @@ internal enum GitIdentityConfigSection
 {
     Other,
     User,
+    Author,
     Include,
     IncludeIf,
     Extensions,
@@ -16,22 +17,59 @@ internal static class GitIdentityConfigSyntax
     public static bool TryReadSection(
         ReadOnlySpan<char> line,
         out GitIdentityConfigSection section,
-        out string? subsection)
+        out string? subsection,
+        out int consumed)
     {
         section = GitIdentityConfigSection.Other;
         subsection = null;
-        if (line.Length < 3 || line[0] != '[' || line[^1] != ']') return false;
+        consumed = 0;
+        if (line.Length < 3 || line[0] != '[') return false;
+        var close = line.IndexOf(']');
+        if (close > 0 && close != line.Length - 1 && line[..close].Contains('"')) close = FindClose(line);
+        if (close < 2) return false;
+        consumed = close + 1;
 
-        var content = line[1..^1].Trim();
+        var content = line[1..close].Trim();
         var separator = content.IndexOfAny(' ', '\t');
         var name = separator < 0 ? content : content[..separator];
-        section = ParseSection(name);
-        if (section == GitIdentityConfigSection.IncludeIf && separator >= 0)
+        if (separator < 0)
         {
+            section = ParseSection(name);
+        }
+        else if (name.Equals("includeif", StringComparison.OrdinalIgnoreCase))
+        {
+            section = GitIdentityConfigSection.IncludeIf;
             subsection = Unquote(content[(separator + 1)..].Trim());
         }
 
         return true;
+    }
+
+    private static int FindClose(ReadOnlySpan<char> line)
+    {
+        var quoted = false;
+        for (var i = 1; i < line.Length; i++)
+        {
+            if (line[i] == '\\') i++;
+            else if (line[i] == '"') quoted = !quoted;
+            else if (line[i] == ']' && !quoted) return i;
+        }
+        return -1;
+    }
+
+    internal static bool Continues(ReadOnlySpan<char> line, ref bool quoted)
+    {
+        if (!line.EndsWith("\\")) return false;
+        for (var i = 0; i < line.Length; i++)
+        {
+            if (line[i] == '\\')
+            {
+                if (++i == line.Length) return true;
+            }
+            else if (line[i] == '"') quoted = !quoted;
+            else if (!quoted && line[i] is '#' or ';') break;
+        }
+        return false;
     }
 
     public static bool TryReadValue(
@@ -59,15 +97,16 @@ internal static class GitIdentityConfigSyntax
 
     public static string Unquote(ReadOnlySpan<char> value)
     {
-        if (value.Length < 2 || value[0] != '"' || value[^1] != '"')
+        if (!value.ContainsAny('"', '\\'))
         {
             return value.ToString();
         }
 
-        var builder = new StringBuilder(value.Length - 2);
+        var builder = new StringBuilder(value.Length);
         var escaped = false;
-        foreach (var character in value[1..^1])
+        foreach (var character in value)
         {
+            if (!escaped && character == '"') continue;
             if (!escaped && character == '\\')
             {
                 escaped = true;
@@ -86,10 +125,10 @@ internal static class GitIdentityConfigSyntax
     {
         if (name.Equals("user", StringComparison.OrdinalIgnoreCase))
             return GitIdentityConfigSection.User;
+        if (name.Equals("author", StringComparison.OrdinalIgnoreCase))
+            return GitIdentityConfigSection.Author;
         if (name.Equals("include", StringComparison.OrdinalIgnoreCase))
             return GitIdentityConfigSection.Include;
-        if (name.Equals("includeif", StringComparison.OrdinalIgnoreCase))
-            return GitIdentityConfigSection.IncludeIf;
         if (name.Equals("extensions", StringComparison.OrdinalIgnoreCase))
             return GitIdentityConfigSection.Extensions;
         return GitIdentityConfigSection.Other;
@@ -105,8 +144,7 @@ internal static class GitIdentityConfigSyntax
             if (escaped) escaped = false;
             else if (character == '\\') escaped = true;
             else if (character == '"') quoted = !quoted;
-            else if (!quoted && character is '#' or ';' &&
-                     (index == 0 || char.IsWhiteSpace(value[index - 1])))
+            else if (!quoted && character is '#' or ';')
                 return value[..index].TrimEnd();
         }
 

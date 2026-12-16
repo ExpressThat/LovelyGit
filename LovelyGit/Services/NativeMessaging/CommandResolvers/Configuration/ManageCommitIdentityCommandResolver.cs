@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
-using ExpressThat.LovelyGit.Services.Data.Models;
 using ExpressThat.LovelyGit.Services.Data.Repositorys;
 using ExpressThat.LovelyGit.Services.Git.Configuration;
 using ExpressThat.LovelyGit.Services.NativeMessaging.Commands;
@@ -37,22 +36,12 @@ internal sealed class ManageCommitIdentityCommandResolver
 
         try
         {
-            KnownGitRepository repository = await _knownRepositories
-                .FindByIdAsync(command.Arguments.RepositoryId);
-            if (repository == null || string.IsNullOrWhiteSpace(repository.Path))
-            {
-                return Failure(command, "Known repository not found.");
-            }
-
-            var identity = command.Arguments.ClearRepositoryOverride
-                ? await _service.ClearAsync(
-                    repository.Path,
-                    CancellationToken.None).ConfigureAwait(false)
-                : await _service.SaveAsync(
-                    repository.Path,
-                    command.Arguments.Name,
-                    command.Arguments.Email,
-                    CancellationToken.None).ConfigureAwait(false);
+            var args = command.Arguments;
+            var identity = await _knownRepositories.WithVerifiedCheckoutAsync(args.RepositoryId, resolve =>
+                args.ClearRepositoryOverride
+                    ? _service.ClearAsync(resolve, CancellationToken.None)
+                    : _service.SaveAsync(resolve, args.Name, args.Email, CancellationToken.None))
+                .ConfigureAwait(false);
             return new CommandResponse<GitCommitIdentity>
             {
                 CommandUniqueId = command.CommandUniqueId,

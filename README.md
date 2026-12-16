@@ -8,7 +8,7 @@ LovelyGit is a desktop Git client for Windows, macOS and Linux. Start with the c
 
 - Open an existing working tree, clone a remote, or initialize a new repository. Switch between projects with the tab bar.
 - Search history with **Ctrl+F** or open the command palette with **Ctrl+K**. Inspect merge parents, file history, blame and side-by-side diffs.
-- Stage files, hunks or individual lines. Commit, amend, stash, compare branches and resolve conflicts in the same workspace.
+- Stage files, hunks or individual lines. [Check your commit identity](docs/commit-identity.md), commit, amend, stash, compare branches and resolve conflicts in the same workspace.
 - Manage worktrees, interactive rebases, remotes, tags, submodules, [sparse checkout](docs/sparse-checkout.md) and Git LFS.
 
 ### Switch repositories from the keyboard

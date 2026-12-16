@@ -1,3 +1,4 @@
+using System.Text;
 using ExpressThat.LovelyGit.Services.Diagnostics;
 using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 
@@ -37,9 +38,11 @@ internal sealed class GitIdentityConfigParser
         CancellationToken cancellationToken,
         bool detectWorktreeConfig)
     {
-        if (depth >= MaximumIncludeDepth || !File.Exists(path)) return false;
+        if (depth >= MaximumIncludeDepth) return false;
+        var file = new FileInfo(path);
+        if (!file.Exists) return false;
 
-        var fullPath = Path.GetFullPath(path);
+        var fullPath = file.FullName;
         if (!_activeIncludes.Add(fullPath)) return false;
 
         try
@@ -48,11 +51,11 @@ internal sealed class GitIdentityConfigParser
                 "git.identity.config", $"{source} {Path.GetFileName(fullPath)}");
             var state = new ConfigFileState(
                 this, fullPath, detectWorktreeConfig);
-            await PooledTextLineReader.ReadAsync(
-                fullPath,
-                state,
-                static (line, fileState) => fileState.ProcessLine(line),
-                cancellationToken).ConfigureAwait(false);
+            static void Process(ReadOnlySpan<char> line, ConfigFileState fileState) => fileState.ProcessLine(line);
+            var read = file.Length >= 64 * 1024
+                ? PooledTextLineReader.ReadOnWorkerAsync(fullPath, state, Process, cancellationToken)
+                : PooledTextLineReader.ReadAsync(fullPath, state, Process, cancellationToken);
+            await read.ConfigureAwait(false);
             await ApplyOperationsAsync(
                 state.Operations, source, identity, depth, cancellationToken)
                 .ConfigureAwait(false);
@@ -76,10 +79,10 @@ internal sealed class GitIdentityConfigParser
             switch (operation.Kind)
             {
                 case ConfigOperationKind.Name:
-                    identity.ApplyName(operation.Value, source);
+                    identity.ApplyName(operation.Value, source, operation.Author);
                     break;
                 case ConfigOperationKind.Email:
-                    identity.ApplyEmail(operation.Value, source);
+                    identity.ApplyEmail(operation.Value, source, operation.Author);
                     break;
                 case ConfigOperationKind.Include:
                     await ReadAsync(
@@ -98,7 +101,8 @@ internal sealed class GitIdentityConfigParser
         private readonly bool _detectWorktreeConfig;
         private GitIdentityConfigSection _section;
         private string? _subsection;
-        private bool _worktreeConfigObserved;
+        private StringBuilder? _continuation;
+        private bool _quoted;
 
         public ConfigFileState(
             GitIdentityConfigParser parser,
@@ -115,23 +119,43 @@ internal sealed class GitIdentityConfigParser
 
         public void ProcessLine(ReadOnlySpan<char> rawLine)
         {
-            var line = rawLine.Trim();
+            if (!rawLine.IsEmpty && rawLine[^1] == '\\' && GitIdentityConfigSyntax.Continues(rawLine, ref _quoted))
+            {
+                (_continuation ??= new StringBuilder()).Append(rawLine[..^1]);
+                return;
+            }
+            _quoted = false;
+            if (_continuation != null)
+            {
+                _continuation.Append(rawLine);
+                rawLine = _continuation.ToString();
+                _continuation = null;
+            }
+            var line = rawLine.TrimStart();
             if (line.IsEmpty || line[0] is '#' or ';') return;
-            if (GitIdentityConfigSyntax.TryReadSection(
-                    line, out var section, out var subsection))
+            if (line[0] != '[' && _section == GitIdentityConfigSection.Other) return;
+            if (line[0] == '[' && GitIdentityConfigSyntax.TryReadSection(
+                    line, out var section, out var subsection, out var consumed))
             {
                 _section = section;
                 _subsection = subsection;
-                return;
+                line = line[consumed..].TrimStart();
+                if (line.IsEmpty || line[0] is '#' or ';') return;
             }
 
+            if (_detectWorktreeConfig && _section == GitIdentityConfigSection.Extensions &&
+                line.TrimEnd().Equals("worktreeconfig", StringComparison.OrdinalIgnoreCase))
+            {
+                WorktreeConfigEnabled = true;
+                return;
+            }
             if (_section == GitIdentityConfigSection.Other ||
                 !GitIdentityConfigSyntax.TryReadValue(line, out var key, out var value))
             {
                 return;
             }
 
-            if (_section == GitIdentityConfigSection.User)
+            if (_section is GitIdentityConfigSection.User or GitIdentityConfigSection.Author)
             {
                 AddIdentity(key, value);
             }
@@ -141,11 +165,10 @@ internal sealed class GitIdentityConfigParser
                     GitIdentityConfigSyntax.Unquote(value), _parser._homeDirectory, _path);
                 Operations.Add(new(ConfigOperationKind.Include, includePath));
             }
-            else if (_detectWorktreeConfig && !_worktreeConfigObserved &&
+            else if (_detectWorktreeConfig &&
                      _section == GitIdentityConfigSection.Extensions &&
                      key.Equals("worktreeconfig", StringComparison.OrdinalIgnoreCase))
             {
-                _worktreeConfigObserved = true;
                 WorktreeConfigEnabled = GitIdentityConfigSyntax.IsEnabled(value);
             }
         }
@@ -159,7 +182,8 @@ internal sealed class GitIdentityConfigParser
                     : ConfigOperationKind.None;
             if (kind != ConfigOperationKind.None)
             {
-                Operations.Add(new(kind, GitIdentityConfigSyntax.Unquote(value)));
+                Operations.Add(new(kind, GitIdentityConfigSyntax.Unquote(value),
+                    _section == GitIdentityConfigSection.Author));
             }
         }
 
@@ -175,7 +199,7 @@ internal sealed class GitIdentityConfigParser
         }
     }
 
-    private readonly record struct ConfigOperation(ConfigOperationKind Kind, string Value);
+    private readonly record struct ConfigOperation(ConfigOperationKind Kind, string Value, bool Author = false);
 
     private enum ConfigOperationKind
     {

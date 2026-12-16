@@ -215,12 +215,17 @@ internal sealed class TestIdentityRepository : IDisposable
         [GlobalConfigPath],
         environment ?? new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase));
 
-    public static TestIdentityRepository Create()
+    public static TestIdentityRepository Create(bool withGit = false)
     {
         var root = Directory.CreateTempSubdirectory("lovelygit-identity-reader-");
         var repository = new TestIdentityRepository(root);
-        Directory.CreateDirectory(repository.GitDirectory);
         Directory.CreateDirectory(repository.HomePath);
+        if (withGit)
+        {
+            InitializedRepositoryTemplate.CopyInto(Directory.CreateDirectory(repository.Path));
+            return repository;
+        }
+        Directory.CreateDirectory(repository.GitDirectory);
         File.WriteAllText(
             System.IO.Path.Combine(repository.GitDirectory, "config"),
             "[core]\n\trepositoryformatversion = 0\n");
