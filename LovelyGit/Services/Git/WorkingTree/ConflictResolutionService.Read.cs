@@ -1,7 +1,6 @@
 using ExpressThat.LovelyGit.Services.Git.CommitGraph.Models;
 using ExpressThat.LovelyGit.Services.Git.Diffing;
 using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
-using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser.Refs;
 using ExpressThat.LovelyGit.Services.Git.WorkingTree.Models;
 
 namespace ExpressThat.LovelyGit.Services.Git.WorkingTree;
@@ -88,11 +87,8 @@ internal sealed partial class ConflictResolutionService
         }
 
         using var objectStore = new GitObjectStore(repositoryPaths.GitDirectory, objectFormat);
-        var headTask = GitHeadReader.ReadAsync(
-            repositoryPaths.WorktreeGitDirectory,
-            repositoryPaths.GitDirectory,
-            objectFormat,
-            cancellationToken);
+        var headTask = CreateCurrentSourceAsync(
+            repositoryPaths, objectFormat, entries.GetValueOrDefault(2), cancellationToken);
         var baseTask = ReadVersionAsync(
             objectStore, entries.GetValueOrDefault(1), cancellationToken);
         var oursTask = ReadVersionAsync(
@@ -105,16 +101,15 @@ internal sealed partial class ConflictResolutionService
             objectFormat,
             entries.GetValueOrDefault(3),
             cancellationToken);
-        await Task.WhenAll(baseTask, oursTask, theirsTask, incomingSourceTask)
+        await Task.WhenAll(baseTask, oursTask, theirsTask, headTask, incomingSourceTask)
             .ConfigureAwait(false);
         var baseVersion = await baseTask.ConfigureAwait(false);
         var ours = await oursTask.ConfigureAwait(false);
         var theirs = await theirsTask.ConfigureAwait(false);
         var result = CreateWorktreeVersion(resultSnapshot);
         readTrace.Mark("read-versions");
-        var currentSource = CreateCurrentSource(
-            await headTask.ConfigureAwait(false), entries.GetValueOrDefault(2));
-        var incomingSource = await incomingSourceTask.ConfigureAwait(false);
+        var (currentSource, currentCacheable) = await headTask.ConfigureAwait(false);
+        var (incomingSource, incomingCacheable) = await incomingSourceTask.ConfigureAwait(false);
         readTrace.Mark("source-metadata");
         var canBuildTextMerge = baseVersion.Text != null &&
             ours.Text != null &&
@@ -161,6 +156,7 @@ internal sealed partial class ConflictResolutionService
         readTrace.Mark("compact-comparisons");
         ConflictTextPayloadBuilder.Compact(response);
         readTrace.Mark("compact-text");
+        if (!currentCacheable || !incomingCacheable) return response;
         _responseCache.Set(
             repositoryPath,
             path,

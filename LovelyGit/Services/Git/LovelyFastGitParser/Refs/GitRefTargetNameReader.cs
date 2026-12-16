@@ -11,16 +11,33 @@ internal static class GitRefTargetNameReader
         GitObjectId target,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (target.ObjectFormat != objectFormat) return null;
         var local = await FindLooseAsync(
                 Path.Combine(gitDirectory, "refs", "heads"),
                 objectFormat,
                 target,
                 cancellationToken)
             .ConfigureAwait(false);
-        if (local != null)
+        // Packing a branch must not change its priority. A packed local
+        // beats any remote, so we can often skip the entire remote directory.
+        var packed = new PackedMatches(gitDirectory, target.Value, local);
+        var path = Path.Combine(gitDirectory, "packed-refs");
+        if (File.Exists(path))
         {
-            return local;
+            try
+            {
+                await PooledTextLineReader.ReadOnWorkerAsync(
+                    path, packed, static (line, matches) => matches.Consider(line), cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (FileNotFoundException)
+            {
+                // Concurrent ref maintenance removed the packed file before open.
+            }
         }
+        cancellationToken.ThrowIfCancellationRequested();
+        if (packed.Local != null) return packed.Local;
 
         var remote = await FindLooseAsync(
                 Path.Combine(gitDirectory, "refs", "remotes"),
@@ -28,13 +45,9 @@ internal static class GitRefTargetNameReader
                 target,
                 cancellationToken)
             .ConfigureAwait(false);
-        if (remote != null)
-        {
-            return remote;
-        }
-
-        return await FindPackedAsync(
-            gitDirectory, objectFormat, target, cancellationToken).ConfigureAwait(false);
+        return remote == null || (packed.Remote != null && string.CompareOrdinal(packed.Remote, remote) < 0)
+            ? packed.Remote
+            : remote;
     }
 
     private static async Task<string?> FindLooseAsync(
@@ -51,125 +64,84 @@ internal static class GitRefTargetNameReader
 
         var paths = Directory.GetFiles(directory, "*", SearchOption.AllDirectories);
         cancellationToken.ThrowIfCancellationRequested();
+        string? match = null;
         if (paths.Length < ParallelReadThreshold)
         {
-            return FindLooseSequential(directory, paths, objectFormat, target, cancellationToken);
+            foreach (var path in paths)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var name = MatchingName(directory, path, objectFormat, target);
+                if (name != null && (match == null || string.CompareOrdinal(name, match) < 0))
+                    match = name;
+            }
+            return match;
         }
 
-        string? match = null;
         var matchLock = new object();
         var options = new ParallelOptions
         {
             CancellationToken = cancellationToken,
             MaxDegreeOfParallelism = MaximumConcurrentReads,
         };
-        await Task.Run(
-                () => Parallel.For(0, paths.Length, options, index =>
+        await Parallel.ForAsync(0, paths.Length, options, (index, _) =>
+        {
+            var name = MatchingName(directory, paths[index], objectFormat, target);
+            if (name != null)
+            {
+                lock (matchLock)
                 {
-                    var path = paths[index];
-                    if (!GitLooseRefReader.TryReadObjectId(path, objectFormat, out var candidate) ||
-                        candidate != target)
-                    {
-                        return;
-                    }
-
-                    var candidateName = RelativeRefName(directory, path);
-                    lock (matchLock)
-                    {
-                        if (match == null || string.CompareOrdinal(candidateName, match) < 0)
-                        {
-                            match = candidateName;
-                        }
-                    }
-                }),
-                cancellationToken)
-            .ConfigureAwait(false);
+                    if (match == null || string.CompareOrdinal(name, match) < 0) match = name;
+                }
+            }
+            return ValueTask.CompletedTask;
+        }).ConfigureAwait(false);
         return match;
     }
 
-    private static string? FindLooseSequential(
-        string directory,
-        IEnumerable<string> paths,
-        GitObjectFormat objectFormat,
-        GitObjectId target,
-        CancellationToken cancellationToken)
+    private static string? MatchingName(
+        string directory, string path, GitObjectFormat format, GitObjectId target)
     {
-        string? match = null;
-        foreach (var path in paths)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (GitLooseRefReader.TryReadObjectId(path, objectFormat, out var candidate) &&
-                candidate == target)
-            {
-                var candidateName = RelativeRefName(directory, path);
-                if (match == null || string.CompareOrdinal(candidateName, match) < 0)
-                {
-                    match = candidateName;
-                }
-            }
-        }
-
-        return match;
+        if (path.EndsWith(".lock", StringComparison.Ordinal) ||
+            !GitLooseRefReader.TryReadObjectId(path, format, out var candidate) ||
+            candidate != target) return null;
+        var name = Path.GetRelativePath(directory, path).Replace(Path.DirectorySeparatorChar, '/');
+        return RepositoryRootCheck.IsValidRefName("refs/" + name) ? name : null;
     }
 
-    private static string RelativeRefName(string directory, string path) =>
-        Path.GetRelativePath(directory, path).Replace('\\', '/');
-
-    private static async Task<string?> FindPackedAsync(
-        string gitDirectory,
-        GitObjectFormat objectFormat,
-        GitObjectId target,
-        CancellationToken cancellationToken)
+    private sealed class PackedMatches(string gitDirectory, string target, string? local)
     {
-        var path = Path.Combine(gitDirectory, "packed-refs");
-        if (!File.Exists(path))
+        private const string Heads = "refs/heads/";
+        private const string Remotes = "refs/remotes/";
+        public string? Local { get; private set; } = local;
+        public string? Remote { get; private set; }
+
+        public void Consider(ReadOnlySpan<char> line)
         {
-            return null;
-        }
+            // Compare the hex field in place. Construct neither an object ID
+            // nor a name for the other commits in a large packed-refs file.
+            if (line.Length <= target.Length || line[target.Length] != ' ' ||
+                !line[..target.Length].Equals(target, StringComparison.OrdinalIgnoreCase)) return;
 
-        string? localMatch = null;
-        string? remoteMatch = null;
-        await foreach (var rawLine in File.ReadLinesAsync(path, cancellationToken).ConfigureAwait(false))
-        {
-            var line = rawLine.AsSpan();
-            var separator = line.IndexOf(' ');
-            if (separator <= 0 ||
-                !GitObjectId.TryParse(line[..separator], objectFormat, out var candidate) ||
-                candidate != target)
+            var fullName = line[(target.Length + 1)..];
+            if (fullName.StartsWith(Heads, StringComparison.Ordinal))
             {
-                continue;
+                Local = Choose(fullName, Heads.Length, Local);
             }
-
-            var fullName = line[(separator + 1)..];
-            var kind = fullName.StartsWith("refs/heads/", StringComparison.Ordinal)
-                ? GitRefKind.Head
-                : fullName.StartsWith("refs/remotes/", StringComparison.Ordinal)
-                    ? GitRefKind.Remote
-                    : GitRefKind.Other;
-            if (kind == GitRefKind.Other || HasLooseOverride(gitDirectory, fullName))
+            else if (Local == null && fullName.StartsWith(Remotes, StringComparison.Ordinal))
             {
-                continue;
-            }
-
-            var displayName = GitRefReader.GetDisplayRefName(fullName.ToString(), kind);
-            if (kind == GitRefKind.Head)
-            {
-                if (localMatch == null || string.CompareOrdinal(displayName, localMatch) < 0)
-                {
-                    localMatch = displayName;
-                }
-            }
-            else if (remoteMatch == null || string.CompareOrdinal(displayName, remoteMatch) < 0)
-            {
-                remoteMatch = displayName;
+                Remote = Choose(fullName, Remotes.Length, Remote);
             }
         }
 
-        return localMatch ?? remoteMatch;
+        private string? Choose(ReadOnlySpan<char> fullName, int prefixLength, string? current)
+        {
+            var name = fullName[prefixLength..];
+            if (current != null && name.SequenceCompareTo(current) >= 0) return current;
+            if (!RepositoryRootCheck.IsValidRefName(fullName)) return current;
+
+            // A newer loose file wins even when it points at a different commit.
+            var path = Path.Combine(gitDirectory, fullName.ToString());
+            return File.Exists(path) ? current : name.ToString();
+        }
     }
-
-    private static bool HasLooseOverride(string gitDirectory, ReadOnlySpan<char> fullName) =>
-        File.Exists(Path.Combine(
-            gitDirectory,
-            fullName.ToString().Replace('/', Path.DirectorySeparatorChar)));
 }

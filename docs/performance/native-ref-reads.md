@@ -61,3 +61,17 @@ The first implementation allocated 1,832,960 bytes for five warm checks. Returni
 | Resume with retained candidate IDs | 8.67 ms | 138,288 bytes |
 
 The quick scan keeps at most 100 object IDs and sort priorities. It constructs display results only for requested rows. Reading the next header must succeed before the scan removes that commit from its queue. Separate tests cover retrying a missing parent, changing scope, shrinking the limit and ordering 120 equal-date matches by hash. A changed repository or query still forces a fresh search.
+
+## Incoming conflict branches
+
+**Keep conflicts readable and rank incoming branches across loose and packed refs** follows `c4efe90e`.
+
+A merge conflict stores the incoming object ID. Several branches may name that commit. The old lookup chose the first storage group with a match, so packing local branches could change the displayed source to a remote branch. The reader now ranks local branches before remotes, then uses ordinal name order across both stores. A loose override still wins for the same full ref. A temporary lock or malformed ref cannot supply a label.
+
+The Windows Debug fixture `IncomingBranchLookupDoesNotMaterializeUnrelatedPackedRecords` reads 20,000 unrelated packed heads and one matching Unicode branch. After one warm-up, the old lookup took 33.79 ms and allocated 6,640,160 bytes. The focused final run took 3.12 ms and allocated 66,288 bytes. Counts are process-wide. The test enforces a 500,000-byte ceiling and checks the selected name.
+
+The pooled line reader compares object IDs in place. It checks for a loose override only when a packed name would outrank the best match so far. Lines split between blocks can still allocate. A matching loose local now requires checking packed candidates too, but a local match skips loose remote enumeration. No new Git process or persistent index is involved.
+
+An unreadable ref can leave the branch label unavailable. The conflict view retains the versions, hunks and incoming commit ID. A failed lookup bypasses the response cache, so a later read can recover the name at the cost of rebuilding the comparisons. Tests hold exclusive locks on loose and packed refs during a real merge conflict, release them and verify the recovered metadata and unchanged worktree, index and merge target.
+
+In two complete runs the packed fixture measured 3.11 / 3.14 ms and 66,288 bytes each. The existing 20,000-line conflict with 1,500 loose refs took 40.82 / 42.93 ms for three label reads, compared with 42.29 / 41.94 ms before. Initial conflict reads took 75.37 / 71.44 ms and manual saves took 113.44 / 111.40 ms. These results show the improvement on packed refs. The loose-ref timing differences are small enough to be run-to-run variation.
