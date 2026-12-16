@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommitDetailsResponse } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
+import { deferred } from "@/test/remoteSync";
 import {
 	clearCommitDetailsCache,
 	getCachedCommitDetails,
 	loadCommitDetails,
 } from "./commitDetailsCache";
+import { invalidateRepositoryView } from "./invalidateRepositoryView";
 
 vi.mock("@/lib/commands", () => ({ sendRequestWithResponse: vi.fn() }));
 
@@ -45,6 +47,43 @@ describe("commitDetailsCache", () => {
 		expect(getCachedCommitDetails("repo", "hash", 1)).toBe(value);
 		expect(getCachedCommitDetails("other", "hash", 1)).toBeUndefined();
 		expect(getCachedCommitDetails("repo", "hash", 0)).toBeUndefined();
+	});
+
+	it("retires only the disconnected checkout, including pending details", async () => {
+		const old = details(101);
+		const current = details(2);
+		const stale = deferred<CommitDetailsResponse>();
+		send
+			.mockResolvedValueOnce(old)
+			.mockResolvedValueOnce(current)
+			.mockReturnValueOnce(stale.promise)
+			.mockResolvedValue(current);
+		await loadCommitDetails("repo", "a", 1);
+		await loadCommitDetails("repo-2", "a", 1);
+		const pending = loadCommitDetails("repo", "b", 0);
+		invalidateRepositoryView("repo");
+		expect(getCachedCommitDetails("repo", "a", 1)).toBeUndefined();
+		expect(getCachedCommitDetails("repo-2", "a", 1)).toBe(current);
+		const replacement = loadCommitDetails("repo", "b", 0);
+		stale.resolve(old);
+		await expect(pending).rejects.toThrow(/repository changed/i);
+		await expect(replacement).resolves.toBe(current);
+		expect(getCachedCommitDetails("repo", "b", 0)).toBe(current);
+		expect(send).toHaveBeenCalledTimes(4);
+	});
+
+	it("does not keep metadata-only fallback after missing objects return", async () => {
+		const partial = {
+			...details(1),
+			hasUnavailableObjects: true,
+			hasLineStats: false,
+		};
+		const complete = details(2);
+		send.mockResolvedValueOnce(partial).mockResolvedValueOnce(complete);
+		await expect(loadCommitDetails("repo", "hash", 0)).resolves.toBe(partial);
+		expect(getCachedCommitDetails("repo", "hash", 0)).toBeUndefined();
+		await expect(loadCommitDetails("repo", "hash", 0)).resolves.toBe(complete);
+		expect(getCachedCommitDetails("repo", "hash", 0)).toBe(complete);
 	});
 
 	it("retains one oversized response for instant selection", async () => {
@@ -92,6 +131,7 @@ function details(fileCount: number): CommitDetailsResponse {
 		email: "ada@example.test",
 		hash: "a".repeat(40),
 		hasLineStats: true,
+		hasUnavailableObjects: false,
 		message: "Commit",
 		parents: [],
 		signatureKind: "None",

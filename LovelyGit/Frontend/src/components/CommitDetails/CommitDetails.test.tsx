@@ -14,6 +14,58 @@ vi.mock("./useCommitDetailsRefs", () => ({
 }));
 
 describe("CommitDetails", () => {
+	it("retains file access while line totals are unavailable and lets the user retry", async () => {
+		const user = userEvent.setup();
+		const retry = vi.fn();
+		const partial = {
+			...details(),
+			hasLineStats: false,
+			hasUnavailableObjects: true,
+			changedFiles: [
+				{
+					path: "chart.txt",
+					status: "Modified",
+					oldPath: null,
+					isBinary: false,
+					additions: 0,
+					deletions: 0,
+				},
+			],
+		};
+		const state = {
+			details: partial,
+			status: "loaded",
+			comparisonParentIndex: 0,
+			isRefreshing: false,
+			refreshError: null,
+		};
+		useCommitDetails.mockReturnValue({ retry, state });
+		const select = vi.fn();
+		const view = render(detailsElement(0, select));
+		expect(screen.getByRole("alert")).toHaveTextContent(/Git objects/);
+		expect(screen.getByRole("button", { name: /chart.txt/ })).toBeEnabled();
+		expect(screen.queryByText("Deferred")).toBeNull();
+		expect(screen.queryByText("+0")).toBeNull();
+		await user.click(screen.getByRole("button", { name: /chart.txt/ }));
+		const file = partial.changedFiles[0];
+		expect(select).toHaveBeenCalledWith({ ...file, hasLineStats: false });
+		expect(file).not.toHaveProperty("hasLineStats");
+		await user.click(screen.getByRole("button", { name: "Retry" }));
+		expect(retry).toHaveBeenCalledOnce();
+		useCommitDetails.mockReturnValue({
+			retry,
+			state: { ...state, isRefreshing: true },
+		});
+		view.rerender(detailsElement());
+		expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+		expect(screen.getByRole("status")).toHaveTextContent(
+			"Checking file contents",
+		);
+		useCommitDetails.mockReturnValue({ retry, state: { ...state } });
+		view.rerender(detailsElement());
+		expect(screen.getByRole("button", { name: "Retry" })).toHaveFocus();
+	});
+
 	it("announces the initial loading state without exposing skeletons", () => {
 		useCommitDetails.mockReturnValue({
 			retry: vi.fn(),
@@ -156,14 +208,14 @@ function renderDetails(parentIndex = 0) {
 	return render(detailsElement(parentIndex));
 }
 
-function detailsElement(parentIndex = 0) {
+function detailsElement(parentIndex = 0, onSelectFile = vi.fn()) {
 	return (
 		<CommitDetails
 			commitHash={"a".repeat(40)}
 			onOpenFileBlame={vi.fn()}
 			onOpenFileHistory={vi.fn()}
 			onParentIndexChange={vi.fn()}
-			onSelectFile={vi.fn()}
+			onSelectFile={onSelectFile}
 			parentIndex={parentIndex}
 			repositoryId="repo"
 		/>
@@ -179,6 +231,7 @@ function details(parents: string[] = []): CommitDetailsResponse {
 		email: "ada@example.test",
 		hash: "a".repeat(40),
 		hasLineStats: true,
+		hasUnavailableObjects: false,
 		message: "Recovered commit",
 		parents,
 		signatureKind: "None",

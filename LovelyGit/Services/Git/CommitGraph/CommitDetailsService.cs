@@ -95,8 +95,11 @@ internal sealed partial class CommitDetailsService
             {
                 var details = await BuildAsync(source, commitId, 0, token).ConfigureAwait(false);
                 await source.VerifyAsync(token).ConfigureAwait(false);
-                await PersistOrQueueAsync(repositoryId, key.Hash, details, waitForPersistence, token)
-                    .ConfigureAwait(false);
+                if (!details.HasUnavailableObjects)
+                {
+                    await PersistOrQueueAsync(repositoryId, key.Hash, details, waitForPersistence, token)
+                        .ConfigureAwait(false);
+                }
                 token.ThrowIfCancellationRequested();
                 result = details;
             }

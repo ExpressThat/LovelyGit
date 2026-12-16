@@ -1,9 +1,11 @@
 import type { CommitDetailsResponse } from "@/generated/types";
 import { sendRequestWithResponse } from "@/lib/commands";
+import { PendingCommitReads } from "./pendingCommitReads";
 
+const pending = new PendingCommitReads<CommitDetailsResponse>();
 const MAX_CACHED_DETAILS = 8;
 const MAX_CACHED_CHANGED_FILES = 100;
-const entries = new Map<string, CacheEntry>();
+const entries = new Map<string, CommitDetailsResponse>();
 let oversizedKey: string | null = null;
 
 export function loadCommitDetails(
@@ -13,30 +15,23 @@ export function loadCommitDetails(
 ) {
 	const key = cacheKey(repositoryId, commitHash, parentIndex);
 	const cached = entries.get(key);
-	if (cached?.response) return Promise.resolve(cached.response);
-	if (cached?.pending) return cached.pending;
-
-	const entry: CacheEntry = {};
-	const pending = sendRequestWithResponse({
-		commandType: "GetCommitDetails",
-		arguments: { commitHash, parentIndex, repositoryId },
-	})
-		.then((response) => {
-			if (entries.get(key) !== entry) return response;
+	if (cached) return Promise.resolve(cached);
+	return pending.read(
+		key,
+		() =>
+			sendRequestWithResponse({
+				commandType: "GetCommitDetails",
+				arguments: { commitHash, parentIndex, repositoryId },
+			}),
+		(response) => {
+			if (response.hasUnavailableObjects) return;
 			if (response.changedFiles.length > MAX_CACHED_CHANGED_FILES) {
 				if (oversizedKey && oversizedKey !== key) deleteEntry(oversizedKey);
 				oversizedKey = key;
 			}
-			setEntry(key, { response });
-			return response;
-		})
-		.catch((error: unknown) => {
-			if (entries.get(key) === entry) entries.delete(key);
-			throw error;
-		});
-	entry.pending = pending;
-	setEntry(key, entry);
-	return pending;
+			setEntry(key, response);
+		},
+	);
 }
 
 export function getCachedCommitDetails(
@@ -44,7 +39,7 @@ export function getCachedCommitDetails(
 	commitHash: string,
 	parentIndex: number,
 ) {
-	return entries.get(cacheKey(repositoryId, commitHash, parentIndex))?.response;
+	return entries.get(cacheKey(repositoryId, commitHash, parentIndex));
 }
 
 export async function prefetchCommitDetails(
@@ -58,12 +53,21 @@ export async function prefetchCommitDetails(
 	}
 }
 
+export function invalidateCommitDetails(repositoryId: string) {
+	pending.invalidate(repositoryId);
+	const prefix = `${repositoryId}\0`;
+	for (const key of entries.keys()) {
+		if (key.startsWith(prefix)) deleteEntry(key);
+	}
+}
+
 export function clearCommitDetailsCache() {
+	pending.clear();
 	entries.clear();
 	oversizedKey = null;
 }
 
-function setEntry(key: string, entry: CacheEntry) {
+function setEntry(key: string, entry: CommitDetailsResponse) {
 	entries.delete(key);
 	entries.set(key, entry);
 	while (entries.size > MAX_CACHED_DETAILS) {
@@ -83,10 +87,5 @@ function cacheKey(
 	commitHash: string,
 	parentIndex: number,
 ) {
-	return `${repositoryId}:${commitHash}:${parentIndex}`;
+	return `${repositoryId}\0${commitHash}:${parentIndex}`;
 }
-
-type CacheEntry = {
-	pending?: Promise<CommitDetailsResponse>;
-	response?: CommitDetailsResponse;
-};

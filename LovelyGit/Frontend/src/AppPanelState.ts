@@ -3,12 +3,16 @@ import type {
 	WorkingTreeChangedFile,
 } from "./generated/types";
 
+export type CommitFileSelection = CommitChangedFile & {
+	hasLineStats?: boolean;
+};
+
 export type DetailsPanelState =
 	| {
 			commitHash: string;
 			kind: "commit";
 			parentIndex?: number;
-			selectedFile?: CommitChangedFile;
+			selectedFile?: CommitFileSelection;
 	  }
 	| {
 			kind: "workingChanges";
@@ -23,7 +27,7 @@ export type CommitDetailsPanelState = Extract<
 export function commitDetailsPanel(
 	commitHash: string,
 	parentIndex?: number,
-	selectedFile?: CommitChangedFile,
+	selectedFile?: CommitFileSelection,
 ): CommitDetailsPanelState {
 	return { commitHash, kind: "commit", parentIndex, selectedFile };
 }

@@ -64,5 +64,6 @@ function createDetails(
 		subject: "",
 		...overrides,
 		hasLineStats: overrides.hasLineStats ?? true,
+		hasUnavailableObjects: overrides.hasUnavailableObjects ?? false,
 	};
 }

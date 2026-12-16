@@ -31,7 +31,7 @@ export function LoadingDiff() {
 		<div aria-label="Loading file diff" className="space-y-2 p-4" role="status">
 			{LOADING_DIFF_ROWS.map((row) => (
 				<div
-					className="h-5 animate-pulse rounded bg-muted"
+					className="h-5 rounded bg-muted motion-safe:animate-pulse"
 					key={row.id}
 					style={{ width: `${row.width}%` }}
 				/>

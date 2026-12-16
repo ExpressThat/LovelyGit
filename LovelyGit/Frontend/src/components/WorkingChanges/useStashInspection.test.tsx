@@ -133,6 +133,7 @@ function details(
 		email: "test@example.com",
 		hash,
 		hasLineStats: true,
+		hasUnavailableObjects: false,
 		message: "stash",
 		parents,
 		signatureKind: "None",

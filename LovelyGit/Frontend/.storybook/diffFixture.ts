@@ -4,6 +4,7 @@ import type {
 } from "@/lib/nativeMessaging/types";
 import { deferred } from "@/test/remoteSync";
 import { addition, diff } from "@/test/workingDiff";
+import { commit } from "../stories/fixtures/commit";
 
 export const compact = diff({
 	compactLineCount: 2,
@@ -43,6 +44,20 @@ export function diffRequest(
 	command: NativeMessageTypesWithRequest,
 	body: unknown,
 ) {
+	if (command === "GetCommitDetails") {
+		const { repositoryId } = body as NativeRequestBodies["GetCommitDetails"];
+		const session = sessions.get(repositoryId);
+		if (repositoryId === "history-partial" && session && !session.failed) {
+			session.failed = true;
+			return Promise.resolve({
+				...commit,
+				hasUnavailableObjects: true,
+				hasLineStats: false,
+			});
+		}
+	}
+	if (command === "GetCommitFileDiff")
+		return commitDiff(body as NativeRequestBodies["GetCommitFileDiff"]);
 	if (!commands.has(command)) return;
 	return run(command, body);
 }
@@ -81,5 +96,27 @@ async function run(command: string, body: unknown) {
 		lines: session.moves
 			? [addition(2, "East pier")]
 			: [addition(1, "West pier"), addition(2, "East pier")],
+	});
+}
+
+async function commitDiff(args: NativeRequestBodies["GetCommitFileDiff"]) {
+	const { repositoryId: id, commitHash, path, viewMode } = args;
+	const session = sessions.get(id);
+	if (!session) throw new Error("No isolated commit diff fixture.");
+	if (id === "history-loading") await session.gate.promise;
+	if (id === "history-retry" && !session.failed) {
+		session.failed = true;
+		throw new Error(
+			`Cannot read archive/${"coastline-".repeat(10)}map.txt. Reconnect the drive and retry.`,
+		);
+	}
+	const identity = { commitHash, path, viewMode };
+	if (id === "history-binary") return diff({ ...identity, isBinary: true });
+	if (id === "history-rename")
+		return diff({ ...identity, status: "Renamed", hasDifferences: false });
+	return diff({
+		...identity,
+		status: "Added",
+		lines: [addition(1, "West pier"), addition(2, "East pier")],
 	});
 }

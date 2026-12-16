@@ -168,6 +168,7 @@ function details(): CommitDetailsResponse {
 		email: "ada@example.test",
 		hash: "a".repeat(40),
 		hasLineStats: true,
+		hasUnavailableObjects: false,
 		message: "Recovered commit",
 		parents: [],
 		signatureKind: "None",

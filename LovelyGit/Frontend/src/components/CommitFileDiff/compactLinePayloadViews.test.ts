@@ -19,7 +19,7 @@ describe("compact line view projection", () => {
 			viewMode: "Combined",
 		} as CommitFileDiffResponse;
 		clearCommitFileDiffCache();
-		cacheCommitFileDiffViews("combined", "side-by-side", combined);
+		cacheCommitFileDiffViews("combined", () => "side-by-side", combined);
 		const sideBySide = getCachedCommitFileDiff("side-by-side");
 		expect(sideBySide).toBeDefined();
 		const NativeDecompressionStream = globalThis.DecompressionStream;

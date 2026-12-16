@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
+import type { CommitFileSelection } from "@/AppPanelState";
 import type { CommitChangedFile } from "@/generated/types";
 import { CommitDetailsChangedFilesList } from "./CommitDetailsChangedFilesList";
 import { CommitDetailsError } from "./CommitDetailsError";
@@ -24,7 +25,7 @@ export function CommitDetails({
 	onOpenFileBlame: (file: CommitChangedFile) => void;
 	onOpenFileHistory: (file: CommitChangedFile) => void;
 	onParentIndexChange: (parentIndex: number) => void;
-	onSelectFile: (file: CommitChangedFile) => void;
+	onSelectFile: (file: CommitFileSelection) => void;
 	parentIndex: number;
 	repositoryId: string;
 	refreshToken?: number;
@@ -42,7 +43,11 @@ export function CommitDetails({
 	const retryFocusPendingRef = useRef(false);
 	useLayoutEffect(() => {
 		if (!retryFocusPendingRef.current || state.status === "loading") return;
-		if (state.status === "error" || state.refreshError) {
+		if (
+			state.status === "error" ||
+			state.refreshError ||
+			state.details.hasUnavailableObjects
+		) {
 			retryButtonRef.current?.focus();
 		} else if (!state.isRefreshing) {
 			loadedHeadingRef.current?.focus();
@@ -114,11 +119,24 @@ export function CommitDetails({
 
 			<CommitDetailsMessage message={details.message} />
 
-			<CommitDetailsStats
-				fileCount={details.changedFiles.length}
-				hasLineStats={details.hasLineStats}
-				stats={details.stats}
-			/>
+			{details.hasUnavailableObjects ? (
+				state.isRefreshing ? (
+					<p role="status">Checking file contents…</p>
+				) : state.refreshError ? null : (
+					<CommitDetailsError
+						title="Line totals unavailable"
+						message="Some Git objects could not be read. You can still open the listed files. Check the repository and retry."
+						onRetry={retry}
+						retryButtonRef={retryButtonRef}
+					/>
+				)
+			) : (
+				<CommitDetailsStats
+					fileCount={details.changedFiles.length}
+					hasLineStats={details.hasLineStats}
+					stats={details.stats}
+				/>
+			)}
 
 			<CommitDetailsRefs key={`refs:${commitHash}`} refs={refs} />
 
@@ -132,7 +150,11 @@ export function CommitDetails({
 					key={`${details.hash}:${state.comparisonParentIndex}`}
 					onOpenBlame={onOpenFileBlame}
 					onOpenHistory={onOpenFileHistory}
-					onSelectFile={onSelectFile}
+					onSelectFile={(file) =>
+						onSelectFile(
+							details.hasLineStats ? file : { ...file, hasLineStats: false },
+						)
+					}
 				/>
 			</div>
 		</div>

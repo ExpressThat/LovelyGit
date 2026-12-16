@@ -39,7 +39,9 @@ const response = (path: string): CommitFileDiffResponse => ({
 const key = (overrides: Record<string, unknown> = {}) =>
 	commitFileDiffCacheKey({
 		commitHash: "commit",
-		filePath: "file.txt",
+		comparisonCommitHash: null,
+		oldPath: null,
+		path: "file.txt",
 		ignoreWhitespace: false,
 		parentIndex: 0,
 		repositoryId: "repo",
@@ -57,8 +59,8 @@ describe("commitFileDiffCache", () => {
 			key({ commitHash: "other" }),
 			key({ comparisonCommitHash: "base" }),
 			key({ parentIndex: 1 }),
-			key({ oldFilePath: "old-name.txt" }),
-			key({ filePath: "other.txt" }),
+			key({ oldPath: "old-name.txt" }),
+			key({ path: "other.txt" }),
 			key({ viewMode: "SideBySide" }),
 			key({ ignoreWhitespace: true }),
 		]) {
@@ -81,7 +83,7 @@ describe("commitFileDiffCache", () => {
 		const combinedKey = key({ viewMode: "Combined" });
 		const sideBySideKey = key({ viewMode: "SideBySide" });
 
-		cacheCommitFileDiffViews(combinedKey, sideBySideKey, cached);
+		cacheCommitFileDiffViews(combinedKey, () => sideBySideKey, cached);
 
 		expect(getCachedCommitFileDiff(combinedKey)).toBe(cached);
 		expect(getCachedCommitFileDiff(sideBySideKey)?.viewMode).toBe("SideBySide");
@@ -91,7 +93,11 @@ describe("commitFileDiffCache", () => {
 		const combinedKey = key({ viewMode: "Combined" });
 		const sideBySideKey = key({ viewMode: "SideBySide" });
 
-		cacheCommitFileDiffViews(combinedKey, sideBySideKey, response("small.txt"));
+		cacheCommitFileDiffViews(
+			combinedKey,
+			() => sideBySideKey,
+			response("small.txt"),
+		);
 
 		expect(getCachedCommitFileDiff(sideBySideKey)).toBeUndefined();
 	});
@@ -110,8 +116,8 @@ describe("commitFileDiffCache", () => {
 			compactSourceBundleGzipBase64: "second-sources",
 		};
 
-		cacheCommitFileDiffViews("first-combined", "first-side", first);
-		cacheCommitFileDiffViews("second-combined", "second-side", second);
+		cacheCommitFileDiffViews("first-combined", () => "first-side", first);
+		cacheCommitFileDiffViews("second-combined", () => "second-side", second);
 
 		expect(getCachedCommitFileDiff("first-combined")).toBeUndefined();
 		expect(getCachedCommitFileDiff("first-side")).toBeUndefined();
@@ -142,7 +148,7 @@ describe("commitFileDiffCache", () => {
 			compactSourceBundleGzipBase64: "sources",
 		};
 
-		cacheCommitFileDiffViews("huge-combined", "huge-side", huge);
+		cacheCommitFileDiffViews("huge-combined", () => "huge-side", huge);
 
 		expect(getCachedCommitFileDiff("huge-combined")).toBe(huge);
 		expect(getCachedCommitFileDiff("huge-side")?.viewMode).toBe("SideBySide");
@@ -152,7 +158,7 @@ describe("commitFileDiffCache", () => {
 		for (let index = 0; index < 4; index += 1) {
 			cacheCommitFileDiff(`normal-${index}`, response(`${index}.txt`));
 		}
-		cacheCommitFileDiffViews("huge-combined", "huge-side", {
+		cacheCommitFileDiffViews("huge-combined", () => "huge-side", {
 			...response("huge.txt"),
 			compactLineCount: 30_000,
 			compactLineSchema: "tuple-v4-delta-refs:gzip-base64:utf-8",
@@ -168,15 +174,12 @@ describe("commitFileDiffCache", () => {
 
 	it("evicts the least recently used response after eight variants", () => {
 		for (let index = 0; index < 8; index += 1) {
-			cacheCommitFileDiff(
-				key({ filePath: `${index}.txt` }),
-				response(`${index}`),
-			);
+			cacheCommitFileDiff(key({ path: `${index}.txt` }), response(`${index}`));
 		}
-		getCachedCommitFileDiff(key({ filePath: "0.txt" }));
-		cacheCommitFileDiff(key({ filePath: "8.txt" }), response("8"));
+		getCachedCommitFileDiff(key({ path: "0.txt" }));
+		cacheCommitFileDiff(key({ path: "8.txt" }), response("8"));
 
-		expect(getCachedCommitFileDiff(key({ filePath: "0.txt" }))).toBeDefined();
-		expect(getCachedCommitFileDiff(key({ filePath: "1.txt" }))).toBeUndefined();
+		expect(getCachedCommitFileDiff(key({ path: "0.txt" }))).toBeDefined();
+		expect(getCachedCommitFileDiff(key({ path: "1.txt" }))).toBeUndefined();
 	});
 });

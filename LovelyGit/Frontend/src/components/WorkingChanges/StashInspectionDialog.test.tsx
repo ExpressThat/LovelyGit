@@ -186,6 +186,7 @@ function details() {
 		email: "test@example.com",
 		hash: "stash-commit",
 		hasLineStats: true,
+		hasUnavailableObjects: false,
 		message: "stash",
 		parents: ["head", "index"],
 		signatureKind: "None" as const,

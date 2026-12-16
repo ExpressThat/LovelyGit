@@ -15,50 +15,35 @@ internal sealed partial class BlobLineAnalyzer
         GitTreeFile file,
         CancellationToken cancellationToken)
     {
-        try
-        {
-            var blob = await ReadBlobBytesAsync(file, cancellationToken).ConfigureAwait(false);
-            var isBinary = IsBinary(blob);
-            return isBinary
-                ? new BlobAnalysis(isBinary, Array.Empty<LineFingerprint>())
-                : new BlobAnalysis(isBinary, BuildLineFingerprints(blob));
-        }
-        catch when (!cancellationToken.IsCancellationRequested)
-        {
-            return new BlobAnalysis(IsBinary: true, Array.Empty<LineFingerprint>());
-        }
+        cancellationToken.ThrowIfCancellationRequested();
+        if (file.Mode == "160000") return new BlobAnalysis(true, []);
+        var blob = await ReadBlobBytesAsync(file, cancellationToken).ConfigureAwait(false);
+        return IsBinary(blob)
+            ? new BlobAnalysis(true, [])
+            : new BlobAnalysis(false, BuildLineFingerprints(blob));
     }
 
     public async ValueTask<BlobLineSummary> SummarizeAsync(
         GitTreeFile file,
         CancellationToken cancellationToken)
     {
-        try
-        {
-            var blob = await ReadBlobBytesAsync(file, cancellationToken).ConfigureAwait(false);
-            return Summarize(blob);
-        }
-        catch when (!cancellationToken.IsCancellationRequested)
-        {
-            return new BlobLineSummary(IsBinary: true, LineCount: 0);
-        }
+        cancellationToken.ThrowIfCancellationRequested();
+        if (file.Mode == "160000") return new BlobLineSummary(true, 0);
+        var blob = await ReadBlobBytesAsync(file, cancellationToken).ConfigureAwait(false);
+        return Summarize(blob);
     }
 
     public async ValueTask<BlobText> ReadTextAsync(
         GitTreeFile file,
         CancellationToken cancellationToken)
     {
-        try
-        {
-            var blob = await ReadBlobBytesAsync(file, cancellationToken).ConfigureAwait(false);
-            return IsBinary(blob)
-                ? new BlobText(true, string.Empty)
-                : new BlobText(false, DecodeText(blob));
-        }
-        catch when (!cancellationToken.IsCancellationRequested)
-        {
-            return new BlobText(IsBinary: true, Text: string.Empty);
-        }
+        cancellationToken.ThrowIfCancellationRequested();
+        // A gitlink names a commit in a different repository, never a local blob.
+        if (file.Mode == "160000") return new BlobText(true, string.Empty);
+        var blob = await ReadBlobBytesAsync(file, cancellationToken).ConfigureAwait(false);
+        return IsBinary(blob)
+            ? new BlobText(true, string.Empty)
+            : new BlobText(false, DecodeText(blob));
     }
 
     private static bool IsBinary(ReadOnlySpan<byte> bytes)
@@ -103,9 +88,17 @@ internal sealed partial class BlobLineAnalyzer
         GitTreeFile file,
         CancellationToken cancellationToken)
     {
-        return await _repository
-            .ReadBlobWithoutCachingAsync(file.ObjectId, cancellationToken)
-            .ConfigureAwait(false);
+        try
+        {
+            return await _repository
+                .ReadBlobWithoutCachingAsync(file.ObjectId, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            throw new BlobReadException(file.ObjectId, error);
+        }
     }
 
     private static string DecodeText(byte[] bytes)
@@ -122,3 +115,6 @@ internal readonly record struct BlobAnalysis(bool IsBinary, LineFingerprint[] Li
 internal readonly record struct BlobLineSummary(bool IsBinary, int LineCount);
 
 internal sealed record BlobText(bool IsBinary, string Text);
+
+internal sealed class BlobReadException(GitObjectId id, Exception inner)
+    : IOException($"Cannot read Git object {id}. Check that the repository is available and complete, then retry.", inner);

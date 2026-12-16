@@ -16,5 +16,6 @@ public record CommitDetailsResponse
     public CommitStats Stats { get; set; } = new();
     public List<CommitChangedFile> ChangedFiles { get; set; } = new();
     public bool HasLineStats { get; set; } = true;
+    public bool HasUnavailableObjects { get; set; }
     public CommitSignatureKind SignatureKind { get; set; }
 }

@@ -1,10 +1,16 @@
-import type { CommitFileDiffResponse } from "@/generated/types";
+import type {
+	CommitFileDiffResponse,
+	GetCommitFileDiffCommandArguments,
+} from "@/generated/types";
+import { sendRequestWithResponse } from "@/lib/commands";
 import { getCommitFileDiffPayloadWeight } from "./commitFileDiffCacheWeight";
 import {
 	getCompactDiffPayloadIdentity,
 	shareCompactDiffPayloadIdentity,
 } from "./compactDiffPayloadIdentity";
+import { PendingCommitReads } from "./pendingCommitReads";
 
+const pending = new PendingCommitReads<CommitFileDiffResponse>();
 const MAX_ENTRIES = 8;
 const MAX_CACHE_WEIGHT = 4_000_000;
 const MAX_CACHED_LINE_COUNT = 5_000;
@@ -13,26 +19,60 @@ const cache = new Map<string, CommitFileDiffResponse>();
 const oversizedKeys = new Set<string>();
 let oversizedIdentity: object | null = null;
 
-export function commitFileDiffCacheKey(input: {
-	commitHash: string;
-	comparisonCommitHash?: string | null;
-	filePath: string;
-	oldFilePath?: string | null;
-	ignoreWhitespace: boolean;
-	parentIndex: number;
-	repositoryId: string;
-	viewMode: string;
-}) {
+export function commitFileDiffCacheKey(
+	input: GetCommitFileDiffCommandArguments,
+) {
 	return [
 		input.repositoryId,
 		input.commitHash,
 		input.comparisonCommitHash ?? "",
 		input.parentIndex,
-		input.oldFilePath ?? "",
-		input.filePath,
+		input.oldPath ?? "",
+		input.path,
 		input.viewMode,
 		input.ignoreWhitespace ? "ignore" : "exact",
 	].join("\0");
+}
+
+export function loadCommitFileDiff(input: GetCommitFileDiffCommandArguments) {
+	const key = commitFileDiffCacheKey(input);
+	const cached = getCachedCommitFileDiff(key);
+	if (cached) return cached;
+
+	return pending.read(
+		key,
+		() =>
+			sendRequestWithResponse({
+				commandType: "GetCommitFileDiff",
+				arguments: input,
+			}),
+		(response) => {
+			if (!response) throw new Error("File diff was empty.");
+			if (
+				response.commitHash?.toLowerCase() !== input.commitHash.toLowerCase() ||
+				response.path !== input.path ||
+				response.viewMode !== input.viewMode ||
+				!Array.isArray(response.lines)
+			) {
+				throw new Error(
+					"The file diff does not match this selection. Retry to reload it.",
+				);
+			}
+			cacheCommitFileDiffViews(
+				key,
+				(viewMode) => commitFileDiffCacheKey({ ...input, viewMode }),
+				response,
+			);
+		},
+	);
+}
+
+export function invalidateCommitFileDiffs(repositoryId: string) {
+	pending.invalidate(repositoryId);
+	const prefix = `${repositoryId}\0`;
+	for (const key of cache.keys()) {
+		if (key.startsWith(prefix)) deleteCacheEntry(key);
+	}
 }
 
 export function getCachedCommitFileDiff(key: string) {
@@ -68,7 +108,7 @@ function trimCache() {
 
 export function cacheCommitFileDiffViews(
 	key: string,
-	alternateViewKey: string,
+	alternateViewKey: (view: CommitFileDiffResponse["viewMode"]) => string,
 	response: CommitFileDiffResponse,
 ) {
 	cacheCommitFileDiff(key, response);
@@ -83,10 +123,11 @@ export function cacheCommitFileDiffViews(
 		viewMode: response.viewMode === "Combined" ? "SideBySide" : "Combined",
 	};
 	shareCompactDiffPayloadIdentity(response, alternateView);
-	cacheCommitFileDiff(alternateViewKey, alternateView);
+	cacheCommitFileDiff(alternateViewKey(alternateView.viewMode), alternateView);
 }
 
 export function clearCommitFileDiffCache() {
+	pending.clear();
 	cache.clear();
 	oversizedKeys.clear();
 	oversizedIdentity = null;

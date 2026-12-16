@@ -190,6 +190,7 @@ function details(path: string): CommitDetailsResponse {
 		email: "ada@example.test",
 		hash: "a".repeat(40),
 		hasLineStats: true,
+		hasUnavailableObjects: false,
 		message: "Merge",
 		parents: ["b".repeat(40), "c".repeat(40)],
 		signatureKind: "None",

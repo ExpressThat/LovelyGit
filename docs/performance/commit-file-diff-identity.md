@@ -36,3 +36,17 @@ Generating both views of a 512-line file with a single changed line allocated 47
 On the same 5,000-line fixture, the two full runs now measured 17.6 / 22.9 ms to open, 8.2 / 9.1 ms to switch and 0.2 / 0.1 ms to repeat. Process-wide allocation on open was 7,308,624 / 6,349,048 bytes. Timing and process-wide counts vary with runtime work and buffer reuse. The 512-line fixture provides the more repeatable allocation comparison.
 
 Both 2,261-case runs passed in 56.2 / 57.3 seconds inside VSTest and 65.8 / 65.3 seconds overall. The complete gate still exceeds one minute.
+
+## Reconnects and unreadable objects
+
+**Recover missing Git objects and share commit reads until checkout changes** follows `dbaf8de1`.
+
+In `CommitFileDiffRecovery.test.tsx`, opening A, B and A again before either native reply arrived issued three bridge requests before the change and two afterward. Both viewers of A now share the same read. B can finish late without replacing A. Reopening a completed comparison still costs zero additional bridge calls. This measures command counts with deferred replies, not elapsed desktop time.
+
+The frontend keeps one promise per distinct pending comparison or detail read until settlement, bridge timeout or checkout invalidation. The completed caches retain their existing size limits. The bridge still finishes its own work after a viewer closes. Switching checkouts discards pending and completed entries for the affected tab. The next selection pays for a fresh read. An invalidated reply cannot replace a newer request with the same key.
+
+The desktop fixture added eight files to a disposable repository. Moving the eighth loose object out of the object database previously produced a cacheable binary result for a text file. Missing blobs now cause a retryable error in diffs and patch generation. Details recover the changed paths from the same tree comparison without reading the blobs again. This repeats path matching on failure. Neither cache retains partial totals. No Git process is needed for this fallback. Cache schema 10 rebuilds the transient database once so previously misclassified entries cannot survive an upgrade.
+
+With the same 5,000-line fixture as the row constructor measurements above, the two full runs measured 17.0 / 22.0 ms to open, 7.4 / 8.9 ms to switch and 0.1 / 0.1 ms to repeat. Open allocated 7,308,496 / 7,308,944 bytes process-wide. Managed allocation on the isolated warm lookup stayed at 624 bytes per call. These samples do not establish a cold-open speedup.
+
+Both 2,265-test runs passed. VSTest took 58.1 / 56.0 seconds. The complete gate took 69.1 / 66.2 seconds, still over the one-minute goal.

@@ -16,6 +16,7 @@ export const commit: CommitDetailsResponse = {
 		"Restore keyboard navigation\n\nKeep the current file focused after paging.",
 	stats: { additions: 12, deletions: 3 },
 	hasLineStats: true,
+	hasUnavailableObjects: false,
 	signatureKind: "Ssh",
 	changedFiles: [
 		{

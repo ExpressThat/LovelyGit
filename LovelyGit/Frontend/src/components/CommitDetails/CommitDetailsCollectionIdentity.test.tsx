@@ -145,6 +145,7 @@ function details(hash: string, prefix: string): CommitDetailsResponse {
 		email: "ada@example.test",
 		hash: hash.repeat(40),
 		hasLineStats: true,
+		hasUnavailableObjects: false,
 		message: `Commit ${hash}`,
 		parents: [],
 		signatureKind: "None",

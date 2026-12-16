@@ -22,14 +22,22 @@ internal sealed class CommitDetailsBuilder
     {
         var comparison = await _repository.GetChangedTreeFilesAsync(comparisonParent?.TreeHash, commit.TreeHash, cancellationToken)
             .ConfigureAwait(false);
-        var changedFiles = await _changeDetector
-            .BuildChangedFilesAsync(
-                comparison.ParentFiles,
-                comparison.CurrentFiles,
-                cancellationToken,
-                CommitDetailsLineStatsPolicy.MaxFiles)
-            .ConfigureAwait(false);
-        var hasLineStats = CommitDetailsLineStatsPolicy.ShouldCalculate(changedFiles.Count);
+        var unavailable = false;
+        List<CommitChangedFile> changedFiles;
+        try
+        {
+            changedFiles = await _changeDetector.BuildChangedFilesAsync(
+                comparison.ParentFiles, comparison.CurrentFiles, cancellationToken,
+                CommitDetailsLineStatsPolicy.MaxFiles).ConfigureAwait(false);
+        }
+        catch (BlobReadException)
+        {
+            // Trees still describe the changed paths. Never publish partial totals.
+            unavailable = true;
+            changedFiles = await _changeDetector.BuildChangedFilesAsync(
+                comparison.ParentFiles, comparison.CurrentFiles, cancellationToken,
+                maxFilesWithLineStats: 0).ConfigureAwait(false);
+        }
 
         return new CommitDetailsResponse
         {
@@ -47,7 +55,8 @@ internal sealed class CommitDetailsBuilder
                 Deletions = changedFiles.Aggregate(0u, (total, file) => total + file.Deletions),
             },
             ChangedFiles = changedFiles,
-            HasLineStats = hasLineStats,
+            HasLineStats = !unavailable && CommitDetailsLineStatsPolicy.ShouldCalculate(changedFiles.Count),
+            HasUnavailableObjects = unavailable,
             SignatureKind = CommitGraphCommitMapper.MapSignatureKind(commit.SignatureKind),
         };
     }

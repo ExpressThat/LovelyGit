@@ -4,7 +4,16 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { sendRequestWithResponse } from "@/lib/commands";
 import { clearCommitFileDiffCache } from "@/lib/commitFileDiffCache";
+import { diff } from "@/test/workingDiff";
 import { CommitFileDiffView } from "./CommitFileDiffView";
+
+const defaultDiff = diff({
+	commitHash: "merge",
+	path: "main.txt",
+	status: "A",
+	viewMode: "Combined",
+	hasDifferences: false,
+});
 
 const settings = {
 	CommitDiffContextLines: 3,
@@ -36,15 +45,7 @@ describe("CommitFileDiffView", () => {
 		clearCommitFileDiffCache();
 		settings.CommitDiffIgnoreWhitespace = false;
 		settings.CommitDiffViewMode = "Combined";
-		vi.mocked(sendRequestWithResponse).mockResolvedValue({
-			commitHash: "merge",
-			hasDifferences: true,
-			isBinary: false,
-			lines: [],
-			path: "main.txt",
-			status: "A",
-			viewMode: "Combined",
-		});
+		vi.mocked(sendRequestWithResponse).mockResolvedValue(defaultDiff);
 	});
 
 	it("reuses a loaded diff after the view is closed and reopened", async () => {
@@ -119,15 +120,7 @@ describe("CommitFileDiffView", () => {
 		expect(await screen.findByText("Diff unavailable")).toBeVisible();
 		first.unmount();
 
-		vi.mocked(sendRequestWithResponse).mockResolvedValue({
-			commitHash: "merge",
-			hasDifferences: true,
-			isBinary: false,
-			lines: [],
-			path: "main.txt",
-			status: "A",
-			viewMode: "Combined",
-		});
+		vi.mocked(sendRequestWithResponse).mockResolvedValue(defaultDiff);
 		render(<CommitFileDiffView {...props} />);
 		expect(await screen.findByText("Parent diff loaded")).toBeVisible();
 		expect(sendRequestWithResponse).toHaveBeenCalledTimes(2);
@@ -210,6 +203,14 @@ describe("CommitFileDiffView", () => {
 	});
 
 	it("requests a direct diff against an explicit comparison commit", async () => {
+		vi.mocked(sendRequestWithResponse).mockResolvedValueOnce(
+			diff({
+				commitHash: "target",
+				path: "shared.txt",
+				viewMode: "Combined",
+				hasDifferences: false,
+			}),
+		);
 		render(
 			<CommitFileDiffView
 				commitHash="target"
