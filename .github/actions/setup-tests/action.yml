@@ -1,0 +1,52 @@
+name: Prepare LovelyGit tests
+description: Install the SDKs and dependencies needed by this test job
+inputs:
+  frontend:
+    description: Install pnpm and the frontend dependencies
+    default: "true"
+  dotnet:
+    description: Install the .NET SDKs for code generation or backend tests
+    default: "true"
+  backend:
+    description: Cache the NuGet packages used by the solution
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v4
+      if: inputs.frontend == 'true'
+      with:
+        version: 11.3.0
+
+    - uses: actions/setup-node@v4
+      if: inputs.frontend == 'true'
+      with:
+        node-version: 24
+        cache: pnpm
+        cache-dependency-path: LovelyGit/Frontend/pnpm-lock.yaml
+
+    - uses: actions/setup-dotnet@v4
+      if: inputs.dotnet == 'true'
+      with:
+        dotnet-version: |
+          10.0.x
+          8.0.x
+
+    - uses: actions/cache@v4
+      if: inputs.backend == 'true'
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.csproj', '**/Directory.*.props', '**/NuGet.Config', 'LovelyGit/dotnet-tools.json') }}
+
+    - name: Restore .NET tools
+      if: inputs.dotnet == 'true'
+      shell: pwsh
+      working-directory: LovelyGit
+      run: dotnet tool restore
+
+    - name: Install frontend dependencies
+      if: inputs.frontend == 'true'
+      shell: pwsh
+      working-directory: LovelyGit/Frontend
+      run: pnpm install --frozen-lockfile

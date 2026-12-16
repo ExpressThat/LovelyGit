@@ -30,6 +30,7 @@ describe("applyObservedWorkingTreeChanges", () => {
 		expect(next?.untracked).toEqual([]);
 		expect(next?.unstaged.map((change) => change.path)).toEqual(["src/app.ts"]);
 		expect(next?.totalCount).toBe(1);
+		expect(current.unstaged).toEqual([]);
 		expect(next?.staged).toBe(current.staged);
 		expect(next?.unmerged).toBe(current.unmerged);
 	});
@@ -60,6 +61,43 @@ describe("applyObservedWorkingTreeChanges", () => {
 		expect(next?.unstaged).toEqual([]);
 	});
 
+	it("keeps ordinal path order for subsequent binary searches", () => {
+		const current = response([file("beta", "Added", "Untracked")]);
+		const next = applyObservedWorkingTreeChanges(current, [
+			file("alpha", "Added", "Untracked"),
+			file("Zulu", "Added", "Untracked"),
+		]);
+		expect(next?.untracked.map((entry) => entry.path)).toEqual([
+			"Zulu",
+			"alpha",
+			"beta",
+		]);
+		expect(current.untracked.map((entry) => entry.path)).toEqual(["beta"]);
+		const removed = applyObservedWorkingTreeChanges(next, [
+			file("Zulu", "Deleted", "Unstaged"),
+		]);
+		expect(removed?.untracked.map((entry) => entry.path)).toEqual([
+			"alpha",
+			"beta",
+		]);
+		expect(removed?.unstaged).toEqual([]);
+	});
+
+	it("removes scattered and duplicate paths without reordering retained entries", () => {
+		const current = response(
+			["a", "b", "b", "c", "d", "e"].map((path) =>
+				file(path, "Added", "Untracked"),
+			),
+		);
+		const next = applyObservedWorkingTreeChanges(current, [
+			file("d", "Deleted", "Unstaged"),
+			file("b", "Deleted", "Unstaged"),
+		]);
+		expect(next?.untracked.map((entry) => entry.path)).toEqual(["a", "c", "e"]);
+		expect(next?.totalCount).toBe(3);
+		expect(current.untracked).toHaveLength(6);
+	});
+
 	it("applies a maximum-sized event burst without repeated full-list scans", () => {
 		const current = response(
 			Array.from({ length: 20_000 }, (_, index) =>
@@ -84,6 +122,9 @@ describe("applyObservedWorkingTreeChanges", () => {
 		expect(next?.unstaged).toHaveLength(25);
 		expect(next?.untracked).toHaveLength(19_975);
 		expect(elapsed).toBeLessThan(12);
+		expect(current.unstaged).toEqual([]);
+		expect(next?.untracked.at(-1)).toBe(current.untracked[19_974]);
+		expect(next?.unstaged[0]).toBe(observed[0]);
 	});
 });
 

@@ -72,3 +72,13 @@ Both full runs passed 2,162 tests. VSTest took 56.36 and 56.25 seconds. The enti
 Recorded in **Isolate the optimistic ignore benchmark from parallel unit tests**, following `5102902a`. On Windows, removing `path-10000.txt` from 20,000 untracked files took 15.65 ms in the parallel unit suite. The test now runs in the existing serial performance project without coverage probes. Both `pnpm test` (1,356 tests) and `pnpm test:performance` (60 tests) passed the original requirements of fewer than 10 ms and exactly 19,999 remaining files.
 
 The five functional cases still run under unit coverage. Both projects use the same fixture builders. This adds one isolated test file and changes no application allocations or runtime code. The measurements show that the budget passed under isolation. They do not establish a speedup in the client.
+
+## Watcher bursts and parallel CI
+
+Recorded in **Speed up watcher bursts and run CI suites in parallel**, following `f7edc818`. The [Windows runner](https://github.com/ExpressThat/LovelyGit/actions/runs/49729853751) took 12.67 ms against a 12 ms limit to move the last 25 of 20,000 untracked files to unstaged. With the extended regression cases enabled, focused Windows runs measured 0.43 ms before and 0.09 ms after. Single samples on different machines do not establish a stable speedup.
+
+Watcher path ordering now matches the ordinal comparison in both the backend and the binary search. A contiguous suffix removal copies the retained prefix directly. The result still holds 19,975 references to existing rows. A destination shared with the previous snapshot is copied once before insertion, trading a temporary array for an immutable prior snapshot. Untouched groups stay shared.
+
+The Test workflow starts two unit shards alongside backend coverage, performance, Storybook and the production build. Benchmarks run sequentially on one separate Windows runner. This trades additional runner minutes and dependency setup for concurrent feedback. A final check named **Backend and frontend** requires all jobs to pass. Frontend and backend coverage and backend performance results have separate artifacts.
+
+The two local shards ran 655 and 641 unit tests, matching the 1,296 unsharded tests. V8 also produces empty coverage maps for unimported files. Directly combining those with executed maps double-counted some generated functions and reported 70.15% function coverage. The merger keeps every executed map and one copy of each wholly unexecuted file. The merged run reported 76.71% functions and the standalone run reported 76.97%. Both included the same 436 source files. The individual shards defer all thresholds to the combined coverage job. `pnpm test:unit:coverage` remains the local standalone check.

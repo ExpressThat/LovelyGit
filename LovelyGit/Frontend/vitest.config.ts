@@ -3,6 +3,11 @@ import babel from "@rolldown/plugin-babel";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
+// Shards emit partial coverage. The merge runs with the full thresholds below.
+const collectingShard =
+	process.argv.includes("--reporter=blob") &&
+	process.argv.some((arg) => arg.startsWith("--shard="));
+
 const performanceTestFiles = [
 	"src/components/CommitGraph/components/BranchComparisonContent.test.tsx",
 	"src/components/CommitGraph/components/InteractiveRebaseDialog.test.tsx",
@@ -36,15 +41,22 @@ export default defineConfig({
 				"src/test/**",
 			],
 			include: ["src/**/*.{ts,tsx}"],
-			provider: "v8",
-			reporter: ["text", "json-summary", "html"],
+			...(process.argv.some((arg) => arg.startsWith("--mergeReports="))
+				? {
+						provider: "custom" as const,
+						customProviderModule: "./scripts/merge-unit-coverage.mjs",
+					}
+				: { provider: "v8" as const }),
+			reporter: collectingShard ? [] : ["text", "json-summary", "html"],
 			reportsDirectory: "../../artifacts/coverage/frontend",
-			thresholds: {
-				branches: 65,
-				functions: 72,
-				lines: 83,
-				statements: 78,
-			},
+			thresholds: collectingShard
+				? undefined
+				: {
+						branches: 65,
+						functions: 72,
+						lines: 83,
+						statements: 78,
+					},
 		},
 		environment: "node",
 		projects: [

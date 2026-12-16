@@ -32,7 +32,10 @@ export function applyObservedWorkingTreeChanges(
 	const changedGroups = new Set<WorkingTreeChangedFile[]>();
 	for (const changes of latest.values()) {
 		for (const change of changes) {
-			const group = targetGroup(next, change);
+			const key = targetGroup(change);
+			// A destination with no removals still belongs to the prior snapshot.
+			if (next[key] === current?.[key]) next[key] = next[key].slice();
+			const group = next[key];
 			group.push(change);
 			changedGroups.add(group);
 		}
@@ -77,6 +80,11 @@ function partitionGroup(
 		}
 	}
 	if (removed.length === 0) return files;
+	// The sorted removal indexes form a suffix when the first one follows
+	// every retained row. Copy that prefix directly, without a JS scan.
+	if (removed[0] === files.length - removed.length) {
+		return files.slice(0, removed[0]);
+	}
 	const retained = new Array<WorkingTreeChangedFile>(
 		files.length - removed.length,
 	);
@@ -142,19 +150,16 @@ export function countObservedNewPaths(
 	return observedChanges.filter((file) => !existing.has(file.path)).length;
 }
 
-function targetGroup(
-	changes: WorkingTreeChangesResponse,
-	file: WorkingTreeChangedFile,
-) {
+function targetGroup(file: WorkingTreeChangedFile) {
 	switch (file.group) {
 		case "Staged":
-			return changes.staged;
+			return "staged";
 		case "Untracked":
-			return changes.untracked;
+			return "untracked";
 		case "Unmerged":
-			return changes.unmerged;
+			return "unmerged";
 		default:
-			return changes.unstaged;
+			return "unstaged";
 	}
 }
 
@@ -172,5 +177,8 @@ function withTotalCount(
 }
 
 function sortGroup(files: WorkingTreeChangedFile[]) {
-	files.sort((left, right) => left.path.localeCompare(right.path));
+	// Match lowerBound and the backend's StringComparer.Ordinal.
+	files.sort((left, right) =>
+		left.path < right.path ? -1 : left.path > right.path ? 1 : 0,
+	);
 }
