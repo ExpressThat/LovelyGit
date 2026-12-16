@@ -30,144 +30,92 @@ internal sealed partial class CommitDetailsService
         _saveDetailsAsync = saveDetailsAsync;
     }
 
-    public async Task<CommitDetailsResponse> GetCommitDetailsAsync(
-        Guid repositoryId,
-        string repositoryPath,
-        GitObjectId commitId,
-        CancellationToken cancellationToken)
-    {
-        return await GetCommitDetailsCoreAsync(
-                repositoryId,
-                repositoryPath,
-                commitId,
-                0,
-                waitForPersistence: true,
-                cancellationToken)
-            .ConfigureAwait(false);
-    }
+    public Task<CommitDetailsResponse> GetCommitDetailsAsync(
+        Guid repositoryId, string repositoryPath, GitObjectId commitId, CancellationToken cancellationToken) =>
+        GetCommitDetailsCoreAsync(repositoryId, new CommitDetailsSource(repositoryPath), commitId,
+            0, waitForPersistence: true, cancellationToken);
 
-    public async Task<CommitDetailsResponse> GetCommitDetailsAsync(
-        Guid repositoryId,
-        string repositoryPath,
-        GitObjectId commitId,
-        int parentIndex,
-        CancellationToken cancellationToken)
-    {
-        return await GetCommitDetailsCoreAsync(
-                repositoryId,
-                repositoryPath,
-                commitId,
-                parentIndex,
-                waitForPersistence: false,
-                cancellationToken)
-            .ConfigureAwait(false);
-    }
+    public Task<CommitDetailsResponse> GetCommitDetailsAsync(
+        Guid repositoryId, string repositoryPath, GitObjectId commitId, int parentIndex, CancellationToken cancellationToken) =>
+        GetCommitDetailsAsync(repositoryId, new CommitDetailsSource(repositoryPath), commitId, parentIndex, cancellationToken);
+
+    internal Task<CommitDetailsResponse> GetCommitDetailsAsync(
+        Guid repositoryId, CommitDetailsSource source, GitObjectId commitId, int parentIndex, CancellationToken token) =>
+        GetCommitDetailsCoreAsync(repositoryId, source, commitId, parentIndex, waitForPersistence: false, token);
 
     private async Task<CommitDetailsResponse> GetCommitDetailsCoreAsync(
         Guid repositoryId,
-        string repositoryPath,
+        CommitDetailsSource source,
         GitObjectId commitId,
         int parentIndex,
         bool waitForPersistence,
-        CancellationToken cancellationToken)
+        CancellationToken token)
     {
         if (parentIndex < 0) throw new ArgumentOutOfRangeException(nameof(parentIndex));
+        token.ThrowIfCancellationRequested();
         if (parentIndex > 0)
         {
-            return await BuildForParentAsync(
-                    repositoryPath,
-                    commitId,
-                    parentIndex,
-                    cancellationToken)
-                .ConfigureAwait(false);
+            var comparison = await BuildAsync(source, commitId, parentIndex, token).ConfigureAwait(false);
+            await source.VerifyAsync(token).ConfigureAwait(false);
+            return comparison;
         }
 
-        var commitHash = commitId.ToString();
-        if (TryGetPendingDetails(repositoryId, commitHash, out var pendingDetails))
+        var key = new DetailsKey(repositoryId, commitId.Value);
+        while (JoinRead(key) is { } waiting)
         {
-            return pendingDetails;
+            var shared = await waiting.WaitAsync(token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            if (shared == null) continue;
+            await source.VerifyAsync(token).ConfigureAwait(false);
+            return shared;
         }
 
-        var cachedDetails = await TryGetCachedCommitDetailsAsync(
-                repositoryId,
-                commitHash,
-                cancellationToken)
-            .ConfigureAwait(false);
-        if (cachedDetails != null)
-        {
-            return cachedDetails;
-        }
-
-        var gateKey = MakeGateKey(repositoryId, commitHash);
-        var gate = GetBuildGate(gateKey);
-        var enteredGate = false;
+        CommitDetailsResponse? result = null;
         try
         {
-            await gate.Semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
-            enteredGate = true;
-
-            cachedDetails = await TryGetCachedCommitDetailsAsync(
-                    repositoryId,
-                    commitHash,
-                    cancellationToken)
-                .ConfigureAwait(false);
-            if (cachedDetails != null)
+            var cached = GetPendingDetails(key);
+            if (cached == null)
             {
-                return cachedDetails;
+                try
+                {
+                    cached = await _getCachedDetailsAsync(repositoryId, key.Hash, token).ConfigureAwait(false);
+                }
+                catch when (!token.IsCancellationRequested)
+                {
+                    // A failed cache read can be rebuilt from Git objects.
+                }
             }
 
-            if (TryGetPendingDetails(repositoryId, commitHash, out pendingDetails))
+            await source.VerifyAsync(token).ConfigureAwait(false);
+            if (cached?.Hash == key.Hash)
             {
-                return pendingDetails;
+                result = cached;
             }
-
-            using var repository = await LovelyGitRepository.OpenObjectDatabaseAsync(repositoryPath, cancellationToken)
-                .ConfigureAwait(false);
-            var commit = await repository.GetCommitAsync(commitId, cancellationToken).ConfigureAwait(false);
-            var firstParent = await GetParentAsync(repository, commit, 0, cancellationToken)
-                .ConfigureAwait(false);
-
-            var details = await new CommitDetailsBuilder(repository)
-                .BuildAsync(commit, firstParent, cancellationToken)
-                .ConfigureAwait(false);
-
-            await PersistOrQueueAsync(
-                    repositoryId,
-                    commitHash,
-                    details,
-                    waitForPersistence,
-                    cancellationToken)
-                .ConfigureAwait(false);
-
-            return details;
+            else
+            {
+                var details = await BuildAsync(source, commitId, 0, token).ConfigureAwait(false);
+                await source.VerifyAsync(token).ConfigureAwait(false);
+                await PersistOrQueueAsync(repositoryId, key.Hash, details, waitForPersistence, token)
+                    .ConfigureAwait(false);
+                token.ThrowIfCancellationRequested();
+                result = details;
+            }
+            return result;
         }
         finally
         {
-            if (enteredGate)
-            {
-                gate.Semaphore.Release();
-            }
-
-            ReleaseBuildGate(gateKey, gate);
+            FinishRead(key, result);
         }
     }
 
-    private static async Task<CommitDetailsResponse> BuildForParentAsync(
-        string repositoryPath,
-        GitObjectId commitId,
-        int parentIndex,
-        CancellationToken cancellationToken)
+    private static async Task<CommitDetailsResponse> BuildAsync(
+        CommitDetailsSource source, GitObjectId commitId, int parentIndex, CancellationToken token)
     {
-        using var repository = await LovelyGitRepository
-            .OpenObjectDatabaseAsync(repositoryPath, cancellationToken)
-            .ConfigureAwait(false);
-        var commit = await repository.GetCommitAsync(commitId, cancellationToken)
-            .ConfigureAwait(false);
-        var parent = await GetParentAsync(repository, commit, parentIndex, cancellationToken)
-            .ConfigureAwait(false);
+        using var repository = await source.OpenObjectsAsync(token).ConfigureAwait(false);
+        var commit = await repository.GetCommitAsync(commitId, token).ConfigureAwait(false);
+        var parent = await GetParentAsync(repository, commit, parentIndex, token).ConfigureAwait(false);
         return await new CommitDetailsBuilder(repository)
-            .BuildAsync(commit, parent, cancellationToken)
-            .ConfigureAwait(false);
+            .BuildAsync(commit, parent, token).ConfigureAwait(false);
     }
 
     private static async Task<GitCommit?> GetParentAsync(
@@ -176,40 +124,18 @@ internal sealed partial class CommitDetailsService
         int parentIndex,
         CancellationToken cancellationToken)
     {
-        if (commit.ParentHashes.Count == 0)
+        if (commit.ParentHashCount == 0)
         {
             if (parentIndex == 0) return null;
             throw new ArgumentOutOfRangeException(nameof(parentIndex), "Commit parent does not exist.");
         }
 
-        if (parentIndex >= commit.ParentHashes.Count)
+        if (parentIndex >= commit.ParentHashCount)
         {
             throw new ArgumentOutOfRangeException(nameof(parentIndex), "Commit parent does not exist.");
         }
 
-        return await repository.GetCommitAsync(commit.ParentHashes[parentIndex], cancellationToken)
+        return await repository.GetCommitAsync(commit.GetParentHash(parentIndex), cancellationToken)
             .ConfigureAwait(false);
     }
-
-    private async Task<CommitDetailsResponse?> TryGetCachedCommitDetailsAsync(
-        Guid repositoryId,
-        string commitHash,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await _getCachedDetailsAsync(repositoryId, commitHash, cancellationToken)
-                .ConfigureAwait(false);
-        }
-        catch when (!cancellationToken.IsCancellationRequested)
-        {
-            return null;
-        }
-    }
-
-    private static string MakeGateKey(Guid repositoryId, string commitHash)
-    {
-        return string.Concat(repositoryId.ToString("N"), ':', commitHash);
-    }
-
 }

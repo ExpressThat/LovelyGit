@@ -8,6 +8,32 @@ namespace LovelyGit.Tests.Git.CommitGraph;
 public sealed class MergeParentComparisonTests
 {
     [Fact]
+    public async Task SavedComparisonRechecksTheSecondParentBeforePublishingAndSkipsTheFirstParentCache()
+    {
+        using var fixture = MergeFixture.Create();
+        var paths = await GitRepositoryDiscovery.ResolveRepositoryPathsAsync(fixture.Path, default);
+        var id = Guid.NewGuid();
+        var reads = 0;
+        var service = new CommitDetailsService((_, _, _) =>
+        {
+            reads++;
+            throw new InvalidOperationException("Unexpected read");
+        }, (_, _, _, _) => throw new InvalidOperationException("Unexpected save"), true);
+        var checks = 0;
+        var source = await CommitDetailsSource.OpenSavedAsync(_ =>
+        {
+            if (++checks == 2) throw new InvalidOperationException("Folder moved");
+            return ValueTask.FromResult(paths);
+        }, default);
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.GetCommitDetailsAsync(id, source, fixture.MergeId, 1, default));
+        Assert.Equal("Folder moved", failure.Message);
+        var retry = await service.GetCommitDetailsAsync(id, source, fixture.MergeId, 1, default);
+        Assert.Equal("main.txt", Assert.Single(retry.ChangedFiles).Path);
+        Assert.Equal(0, reads);
+    }
+
+    [Fact]
     public async Task Details_SelectChangedFilesRelativeToRequestedParent()
     {
         using var fixture = MergeFixture.Create();

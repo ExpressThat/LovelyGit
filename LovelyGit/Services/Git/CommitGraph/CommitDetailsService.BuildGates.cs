@@ -1,44 +1,40 @@
+using ExpressThat.LovelyGit.Services.Git.CommitGraph.Models;
+
 namespace ExpressThat.LovelyGit.Services.Git.CommitGraph;
 
 internal sealed partial class CommitDetailsService
 {
-    private readonly object _commitBuildGateLock = new();
-    private readonly Dictionary<string, BuildGate> _commitBuildGates = new(StringComparer.Ordinal);
+    private readonly object _readsLock = new();
+    private readonly Dictionary<DetailsKey, TaskCompletionSource<CommitDetailsResponse?>?> _reads = new();
 
-    private BuildGate GetBuildGate(string key)
+    private readonly record struct DetailsKey(Guid RepositoryId, string Hash);
+
+    // An uncontended lookup needs only a dictionary entry. Allocate a task
+    // only when another reader actually wants to wait for this result.
+    private Task<CommitDetailsResponse?>? JoinRead(DetailsKey key)
     {
-        lock (_commitBuildGateLock)
+        lock (_readsLock)
         {
-            if (!_commitBuildGates.TryGetValue(key, out var gate))
+            if (_reads.TryAdd(key, null)) return null;
+            var waiting = _reads[key];
+            if (waiting == null)
             {
-                gate = new BuildGate();
-                _commitBuildGates[key] = gate;
+                waiting = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                _reads[key] = waiting;
             }
-
-            gate.ReferenceCount++;
-            return gate;
+            return waiting.Task;
         }
     }
 
-    private void ReleaseBuildGate(string key, BuildGate gate)
+    private void FinishRead(DetailsKey key, CommitDetailsResponse? result)
     {
-        lock (_commitBuildGateLock)
+        TaskCompletionSource<CommitDetailsResponse?>? waiting;
+        lock (_readsLock)
         {
-            gate.ReferenceCount--;
-            if (gate.ReferenceCount == 0
-                && _commitBuildGates.TryGetValue(key, out var activeGate)
-                && ReferenceEquals(activeGate, gate))
-            {
-                _commitBuildGates.Remove(key);
-                gate.Semaphore.Dispose();
-            }
+            _reads.Remove(key, out waiting);
         }
-    }
-
-    private sealed class BuildGate
-    {
-        public SemaphoreSlim Semaphore { get; } = new(1, 1);
-
-        public int ReferenceCount { get; set; }
+        // A failed or cancelled owner publishes no result. Waiters can
+        // retry with their own checkout and cancellation token.
+        waiting?.TrySetResult(result);
     }
 }

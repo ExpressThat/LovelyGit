@@ -6,25 +6,14 @@ internal sealed partial class CommitDetailsService
 {
     private const int MaxPendingDetails = 8;
     private readonly object _pendingDetailsLock = new();
-    private readonly Dictionary<string, PendingDetails> _pendingDetails = new(StringComparer.Ordinal);
+    private readonly Dictionary<DetailsKey, PendingDetails> _pendingDetails = new();
 
-    private bool TryGetPendingDetails(
-        Guid repositoryId,
-        string commitHash,
-        out CommitDetailsResponse details)
+    private CommitDetailsResponse? GetPendingDetails(DetailsKey key)
     {
-        var key = MakeGateKey(repositoryId, commitHash);
         lock (_pendingDetailsLock)
         {
-            if (_pendingDetails.TryGetValue(key, out var pending))
-            {
-                details = pending.Details;
-                return true;
-            }
+            return _pendingDetails.TryGetValue(key, out var pending) ? pending.Details : null;
         }
-
-        details = null!;
-        return false;
     }
 
     private async Task PersistOrQueueAsync(
@@ -42,7 +31,7 @@ internal sealed partial class CommitDetailsService
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        var key = MakeGateKey(repositoryId, commitHash);
+        var key = new DetailsKey(repositoryId, commitHash);
         var pending = new PendingDetails(details);
         lock (_pendingDetailsLock)
         {
@@ -60,7 +49,7 @@ internal sealed partial class CommitDetailsService
     private async Task PersistPendingAsync(
         Guid repositoryId,
         string commitHash,
-        string key,
+        DetailsKey key,
         PendingDetails pending)
     {
         await Task.Yield();

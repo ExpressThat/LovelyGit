@@ -1,5 +1,3 @@
-using ExpressThat.LovelyGit.Services.Data.Models;
-using ExpressThat.LovelyGit.Services.NativeMessaging;
 using ExpressThat.LovelyGit.Services.Data.Repositorys;
 using ExpressThat.LovelyGit.Services.Git.CommitGraph;
 using ExpressThat.LovelyGit.Services.Git.CommitGraph.Models;
@@ -49,18 +47,20 @@ internal class GetCommitDetailsCommandResolver : CommandResponder<GetCommitDetai
             return Failure(command, "CommitHash is invalid.");
         }
 
-        KnownGitRepository foundRepo = await _knownGitRepositorysRepository.FindByIdAsync(command.Arguments.RepositoryId);
-        if (foundRepo == null || string.IsNullOrWhiteSpace(foundRepo.Path))
+        if (command.Arguments.ParentIndex < 0)
         {
-            return Failure(command, "Known repository not found.");
+            return Failure(command, "ParentIndex cannot be negative.");
         }
 
         try
         {
+            var id = command.Arguments.RepositoryId;
+            var source = await CommitDetailsSource.OpenSavedAsync(
+                _knownGitRepositorysRepository.CreateReadResolver(id), CancellationToken.None).ConfigureAwait(false);
             var response = await _commitDetailsService
                 .GetCommitDetailsAsync(
-                    foundRepo.Id,
-                    foundRepo.Path,
+                    id,
+                    source,
                     commitId,
                     command.Arguments.ParentIndex,
                     CancellationToken.None)
@@ -69,8 +69,8 @@ internal class GetCommitDetailsCommandResolver : CommandResponder<GetCommitDetai
                 command.Arguments.ParentIndex == 0)
             {
                 _commitFileDiffService.StartPreparingCommitDiffs(
-                    foundRepo.Id,
-                    foundRepo.Path,
+                    id,
+                    source.Path,
                     response.Hash,
                     response.ChangedFiles);
             }

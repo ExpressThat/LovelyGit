@@ -8,6 +8,13 @@ internal sealed partial class LovelyGitRepository
     {
         var paths = await GitRepositoryDiscovery.ResolveRepositoryPathsAsync(path, cancellationToken)
             .ConfigureAwait(false);
+        return await OpenObjectDatabaseAsync(paths, cancellationToken).ConfigureAwait(false);
+    }
+
+    internal static async Task<LovelyGitRepository> OpenObjectDatabaseAsync(
+        GitRepositoryPaths paths, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         var objectFormat = await GitRepositoryDiscovery
             .ReadObjectFormatAsync(paths.GitDirectory, cancellationToken)
             .ConfigureAwait(false);
