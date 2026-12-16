@@ -73,8 +73,8 @@ namespace ExpressThat.LovelyGit.Services.Data.Repositorys
                 CheckoutIdentity = identity,
             };
             await _appDbContext.KnownGitRepositoryPaths.InsertAsync(pathEntry, transaction);
+            await _orderRepository.AppendRepositoryAsync(repository.Id, transaction);
             await _appDbContext.SaveChangesAsync(transaction);
-            await _orderRepository.AppendRepositoryAsync(repository.Id);
         }
 
         public async Task RemoveAsync(Guid repositoryId)
@@ -108,8 +108,8 @@ namespace ExpressThat.LovelyGit.Services.Data.Repositorys
             {
                 await _appDbContext.KnownGitRepositoryPaths.DeleteAsync(pathKey!, transaction);
             }
+            await _orderRepository.RemoveRepositoryAsync(repositoryId, transaction);
             await _appDbContext.SaveChangesAsync(transaction);
-            await _orderRepository.RemoveRepositoryAsync(repositoryId);
         }
 
         public async ValueTask<KnownGitRepository> FindByIdAsync(Guid repositoryId) =>

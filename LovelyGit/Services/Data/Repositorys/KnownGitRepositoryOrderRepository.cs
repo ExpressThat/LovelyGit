@@ -1,3 +1,4 @@
+using BLite.Core.Transactions;
 using ExpressThat.LovelyGit.Services.Data.Models;
 
 namespace ExpressThat.LovelyGit.Services.Data.Repositorys
@@ -19,18 +20,10 @@ namespace ExpressThat.LovelyGit.Services.Data.Repositorys
             return order?.RepositoryIds ?? [];
         }
 
-        public async Task SaveOrderAsync(IEnumerable<Guid> repositoryIds)
+        internal virtual async Task WriteOrderAsync(
+            KnownGitRepositoryOrder model, bool exists, ITransaction transaction)
         {
-            var model = new KnownGitRepositoryOrder
-            {
-                Id = DefaultOrderId,
-                RepositoryIds = Deduplicate(repositoryIds),
-            };
-
-            using var transaction = _appDbContext.BeginTransaction();
-            using var transactionRetention = BLiteTransactionRetention.Track(transaction);
-            var existing = await _appDbContext.KnownGitRepositoryOrders.FindByIdAsync(DefaultOrderId);
-            if (existing == null)
+            if (!exists)
             {
                 await _appDbContext.KnownGitRepositoryOrders.InsertAsync(model, transaction);
             }
@@ -38,8 +31,6 @@ namespace ExpressThat.LovelyGit.Services.Data.Repositorys
             {
                 await _appDbContext.KnownGitRepositoryOrders.UpdateAsync(model, transaction);
             }
-
-            await _appDbContext.SaveChangesAsync(transaction);
         }
 
         public async Task<List<KnownGitRepository>> ApplyOrderAsync(IReadOnlyList<KnownGitRepository> repositories)
@@ -73,27 +64,36 @@ namespace ExpressThat.LovelyGit.Services.Data.Repositorys
             return orderedRepositories;
         }
 
-        public async Task RemoveRepositoryAsync(Guid repositoryId)
+        internal async Task RemoveRepositoryAsync(Guid repositoryId, ITransaction transaction)
         {
             var order = await GetOrderAsync();
-            if (!order.Remove(repositoryId))
+            if (order.RemoveAll(id => id == repositoryId) == 0)
             {
                 return;
             }
 
-            await SaveOrderAsync(order);
+            await WriteOrderAsync(new KnownGitRepositoryOrder
+            {
+                Id = DefaultOrderId,
+                RepositoryIds = Deduplicate(order),
+            }, true, transaction);
         }
 
-        public async Task AppendRepositoryAsync(Guid repositoryId)
+        internal async Task AppendRepositoryAsync(Guid repositoryId, ITransaction transaction)
         {
-            var order = await GetOrderAsync();
+            var existing = await _appDbContext.KnownGitRepositoryOrders.FindByIdAsync(DefaultOrderId);
+            var order = existing?.RepositoryIds ?? [];
             if (order.Contains(repositoryId))
             {
                 return;
             }
 
             order.Add(repositoryId);
-            await SaveOrderAsync(order);
+            await WriteOrderAsync(new KnownGitRepositoryOrder
+            {
+                Id = DefaultOrderId,
+                RepositoryIds = Deduplicate(order),
+            }, existing != null, transaction);
         }
 
         private static List<Guid> Deduplicate(IEnumerable<Guid> repositoryIds)
