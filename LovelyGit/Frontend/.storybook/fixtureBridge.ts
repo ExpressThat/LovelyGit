@@ -13,6 +13,7 @@ import { graphResponse } from "../stories/fixtures/graph";
 import { bisectRequest } from "./bisectFixture";
 import { searchHistory } from "./commitSearchFixture";
 import { diffRequest } from "./diffFixture";
+import { identityRequest } from "./identityFixture";
 import { managerRequest } from "./managerRequest";
 import { operationRequest } from "./operationFixture";
 import { patchRequest } from "./patchFixture";
@@ -108,14 +109,8 @@ export async function requestNativeMessage(
 		case "ContinueRepositoryOperation":
 			return operationRequest(command, body);
 		case "GetCommitIdentity":
-			return {
-				name: "Quinn Ellis",
-				email: "quinn@example.invalid",
-				nameSource: "Repository",
-				emailSource: "Repository",
-				isComplete: true,
-				hasRepositoryOverride: true,
-			};
+		case "ManageCommitIdentity":
+			return identityRequest(command, body);
 		case "GetHeadCommitMessage":
 			return {
 				headReference: "refs/heads/harbor",

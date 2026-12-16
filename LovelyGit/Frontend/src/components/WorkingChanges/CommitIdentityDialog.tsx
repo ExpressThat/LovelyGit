@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import type { RefObject } from "react";
 import {
 	LoaderCircle,
+	RefreshCw,
 	RotateCcw,
 	Save,
 	UserRound,
@@ -15,141 +16,206 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import type { GitCommitIdentity } from "@/generated/types";
+import type {
+	GitCommitIdentity,
+	GitIdentityValueSource,
+} from "@/generated/types";
 import { motion, useReducedMotion } from "@/lib/motion";
+import { useCommitIdentityDraft } from "./useCommitIdentityDraft";
+
+const sources: Record<GitIdentityValueSource, string> = {
+	Missing: "Not set",
+	Global: "Global settings",
+	System: "System settings",
+	Repository: "Repository",
+	Worktree: "Worktree",
+	Environment: "Environment",
+};
 
 export function CommitIdentityDialog({
 	error,
+	finalFocus,
 	identity,
 	isSaving,
+	isLoading,
+	clearing,
 	onClear,
+	onEdit,
 	onOpenChange,
+	onReload,
 	onSave,
 	open,
 }: {
 	error: string | null;
+	finalFocus?: RefObject<HTMLElement | null>;
 	identity: GitCommitIdentity | null;
 	isSaving: boolean;
+	isLoading: boolean;
+	clearing: boolean;
 	onClear: () => Promise<boolean>;
+	onEdit?: () => void;
 	onOpenChange: (open: boolean) => void;
+	onReload: () => Promise<void>;
 	onSave: (name: string, email: string) => Promise<boolean>;
 	open: boolean;
 }) {
-	const [name, setName] = useState(identity?.name ?? "");
-	const [email, setEmail] = useState(identity?.email ?? "");
-	const positionedNameRef = useRef(false);
-	const reduceMotion = useReducedMotion();
-	useEffect(() => {
-		if (!open) {
-			positionedNameRef.current = false;
-			return;
-		}
-		setName(identity?.name ?? "");
-		setEmail(identity?.email ?? "");
-	}, [identity, open]);
-
+	const reduce = useReducedMotion();
+	const { initialFocus, name, email, ready, retry, nameInput, emailInput } =
+		useCommitIdentityDraft(identity, open, isSaving, error, onEdit);
 	async function save() {
-		if (await onSave(name, email)) onOpenChange(false);
+		if (ready && (await onSave(name, email))) onOpenChange(false);
 	}
-
 	async function clear() {
-		if (await onClear()) onOpenChange(false);
+		if (!isSaving && (await onClear())) onOpenChange(false);
 	}
-
+	const problem = error && (
+		<p
+			id="commit-identity-error"
+			role="alert"
+			className="rounded-md border bg-card p-3 text-sm [overflow-wrap:anywhere]"
+		>
+			{error}
+		</p>
+	);
 	return (
 		<Dialog
 			onOpenChange={(next) => !isSaving && onOpenChange(next)}
 			open={open}
 		>
-			<DialogContent className="overflow-hidden sm:max-w-md">
+			<DialogContent
+				initialFocus={initialFocus}
+				finalFocus={finalFocus}
+				showCloseButton={!isSaving}
+				className="flex max-h-[88dvh] min-w-0 flex-col gap-4 overflow-y-auto motion-reduce:animate-none sm:max-w-md"
+			>
 				<DialogHeader>
 					<DialogTitle className="flex items-center gap-2">
 						<UserRound aria-hidden="true" className="size-5 text-primary" />
 						Commit identity
 					</DialogTitle>
 					<DialogDescription>
-						Choose the author details Git records for commits in this
-						repository.
+						Choose the author for future commits in this repository and its
+						linked worktrees.
 					</DialogDescription>
 				</DialogHeader>
-				<motion.div
-					animate={{ opacity: 1, y: 0 }}
-					className="grid gap-3"
-					initial={{ opacity: 0, y: reduceMotion ? 0 : 6 }}
-					transition={{ duration: reduceMotion ? 0 : 0.16 }}
-				>
-					<label
-						className="grid gap-1.5 text-xs font-medium"
-						htmlFor="commit-author-name"
-					>
-						Name
-						<Input
-							autoFocus
-							disabled={isSaving}
-							id="commit-author-name"
-							onFocus={(event) => {
-								if (positionedNameRef.current) return;
-								event.currentTarget.setSelectionRange(0, 0);
-								event.currentTarget.scrollLeft = 0;
-								positionedNameRef.current = true;
-							}}
-							onInput={(event) => setName(event.currentTarget.value)}
-							placeholder="Ada Lovelace"
-							value={name}
-						/>
-					</label>
-					<label
-						className="grid gap-1.5 text-xs font-medium"
-						htmlFor="commit-author-email"
-					>
-						Email
-						<Input
-							disabled={isSaving}
-							id="commit-author-email"
-							onInput={(event) => setEmail(event.currentTarget.value)}
-							placeholder="ada@example.com"
-							type="email"
-							value={email}
-						/>
-					</label>
-					{error ? (
-						<p className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-destructive text-xs">
-							{error}
-						</p>
-					) : null}
-					<p className="text-muted-foreground text-xs">
-						This creates a repository-local override. Your global Git settings
-						stay unchanged.
-					</p>
-				</motion.div>
-				<DialogFooter className="sm:justify-between">
-					<div>
-						{identity?.hasRepositoryOverride ? (
-							<Button
-								disabled={isSaving}
-								id="clear-commit-identity"
-								onClick={() => void clear()}
-								type="button"
-								variant="ghost"
-							>
-								<RotateCcw aria-hidden="true" /> Use Git defaults
+				{isLoading ? (
+					<p role="status">Reading commit identity…</p>
+				) : !identity ? (
+					<>
+						{problem}
+						<DialogFooter>
+							<Button type="button" ref={retry} onClick={() => void onReload()}>
+								<RefreshCw aria-hidden="true" /> Reload identity
 							</Button>
-						) : null}
-					</div>
-					<Button
-						disabled={isSaving || !name.trim() || !email.trim()}
-						id="save-commit-identity"
-						onClick={() => void save()}
-						type="button"
+						</DialogFooter>
+					</>
+				) : (
+					<form
+						className="grid min-w-0 gap-4"
+						noValidate
+						onSubmit={(event) => {
+							event.preventDefault();
+							event.stopPropagation();
+							void save();
+						}}
 					>
-						{isSaving ? (
-							<LoaderCircle aria-hidden="true" className="animate-spin" />
-						) : (
-							<Save aria-hidden="true" />
-						)}
-						{isSaving ? "Saving" : "Save for this repository"}
-					</Button>
-				</DialogFooter>
+						<motion.div
+							animate={{ opacity: 1, y: 0 }}
+							className="grid min-w-0 gap-3"
+							initial={reduce ? false : { opacity: 0, y: 6 }}
+							transition={{ duration: reduce ? 0 : 0.16 }}
+						>
+							<div className="grid min-w-0 gap-1.5">
+								<div className="flex flex-wrap justify-between gap-1 text-xs">
+									<label className="font-medium" htmlFor="commit-author-name">
+										Name
+									</label>
+									<span
+										id="commit-name-source"
+										className="text-muted-foreground"
+									>
+										{sources[identity.nameSource]}
+									</span>
+								</div>
+								<Input
+									{...nameInput}
+									aria-describedby="commit-name-source"
+									aria-label="Name"
+									disabled={isSaving}
+									id="commit-author-name"
+									autoComplete="off"
+									placeholder="Ada Lovelace"
+								/>
+							</div>
+							<div className="grid min-w-0 gap-1.5">
+								<div className="flex flex-wrap justify-between gap-1 text-xs">
+									<label className="font-medium" htmlFor="commit-author-email">
+										Email
+									</label>
+									<span
+										id="commit-email-source"
+										className="text-muted-foreground"
+									>
+										{sources[identity.emailSource]}
+									</span>
+								</div>
+								<Input
+									{...emailInput}
+									aria-describedby="commit-email-source"
+									aria-label="Email"
+									disabled={isSaving}
+									id="commit-author-email"
+									autoComplete="off"
+									type="email"
+									placeholder="ada@example.com"
+								/>
+							</div>
+							{problem}
+							{isSaving ? (
+								<p role="status" className="text-sm">
+									{clearing
+										? "Restoring Git defaults…"
+										: "Saving commit identity…"}
+								</p>
+							) : (
+								<p className="text-muted-foreground text-xs">
+									The labels show where Git gets each value. Saving changes only
+									the repository settings.
+								</p>
+							)}
+						</motion.div>
+						<DialogFooter className="gap-2 sm:justify-between">
+							{identity.hasRepositoryOverride && (
+								<Button
+									disabled={isSaving}
+									id="clear-commit-identity"
+									onClick={() => void clear()}
+									type="button"
+									variant="ghost"
+								>
+									<RotateCcw aria-hidden="true" />
+									Use Git defaults
+								</Button>
+							)}
+							<Button
+								disabled={!ready}
+								id="save-commit-identity"
+								type="submit"
+								className="sm:ml-auto"
+							>
+								{isSaving && !clearing ? (
+									<LoaderCircle
+										aria-hidden="true"
+										className="motion-safe:animate-spin"
+									/>
+								) : (
+									<Save aria-hidden="true" />
+								)}
+								Save for this repository
+							</Button>
+						</DialogFooter>
+					</form>
+				)}
 			</DialogContent>
 		</Dialog>
 	);

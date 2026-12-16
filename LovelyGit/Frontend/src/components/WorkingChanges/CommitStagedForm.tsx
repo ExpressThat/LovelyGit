@@ -174,6 +174,7 @@ export function CommitStagedForm({
 					<motion.p
 						animate={{ opacity: 1, y: 0 }}
 						role="status"
+						aria-label="Amend preview"
 						className="text-foreground text-xs font-medium"
 						exit={{ opacity: 0, y: reduceMotion ? 0 : -3 }}
 						initial={{ opacity: 0, y: reduceMotion ? 0 : -3 }}

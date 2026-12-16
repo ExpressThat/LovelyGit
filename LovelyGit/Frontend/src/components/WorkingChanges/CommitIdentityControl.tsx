@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
 	AlertTriangle,
 	LoaderCircle,
@@ -10,7 +10,7 @@ import type {
 	GitCommitIdentity,
 	GitIdentityValueSource,
 } from "@/generated/types";
-import { AnimatePresence, motion, useReducedMotion } from "@/lib/motion";
+import { motion, useReducedMotion } from "@/lib/motion";
 import { DeferredCommitIdentityDialog } from "./DeferredCommitIdentityDialog";
 import { useCommitIdentity } from "./useCommitIdentity";
 
@@ -21,8 +21,15 @@ export function CommitIdentityControl({
 	disabled: boolean;
 	repositoryId: string;
 }) {
-	const [open, setOpen] = useState(false);
 	const identity = useCommitIdentity(repositoryId);
+	const [editor, setEditor] = useState<typeof identity.visit | null>(null);
+	const trigger = useRef<HTMLButtonElement>(null);
+	const [focused, setFocused] = useState(false);
+	const open = editor === identity.visit;
+	function toggle(next: boolean) {
+		identity.clearFailure();
+		setEditor(next ? identity.visit : null);
+	}
 	const reduceMotion = useReducedMotion();
 	const summaryTitle = identityTitle(
 		identity.identity,
@@ -41,7 +48,7 @@ export function CommitIdentityControl({
 					{identity.isLoading ? (
 						<LoaderCircle
 							aria-label="Loading commit identity"
-							className="animate-spin"
+							className="motion-safe:animate-spin"
 							size={15}
 						/>
 					) : identity.identity?.isComplete ? (
@@ -54,12 +61,18 @@ export function CommitIdentityControl({
 						/>
 					)}
 				</div>
-				<AnimatePresence initial={false} mode="wait">
+				<div
+					role="status"
+					aria-label="Commit identity"
+					aria-atomic="true"
+					className="min-w-0 flex-1"
+					key={repositoryId}
+				>
 					<motion.div
 						animate={{ opacity: 1, y: 0 }}
-						className="min-w-0 flex-1"
-						exit={{ opacity: 0, y: reduceMotion ? 0 : -2 }}
-						initial={{ opacity: 0, y: reduceMotion ? 0 : 2 }}
+						initial={
+							reduceMotion || identity.isLoading ? false : { opacity: 0, y: 2 }
+						}
 						key={identityKey(
 							identity.identity,
 							identity.error,
@@ -77,11 +90,17 @@ export function CommitIdentityControl({
 							{summarySubtitle}
 						</p>
 					</motion.div>
-				</AnimatePresence>
+				</div>
 				<Button
+					ref={trigger}
+					aria-haspopup="dialog"
 					aria-label="Edit commit identity"
+					className="aria-disabled:opacity-50"
 					disabled={disabled || identity.isLoading || identity.isSaving}
-					onClick={() => setOpen(true)}
+					focusableWhenDisabled={focused}
+					onFocus={() => setFocused(true)}
+					onBlur={() => setFocused(false)}
+					onClick={() => toggle(true)}
 					size="icon-sm"
 					title="Edit commit identity"
 					type="button"
@@ -92,11 +111,16 @@ export function CommitIdentityControl({
 			</div>
 			{open ? (
 				<DeferredCommitIdentityDialog
-					error={identity.error}
+					error={identity.failure ?? identity.error}
+					finalFocus={trigger}
+					onReload={identity.load}
+					onEdit={identity.clearFailure}
+					isLoading={identity.isLoading}
+					clearing={identity.action === "clear"}
 					identity={identity.identity}
 					isSaving={identity.isSaving}
 					onClear={identity.clear}
-					onOpenChange={setOpen}
+					onOpenChange={toggle}
 					onSave={identity.save}
 					open={open}
 				/>
@@ -121,7 +145,7 @@ function identitySubtitle(
 	error: string | null,
 	loading: boolean,
 ) {
-	if (loading) return "Resolving Git configuration without starting a process";
+	if (loading) return "Checking Git settings…";
 	if (error) return error;
 	if (!identity?.isComplete)
 		return "Add an author name and email before committing";
@@ -133,7 +157,8 @@ function sourceLabel(
 	email: GitIdentityValueSource,
 ) {
 	if (name !== email) return "Mixed Git settings";
-	if (name === "Repository" || name === "Worktree") return "This repository";
+	if (name === "Worktree") return "This worktree";
+	if (name === "Repository") return "This repository";
 	if (name === "Environment") return "Environment override";
 	return "Git defaults";
 }

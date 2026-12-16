@@ -121,8 +121,9 @@ describe("CommitStagedForm", () => {
 				headReference: "refs/heads/feature/harbor",
 			},
 		});
-		expect(screen.getByRole("status")).toHaveTextContent("feature/harbor");
-		expect(screen.getByRole("status")).toHaveTextContent("aaaaaaaa");
+		const status = screen.getByRole("status", { name: "Amend preview" });
+		expect(status).toHaveTextContent("feature/harbor");
+		expect(status).toHaveTextContent("aaaaaaaa");
 
 		expect(
 			screen.getByText(
