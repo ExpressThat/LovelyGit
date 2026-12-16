@@ -28,29 +28,36 @@ internal sealed partial class WorkingTreeStatusListService
         var paths = await GitRepositoryDiscovery
             .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
             .ConfigureAwait(false);
-        return await GetPorcelainChangesFromWorktreeAsync(
-                paths.WorkTreeDirectory,
-                trackedOnly: false,
-                cancellationToken,
-                path)
-            .ConfigureAwait(false);
+        return await GetChangesForPathAsync(paths, path, cancellationToken).ConfigureAwait(false);
     }
+
+    internal Task<WorkingTreeChangesResponse> GetChangesForPathAsync(
+        GitRepositoryPaths paths,
+        string path,
+        CancellationToken cancellationToken) =>
+        GetPorcelainChangesFromWorktreeAsync(
+            paths.WorkTreeDirectory, trackedOnly: false, cancellationToken, path, paths.WorktreeGitDirectory);
 
     private async Task<WorkingTreeChangesResponse> GetPorcelainChangesFromWorktreeAsync(
         string workTreeDirectory,
         bool trackedOnly,
         CancellationToken cancellationToken,
-        string? path = null)
+        string? path = null,
+        string? adminDirectory = null)
     {
-        var arguments = new List<string>
+        var arguments = new List<string>(12);
+        if (adminDirectory != null)
         {
+            arguments.AddRange(["--git-dir", adminDirectory, "--work-tree", workTreeDirectory]);
+        }
+        arguments.AddRange([
             "--no-optional-locks",
             "--literal-pathspecs",
             "status",
             "--porcelain=v1",
             "-z",
             trackedOnly ? "--untracked-files=no" : "--untracked-files=all",
-        };
+        ]);
         if (path is not null)
         {
             arguments.Add("--");

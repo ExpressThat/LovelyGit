@@ -1,7 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
-using ExpressThat.LovelyGit.Services.Data.Models;
 using ExpressThat.LovelyGit.Services.Data.Repositorys;
+using ExpressThat.LovelyGit.Services.Git.Cli;
+using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 using ExpressThat.LovelyGit.Services.Git.WorkingTree;
 using ExpressThat.LovelyGit.Services.Git.WorkingTree.Models;
 using ExpressThat.LovelyGit.Services.NativeMessaging.Commands;
@@ -39,28 +40,20 @@ internal sealed class IgnoreWorkingTreePathCommandResolver
             return Failure(command, "RepositoryId is required.");
         }
 
-        KnownGitRepository repository = await _knownRepositories
-            .FindByIdAsync(command.Arguments.RepositoryId);
-        if (repository == null || string.IsNullOrWhiteSpace(repository.Path))
-        {
-            return Failure(command, "Known repository not found.");
-        }
-
         try
         {
-            var result = await _service.AddExactPathAsync(
-                    repository.Path,
-                    command.Arguments.Path,
-                    command.Arguments.Target,
-                    CancellationToken.None)
-                .ConfigureAwait(false);
-            if (result.Target == GitIgnoreTarget.Shared)
+            var args = command.Arguments;
+            var result = await _knownRepositories.WithVerifiedCheckoutAsync(args.RepositoryId, async resolve =>
             {
-                result.TargetChanges = await TryReadSharedIgnoreStatusAsync(
-                        repository.Path,
-                        CancellationToken.None)
+                var edit = await _service.AddExactPathAsync(resolve, args.Path, args.Target, CancellationToken.None)
                     .ConfigureAwait(false);
-            }
+                if (args.Target == GitIgnoreTarget.Shared)
+                {
+                    edit.Result.TargetChanges = await TryReadSharedIgnoreStatusAsync(edit.Paths).ConfigureAwait(false);
+                    await resolve.RecheckAfterGitAsync(edit.Paths).ConfigureAwait(false);
+                }
+                return edit.Result;
+            }).ConfigureAwait(false);
             return new CommandResponse<GitIgnoreResult>
             {
                 CommandUniqueId = command.CommandUniqueId,
@@ -75,14 +68,12 @@ internal sealed class IgnoreWorkingTreePathCommandResolver
         }
     }
 
-    private async Task<WorkingTreeChangesResponse?> TryReadSharedIgnoreStatusAsync(
-        string repositoryPath,
-        CancellationToken cancellationToken)
+    private async Task<WorkingTreeChangesResponse?> TryReadSharedIgnoreStatusAsync(GitRepositoryPaths paths)
     {
         try
         {
             return await _statusService
-                .GetChangesForPathAsync(repositoryPath, ".gitignore", cancellationToken)
+                .GetChangesForPathAsync(paths, ".gitignore", CancellationToken.None)
                 .ConfigureAwait(false);
         }
         catch (OperationCanceledException)

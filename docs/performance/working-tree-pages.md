@@ -46,3 +46,23 @@ The native walker enumerates each directory once. It keeps rules for the current
 A same-size edit with an ambiguous timestamp now costs a Git status process. The same applies to Gitlinks, intent-to-add, special file types and mandatory index extensions. In the progressive workflow one complete Git response satisfies both phases. Clear native cases still use metadata checks. A nested checkout, unsupported regex or failed directory traversal defers the untracked result to Git. A failed Git command surfaces an error instead of an incomplete success.
 
 Reproduce with `WorkingTreeStatParityTests`, `WorkingTreeIgnoreParityTests`, `WorkingTreeWatcherIgnoreTests`, `GitIgnoreMatcherPerformanceTests` and `WorkingTreeWatcherStartupTests`. The parity fixtures use disposable repositories and Git porcelain output. Include an equal-timestamp edit, a timestamp-only touch, an unborn branch, a split index, a dirty Gitlink, ignore negation and a same-stamp ignore file replacement when revisiting the fast path.
+
+## Editing exact ignore rules
+
+**Protect exact ignore edits and stream rule checks across linked worktrees** follows `c510ab53`. The benchmark measures the native edit service with the disposable checkout resolver. It excludes saved-tab database access, the shared file’s targeted Git status, watcher refreshes and WebView rendering.
+
+`GitIgnoreEditPerformanceTests` warms a small write, then adds `/cache.bin` to a 1,800,000-byte root `.gitignore` containing 100,000 LF-terminated rules. It repeats the action, checks the full file and verifies the duplicate did not add a second line. Allocation is the process-wide managed delta for both calls. The pool may already be warm in the full suite.
+
+| Windows Debug run | Write | Duplicate | Allocated |
+| --- | ---: | ---: | ---: |
+| Before, focused | 35.49 ms | 24.36 ms | 25,822,328 B |
+| With both content checks using stream hashing defaults, focused | 54.89 ms | 10.18 ms | 157,464 B |
+| With pooled 64 KiB verification reads, focused | 32.19 ms | 9.74 ms | 157,184 B |
+| Full run 1 | 33.15 ms | 9.51 ms | 25,216 B |
+| Full run 2 | 35.49 ms | 9.57 ms | 25,216 B |
+
+The pooled scanner compares UTF-8 rule bytes across buffer boundaries. A write now needs a sibling lock file, room for a full copy and extra reads to verify the original and prepared data. This protects against edits with identical timestamps and lengths. A duplicate skips the copy. The gain is clearest in allocation and duplicate checks. Write time on other filesystems can increase. External changes are still possible between the final checks and replacement.
+
+Writes wait only for the same destination. Linked worktrees share the local exclude file. An exact rule normally needs no Git process. When an exception could take priority, a scoped `git check-ignore` resolves the winning rule. A shared edit still requests Git status for just `.gitignore`, using the verified worktree and admin paths.
+
+Both full runs passed 2,162 tests. VSTest took 56.36 and 56.25 seconds. The entire gate took 69.91 and 64.24 seconds including build and cleanup, still above the one-minute target.

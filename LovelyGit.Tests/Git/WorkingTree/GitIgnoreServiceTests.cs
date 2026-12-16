@@ -7,7 +7,7 @@ public sealed class GitIgnoreServiceTests
     [Fact]
     public async Task AddExactPathAsync_AddsEscapedSharedRuleThatGitHonors()
     {
-        using var repository = await CreateRepositoryAsync();
+        using var repository = CreateRepository();
         var relativePath = "build/[draft] file.txt";
         Directory.CreateDirectory(Path.Combine(repository.Path, "build"));
         await File.WriteAllTextAsync(Path.Combine(repository.Path, relativePath), "draft");
@@ -16,8 +16,8 @@ public sealed class GitIgnoreServiceTests
             (await nativeChanges.GetChangesAsync(repository.Path, CancellationToken.None)).Untracked,
             file => file.Path == relativePath);
 
-        var result = await new GitIgnoreService().AddExactPathAsync(
-            repository.Path,
+        var (result, _) = await new GitIgnoreService().AddExactPathAsync(
+            TestCheckout.At(repository.Path),
             relativePath,
             GitIgnoreTarget.Shared,
             CancellationToken.None);
@@ -40,16 +40,16 @@ public sealed class GitIgnoreServiceTests
     [Fact]
     public async Task AddExactPathAsync_AddsLocalRuleOnce()
     {
-        using var repository = await CreateRepositoryAsync();
+        using var repository = CreateRepository();
         var service = new GitIgnoreService();
 
-        var added = await service.AddExactPathAsync(
-            repository.Path,
+        var (added, _) = await service.AddExactPathAsync(
+            TestCheckout.At(repository.Path),
             "notes.local",
             GitIgnoreTarget.Local,
             CancellationToken.None);
-        var duplicate = await service.AddExactPathAsync(
-            repository.Path,
+        var (duplicate, _) = await service.AddExactPathAsync(
+            TestCheckout.At(repository.Path),
             "notes.local",
             GitIgnoreTarget.Local,
             CancellationToken.None);
@@ -63,6 +63,11 @@ public sealed class GitIgnoreServiceTests
 
     [Theory]
     [InlineData("../outside.txt")]
+    [InlineData("docs/../build")]
+    [InlineData("directory//name")]
+    [InlineData("a/.git/index")]
+    [InlineData("./file")]
+    [InlineData("unsafe\0rule.txt")]
     [InlineData(".git/config")]
     [InlineData("unsafe\nrule.txt")]
     public async Task AddExactPathAsync_RejectsUnsafePaths(string path)
@@ -72,7 +77,7 @@ public sealed class GitIgnoreServiceTests
         await File.WriteAllTextAsync(sentinel, "unchanged");
 
         await Assert.ThrowsAsync<ArgumentException>(() => new GitIgnoreService().AddExactPathAsync(
-            directory.Path,
+            TestCheckout.At(directory.Path),
             path,
             GitIgnoreTarget.Shared,
             CancellationToken.None));
@@ -81,15 +86,27 @@ public sealed class GitIgnoreServiceTests
     }
 
     [Fact]
+    public async Task DirectoryComponentsFollowTheHostPathRules()
+    {
+        foreach (var path in new[] { "safe/D:/file", "safe/.. /file", ".git./config" })
+        {
+            Task Edit() => new GitIgnoreService().AddExactPathAsync(
+                _ => throw new InvalidOperationException("discovery"), path, GitIgnoreTarget.Shared, default);
+            if (OperatingSystem.IsWindows()) await Assert.ThrowsAsync<ArgumentException>(Edit);
+            else Assert.Equal("discovery", (await Assert.ThrowsAsync<InvalidOperationException>(Edit)).Message);
+        }
+    }
+
+    [Fact]
     public void BuildExactPattern_EscapesLiteralBackslashes()
     {
         Assert.Equal(@"/folder\\name.txt", GitIgnoreService.BuildExactPattern(@"folder\name.txt"));
     }
 
-    private static async Task<TemporaryDirectory> CreateRepositoryAsync()
+    private static TemporaryDirectory CreateRepository()
     {
         var repository = TemporaryDirectory.Create("lovelygit-ignore-command-");
-        await GitTestProcess.RunAsync(repository.Path, "init");
+        InitializedRepositoryTemplate.CopyInto(new DirectoryInfo(repository.Path));
         return repository;
     }
 }

@@ -1,49 +1,58 @@
 using System.Text;
+using ExpressThat.LovelyGit.Services.Git.Cli;
 using ExpressThat.LovelyGit.Services.Git.LovelyFastGitParser;
 
 namespace ExpressThat.LovelyGit.Services.Git.WorkingTree;
 
-internal sealed class GitIgnoreService
+internal sealed class GitIgnoreService(GitCliService git)
 {
-    private readonly SemaphoreSlim _writeLock = new(1, 1);
+    public GitIgnoreService() : this(new GitCliService()) { }
 
-    public async Task<GitIgnoreResult> AddExactPathAsync(
-        string repositoryPath,
+    // A slow disk must not stall unrelated repositories. Linked worktrees
+    // share info/exclude even though their checkout reservations differ.
+    private readonly Dictionary<string, TaskCompletionSource> _writes = new(StringComparer.OrdinalIgnoreCase);
+
+    public async Task<(GitIgnoreResult Result, GitRepositoryPaths Paths)> AddExactPathAsync(
+        ResolveSavedCheckout resolve,
         string relativePath,
         GitIgnoreTarget target,
         CancellationToken cancellationToken)
     {
-        if (!Enum.IsDefined(target))
+        if (!Enum.IsDefined(target)) throw new ArgumentOutOfRangeException(nameof(target));
+        var normalized = NormalizeRepositoryPath(relativePath);
+        var pattern = BuildExactPattern(normalized);
+        cancellationToken.ThrowIfCancellationRequested();
+        var paths = await resolve(cancellationToken).ConfigureAwait(false);
+
+        var file = new GitIgnoreFile(paths, target, git);
+        var owner = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        while (true)
         {
-            throw new ArgumentOutOfRangeException(nameof(target));
+            Task previous;
+            lock (_writes)
+            {
+                if (_writes.TryAdd(file.Destination, owner)) break;
+                previous = _writes[file.Destination].Task;
+            }
+            await previous.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
-        _ = NormalizeRepositoryPath(repositoryPath, relativePath);
-
-        var paths = await GitRepositoryDiscovery
-            .ResolveRepositoryPathsAsync(repositoryPath, cancellationToken)
-            .ConfigureAwait(false);
-        var normalizedPath = NormalizeRepositoryPath(paths.WorkTreeDirectory, relativePath);
-        var pattern = BuildExactPattern(normalizedPath);
-        var targetPath = target == GitIgnoreTarget.Local
-            ? Path.Combine(paths.GitDirectory, "info", "exclude")
-            : Path.Combine(paths.WorkTreeDirectory, ".gitignore");
-
-        await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
-            var added = await AppendIfMissingAsync(targetPath, pattern, cancellationToken)
-                .ConfigureAwait(false);
-            return new GitIgnoreResult
+            await resolve.RecheckAsync(paths, cancellationToken).ConfigureAwait(false);
+            var added = await file.AddAsync(resolve, normalized, pattern, cancellationToken).ConfigureAwait(false);
+            if (added) await resolve.RecheckAfterGitAsync(paths).ConfigureAwait(false);
+            else await resolve.RecheckAsync(paths, cancellationToken).ConfigureAwait(false);
+            return (new GitIgnoreResult
             {
                 Added = added,
                 Pattern = pattern,
                 Target = target,
-            };
+            }, paths);
         }
         finally
         {
-            _writeLock.Release();
+            lock (_writes) _writes.Remove(file.Destination);
+            owner.SetResult();
         }
     }
 
@@ -63,66 +72,27 @@ internal sealed class GitIgnoreService
         return builder.ToString();
     }
 
-    private static string NormalizeRepositoryPath(string repositoryPath, string relativePath)
+    private static string NormalizeRepositoryPath(string relativePath)
     {
         if (string.IsNullOrWhiteSpace(relativePath) ||
-            relativePath.ContainsAny(['\r', '\n']) ||
+            relativePath.ContainsAny(['\r', '\n', '\0']) ||
             Path.IsPathRooted(relativePath))
         {
             throw new ArgumentException("A repository-relative path is required.", nameof(relativePath));
         }
 
-        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(repositoryPath));
-        var candidate = Path.GetFullPath(Path.Combine(root, relativePath));
-        var rootPrefix = root + Path.DirectorySeparatorChar;
-        var comparison = OperatingSystem.IsLinux()
-            ? StringComparison.Ordinal
-            : StringComparison.OrdinalIgnoreCase;
-        if (!candidate.StartsWith(rootPrefix, comparison))
+        var normalized = Path.DirectorySeparatorChar == '\\' ? relativePath.Replace('\\', '/') : relativePath;
+        var comparison = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        var path = normalized.EndsWith('/') ? normalized.AsSpan(..^1) : normalized.AsSpan();
+        foreach (var range in path.Split('/'))
         {
-            throw new ArgumentException("The ignored path must stay inside the repository.", nameof(relativePath));
+            var part = path[range];
+            if (part.IsEmpty || part is "." or ".." ||
+                (OperatingSystem.IsWindows() && (part.Contains(':') || part[^1] is ' ' or '.')))
+                throw new ArgumentException("The ignored path must stay inside the repository.", nameof(relativePath));
+            if (part.Equals(".git", comparison))
+                throw new ArgumentException("Git metadata cannot be ignored.", nameof(relativePath));
         }
-
-        var normalized = Path.GetRelativePath(root, candidate);
-        if (Path.DirectorySeparatorChar == '\\') normalized = normalized.Replace('\\', '/');
-        if (normalized.Equals(".git", comparison) || normalized.StartsWith(".git/", comparison))
-        {
-            throw new ArgumentException("Git metadata cannot be ignored.", nameof(relativePath));
-        }
-
         return normalized;
-    }
-
-    private static async Task<bool> AppendIfMissingAsync(
-        string path,
-        string pattern,
-        CancellationToken cancellationToken)
-    {
-        await using var stream = new FileStream(
-            path,
-            FileMode.OpenOrCreate,
-            FileAccess.ReadWrite,
-            FileShare.Read,
-            bufferSize: 4096,
-            FileOptions.Asynchronous | FileOptions.SequentialScan);
-        using (var reader = new StreamReader(stream, Encoding.UTF8, true, 4096, leaveOpen: true))
-        {
-            while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
-            {
-                if (line.Equals(pattern, StringComparison.Ordinal)) return false;
-            }
-        }
-
-        var needsNewLine = stream.Length > 0 && !EndsWithNewLine(stream);
-        stream.Seek(0, SeekOrigin.End);
-        var text = $"{(needsNewLine ? Environment.NewLine : string.Empty)}{pattern}{Environment.NewLine}";
-        await stream.WriteAsync(Encoding.UTF8.GetBytes(text), cancellationToken).ConfigureAwait(false);
-        return true;
-    }
-
-    private static bool EndsWithNewLine(FileStream stream)
-    {
-        stream.Seek(-1, SeekOrigin.End);
-        return stream.ReadByte() is '\n' or '\r';
     }
 }

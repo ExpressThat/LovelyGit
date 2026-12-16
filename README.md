@@ -31,6 +31,8 @@ Creating, signing, deleting or pushing a tag reserves that checkout until Git fi
 
 ### Stage or unstage individual files
 
+To leave an untracked file out of future commits, right-click it in **Working Changes**. Choose whether to [ignore the exact path locally or share a rule with your team](docs/ignore-files.md).
+
 In **Working Changes**, select the files you want to stage or unstage. If a file has become a directory, refresh the list and choose its individual files. LovelyGit checks the whole selection before sending it to Git, even when a directory exists only in the index or the current commit. An initialized, tracked submodule can still be staged as a single entry.
 
 If another process changed the index or HEAD during the check, review the refreshed list before retrying. If the checkout disappeared while Git was running, reconnect the original checkout and inspect **Working Changes** first. Git may already have applied the selection.
