@@ -178,3 +178,22 @@ Group end times are relative to VSTest start. The first baseline failed the 200 
 An intermediate run also lost the first edit after a repository returned. Commit `4e5867ee` adds three regressions that restore Git metadata during watcher installation. Offline recovery checks newly discovered metadata after installing the relevant watchers, bounded to three stages. Healthy startup continues to use one discovery pass. Neither the failed intermediate watcher run nor the interrupted remote swap is counted as a passing result.
 
 Both final runs passed, and the local CI coverage and performance suites passed 1,948 and 99 tests respectively. The TRX names and arguments matched the full gate, including all original cases. The count of old top-level copy directories remained 5,788 after both suites and both full runs.
+
+## Patch fixtures and offline worktree checks
+
+**Reduce Git launches in patch tests and tolerate transient Windows fixture locks** follows `c35d3ef7`.
+
+The patch tests still create Git commits, check out their parents and run `git apply --check` on the text patches. The binary case still creates the root commit. The test seed now uses the shared empty repository initializer, saving three configuration commands. Eleven commits read the main ref directly. Four edits or deletions of tracked files use one commit command instead of staging separately. Together these remove 18 Git launches with no additional persistent state. Each case still owns a separate writable checkout.
+
+| Windows Debug | Patch tests, summed | VSTest | Complete gate |
+| --- | ---: | ---: | ---: |
+| Before, 2,265 tests | 6.73 s | 58.15 s | 69.09 s |
+| Before, repeat | 6.60 s | 56.04 s | 66.16 s |
+| After, 2,282 tests | 4.10 s | 56.36 s | 66.43 s |
+| After, repeat | 4.32 s | 55.65 s | 63.43 s |
+
+The eight patch tests overlap other collections. Their summed time savings do not predict total wall time. Both final runs passed and the whole gate still exceeds one minute. No performance limit changed.
+
+An intermediate run failed to move the disposable checkout offline before a remove test could start. Worktree and remote tests now share the same fixture rename helper. It retries Windows errors 5 and 32 with 10, 20 and 40 ms delays only while the source remains and the destination is absent. The command under test runs once. The worktree check verifies the original HEAD in the parked folder before and after the rejected command. Six cases exercise transient and persistent denial, different errors and changed paths.
+
+A separate experiment kept a write handle open across both reads of a 4 MiB bisect log. The original fixture took 0.96–1.00 s. With the handle open the same check took 0.58 s in one run and 1.35 s in another. The change was discarded. The parser and the original closed-file test remain unchanged.

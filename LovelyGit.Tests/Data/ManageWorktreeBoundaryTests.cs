@@ -89,7 +89,12 @@ public sealed class ManageWorktreeBoundaryTests
         var root = fixture.RepositoryPath;
         InitializedRepositoryTemplate.CopyInto(new DirectoryInfo(root));
         var saved = await fixture.Repositories.RegisterAsync(root);
-        Directory.Move(root, Path.Combine(fixture.RootPath, "unmounted"));
+        var parked = Path.Combine(fixture.RootPath, "unmounted");
+        var marker = Path.Combine(".git", "HEAD");
+        var originalHead = File.ReadAllBytes(Path.Combine(root, marker));
+        await FixtureDirectory.MoveAsync(root, parked);
+        Assert.False(Path.Exists(root));
+        Assert.Equal(originalHead, File.ReadAllBytes(Path.Combine(parked, marker)));
         var command = new NativeCommand<ManageWorktreeCommandArguments>
         {
             CommandType = NativeMessageType.ManageWorktree,
@@ -110,6 +115,8 @@ public sealed class ManageWorktreeBoundaryTests
         Assert.Equal(command.CommandType, result.CommandType);
         Assert.Contains("reach the saved folder", result.ErrorMessage);
         Assert.False(Directory.Exists(root));
+        Assert.Equal(originalHead, File.ReadAllBytes(Path.Combine(parked, marker)));
+        Assert.False(Path.Exists(command.Arguments.WorktreePath));
         Assert.Equal(saved.Id, Assert.Single(await fixture.Repositories.GetAllAsync()).Id);
     }
 

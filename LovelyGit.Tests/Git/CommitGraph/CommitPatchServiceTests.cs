@@ -45,7 +45,7 @@ public sealed class CommitPatchServiceTests
         repository.WriteFile("sample.txt", "old line\nsame line\n");
         repository.Commit("Add sample");
         repository.WriteFile("sample.txt", "new line\nsame line\n");
-        var commitHash = repository.Commit("Update sample");
+        var commitHash = repository.CommitTracked("Update sample");
 
         var response = await new CommitPatchService().GetCommitPatchAsync(
             repository.Path,
@@ -69,7 +69,7 @@ public sealed class CommitPatchServiceTests
         repository.WriteFile("sample.txt", "old with newline\n");
         repository.Commit("Add sample");
         repository.WriteFile("sample.txt", "new without newline");
-        var commitHash = repository.Commit("Update sample");
+        var commitHash = repository.CommitTracked("Update sample");
 
         var response = await new CommitPatchService().GetCommitPatchAsync(
             repository.Path, GitObjectId.Parse(commitHash), CancellationToken.None);
@@ -85,7 +85,7 @@ public sealed class CommitPatchServiceTests
         repository.WriteFile("sample.txt", "first\nold\nlast\n\n");
         repository.Commit("Add sample");
         repository.WriteFile("sample.txt", "first\nnew\nlast\n\n");
-        var commitHash = repository.Commit("Update sample");
+        var commitHash = repository.CommitTracked("Update sample");
 
         var response = await new CommitPatchService().GetCommitPatchAsync(
             repository.Path, GitObjectId.Parse(commitHash), CancellationToken.None);
@@ -134,7 +134,7 @@ public sealed class CommitPatchServiceTests
         repository.WriteFile("deleted.txt", "deleted\n");
         repository.Commit("Add file");
         repository.DeleteFile("deleted.txt");
-        var commitHash = repository.Commit("Delete file");
+        var commitHash = repository.CommitTracked("Delete file");
 
         var response = await new CommitPatchService().GetCommitPatchAsync(
             repository.Path, GitObjectId.Parse(commitHash), CancellationToken.None);
@@ -164,7 +164,19 @@ public sealed class CommitPatchServiceTests
         {
             RunGit(["add", "."]);
             RunGit(["commit", "-m", message]);
-            return RunGit(["rev-parse", "HEAD"]).StandardOutput.Trim();
+            return ReadHead();
+        }
+
+        public string CommitTracked(string message)
+        {
+            RunGit(["commit", "-am", message]);
+            return ReadHead();
+        }
+
+        private string ReadHead()
+        {
+            var head = System.IO.Path.Combine(Path, ".git", "refs", "heads", "main");
+            return File.ReadAllText(head).Trim();
         }
 
         public static TemporaryGitRepository Create()
@@ -175,23 +187,12 @@ public sealed class CommitPatchServiceTests
 
         private static bool InitializeTemplate(DirectoryInfo directory)
         {
-            var repository = new TemporaryGitRepository(directory);
-            repository.RunGit(["init"]);
-            repository.RunGit(["config", "user.name", "LovelyGit Test"]);
-            repository.RunGit(["config", "user.email", "test@example.invalid"]);
-            repository.RunGit(["config", "core.autocrlf", "false"]);
+            // Keep the root-commit patch case on an unborn branch.
+            InitializedRepositoryTemplate.InitializeEmpty(new GitCliService(), directory, "main");
             return true;
         }
 
-        public void Dispose()
-        {
-            foreach (var file in _directory.EnumerateFiles("*", SearchOption.AllDirectories))
-            {
-                file.Attributes = FileAttributes.Normal;
-            }
-
-            _directory.Delete(recursive: true);
-        }
+        public void Dispose() => RepositoryTemplateLifetime.DeleteDirectory(_directory);
 
         public void WriteFile(string relativePath, string contents)
         {

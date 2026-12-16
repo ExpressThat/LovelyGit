@@ -32,8 +32,8 @@ public sealed class RemoteCheckoutTests
             calls.Add(string.Join(" ", args));
             if (calls.Count == (interruption == "rollback" ? 2 : 1))
             {
-                await MoveFixtureAsync(root, prior);
-                if (interruption != "missing") await MoveFixtureAsync(replacement, root);
+                await FixtureDirectory.MoveAsync(root, prior);
+                if (interruption != "missing") await FixtureDirectory.MoveAsync(replacement, root);
                 if (interruption == "rollback") throw new IOException("push URL rejected");
             }
             else if (Directory.Exists(prior))
@@ -65,8 +65,8 @@ public sealed class RemoteCheckoutTests
         }, response.ErrorMessage);
         Assert.Equal(interruption == "rollback" ? 2 : 1, calls.Count);
         Assert.Equal(saved, Assert.Single(await store.GetAllAsync()));
-        if (interruption != "missing") await MoveFixtureAsync(root, replacement);
-        await MoveFixtureAsync(prior, root);
+        if (interruption != "missing") await FixtureDirectory.MoveAsync(root, replacement);
+        await FixtureDirectory.MoveAsync(prior, root);
         Assert.Equal(saved, await store.FindByIdAsync(saved.Id));
         await store.RemoveAsync(saved.Id);
         Assert.Empty(await store.GetAllAsync());
@@ -205,25 +205,6 @@ public sealed class RemoteCheckoutTests
         Assert.Equal(saved, Assert.Single(await store.GetAllAsync()));
         await store.RemoveAsync(saved.Id);
         Assert.Empty(await store.GetAllAsync());
-    }
-
-    private static async Task MoveFixtureAsync(string source, string destination)
-    {
-        // Retry only the fixture rename if Windows temporarily denies the move.
-        for (var attempt = 0; ; attempt++)
-        {
-            try
-            {
-                Directory.Move(source, destination);
-                return;
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException &&
-                OperatingSystem.IsWindows() && attempt < 3 &&
-                (error.HResult & 0xffff) is 5 or 32 && Directory.Exists(source) && !Path.Exists(destination))
-            {
-                await Task.Delay(10 << attempt);
-            }
-        }
     }
 
     private static void Seed(string path)
