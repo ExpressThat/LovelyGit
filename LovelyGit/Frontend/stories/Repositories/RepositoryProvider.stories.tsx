@@ -13,6 +13,7 @@ import {
 	useRepositoryContext,
 } from "@/lib/repositoryContext";
 import { sampleRepository } from "../../.storybook/fixtureBridge";
+import { expectFullyVisible } from "../checks";
 
 function Recovery() {
 	const { currentRepository, isLoadingRepositories } = useRepositoryContext();
@@ -99,9 +100,9 @@ export const ForgetEntry: Story = {
 	},
 	globals: { theme: "Midnight" },
 	play: async ({ canvas, userEvent }) => {
-		await userEvent.click(
-			await canvas.findByRole("button", { name: "Remove entry" }),
-		);
+		const remove = await canvas.findByRole("button", { name: "Remove entry" });
+		await expectFullyVisible(remove);
+		await userEvent.click(remove);
 		await expect(canvas.getByRole("status")).toHaveTextContent(
 			"All files on disk",
 		);
@@ -111,7 +112,9 @@ export const ForgetEntry: Story = {
 			"Check tide marks",
 		);
 		await expect(canvas.getByText("Z:/Work/Harbor")).toBeVisible();
-		await userEvent.click(canvas.getByRole("button", { name: "Remove entry" }));
+		const restored = canvas.getByRole("button", { name: "Remove entry" });
+		await expect(restored).toHaveFocus();
+		await userEvent.click(restored);
 		await userEvent.click(
 			canvas.getByRole("button", { name: "Discard draft and remove" }),
 		);

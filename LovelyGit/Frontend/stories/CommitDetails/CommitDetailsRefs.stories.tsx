@@ -28,6 +28,7 @@ export const Filter: Story = {
 		const input = await canvas.findByRole("textbox", {
 			name: "Filter commit references",
 		});
+		await expectFullyVisible(input);
 		await userEvent.type(input, "absent");
 		await expect(
 			canvas.getByText("No references match this filter."),

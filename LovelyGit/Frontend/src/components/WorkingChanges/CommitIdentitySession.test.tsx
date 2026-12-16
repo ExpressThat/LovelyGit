@@ -103,17 +103,28 @@ it.each([
 });
 
 it("offers only a read after a failed load and labels the effective sources", async () => {
+	const reload = deferred<GitCommitIdentity>();
 	send
 		.mockRejectedValueOnce(new Error("Drive offline"))
-		.mockResolvedValueOnce(other);
+		.mockReturnValueOnce(reload.promise);
 	const { user, dialog } = await open();
 	expect(dialog.getByRole("alert")).toHaveTextContent("Drive offline");
 	expect(dialog.queryByRole("textbox")).toBeNull();
 	const retry = dialog.getByRole("button", { name: "Reload identity" });
 	await waitFor(() => expect(retry).toHaveFocus());
 	await user.keyboard("{Enter}");
-	const name = await screen.findByLabelText("Name");
+	expect(dialog.getByRole("status")).toHaveTextContent(
+		"Reading commit identity",
+	);
+	expect(
+		dialog.getByRole("heading", { name: "Commit identity" }),
+	).toHaveFocus();
+	await act(async () => reload.resolve(other));
+	const name = await screen.findByLabelText<HTMLInputElement>("Name");
 	await waitFor(() => expect(name).toHaveFocus());
+	expect(name).toHaveValue(other.name);
+	expect(name.selectionStart).toBe(0);
+	expect(name.selectionEnd).toBe(0);
 	expect(name).toHaveAccessibleDescription(/worktree/i);
 	expect(screen.getByLabelText("Email")).toHaveAccessibleDescription(
 		/environment/i,

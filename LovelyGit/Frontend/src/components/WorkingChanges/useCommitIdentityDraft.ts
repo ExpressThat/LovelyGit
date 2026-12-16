@@ -1,4 +1,10 @@
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import {
+	type FormEvent,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react";
 import type { GitCommitIdentity } from "@/generated/types";
 
 export function useCommitIdentityDraft(
@@ -8,8 +14,12 @@ export function useCommitIdentityDraft(
 	error: string | null,
 	onEdit?: () => void,
 ) {
-	const [name, setName] = useState(identity?.name ?? "");
-	const [email, setEmail] = useState(identity?.email ?? "");
+	const [draftName, setName] = useState<string | null>(null);
+	const [draftEmail, setEmail] = useState<string | null>(null);
+	// Render newly loaded values before focusing. Writing the saved name
+	// after focus would move the caret to the end of a long author name.
+	const name = draftName ?? identity?.name ?? "";
+	const email = draftEmail ?? identity?.email ?? "";
 	const nameRef = useRef<HTMLInputElement>(null);
 	const emailRef = useRef<HTMLInputElement>(null);
 	const retry = useRef<HTMLButtonElement>(null);
@@ -18,12 +28,11 @@ export function useCommitIdentityDraft(
 	const nameError = !!error && /commit name|name to record/i.test(error);
 	const initialFocus = !identity ? retry : emailError ? emailRef : nameRef;
 
-	useEffect(() => {
+	useLayoutEffect(() => {
 		positioned.current = false;
-		if (!open || !identity) return;
-		setName(identity.name ?? "");
-		setEmail(identity.email ?? "");
-		nameRef.current?.focus();
+		setName(null);
+		setEmail(null);
+		if (open && identity) nameRef.current?.focus();
 	}, [identity, open]);
 	useEffect(() => {
 		if (!open || !error || isSaving) return;

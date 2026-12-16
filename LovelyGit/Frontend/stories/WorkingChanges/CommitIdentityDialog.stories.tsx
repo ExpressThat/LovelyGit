@@ -28,7 +28,7 @@ const meta = {
 		docs: {
 			description: {
 				component:
-					"Shows the saved source of each value in identity. The open prop controls visibility. Enter submits onSave and Use Git defaults calls onClear. While isSaving is true, clearing selects the progress label and dismissal is locked. An error with no identity offers onReload and isLoading announces the read. Escape requests closure through onOpenChange and finalFocus returns to the trigger.",
+					"Shows the saved source of each value in identity. The open prop controls visibility. Enter submits onSave and Use Git defaults calls onClear. While isSaving is true, clearing selects the progress label and dismissal is locked. An error with no identity offers onReload. Focus moves to the title while loading and to Name when the read succeeds. Source labels stay readable while the form enters and saves. Escape requests closure through onOpenChange and finalFocus returns to the trigger.",
 			},
 		},
 	},
@@ -109,6 +109,29 @@ export const UncertainResult: Story = {
 		await expectFocused(body.getByRole("button", { name: "Reload identity" }));
 		await userEvent.keyboard("{Enter}");
 		await expect(args.onReload).toHaveBeenCalledOnce();
+		await expectFocused(body.getByRole("heading", { name: "Commit identity" }));
 		await expect(args.onSave).not.toHaveBeenCalled();
+	},
+};
+
+export const SavingInDarkMode: Story = {
+	globals: { theme: "Midnight" },
+	args: { isSaving: true },
+	play: async ({ canvasElement, userEvent, args }) => {
+		const body = within(canvasElement.ownerDocument.body);
+		const panel = await body.findByRole("dialog");
+		await expectFullyVisible(panel);
+		await expect(body.getByRole("status")).toHaveTextContent(
+			"Saving commit identity",
+		);
+		for (const source of within(panel).getAllByText("Repository")) {
+			await expectFullyVisible(source);
+		}
+		await expect(
+			body.getByRole("button", { name: "Save for this repository" }),
+		).toBeDisabled();
+		await expectZoomedDialogFits(panel);
+		await userEvent.keyboard("{Escape}");
+		await expect(args.onOpenChange).not.toHaveBeenCalled();
 	},
 };

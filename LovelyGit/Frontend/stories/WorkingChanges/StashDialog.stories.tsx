@@ -147,13 +147,17 @@ export const RestoredOnBranch: Story = {
 	play: async ({ canvas, canvasElement, userEvent, args }) => {
 		await userEvent.click(canvas.getByRole("button", { name: "Stash" }));
 		const body = within(canvasElement.ownerDocument.body);
+		await expectFullyVisible(
+			await body.findByRole("dialog", { name: "Stashes" }),
+		);
 		await userEvent.click(
 			await body.findByRole("button", { name: "Branch from stash@{0}" }),
 		);
-		await userEvent.type(
-			await body.findByRole("textbox", { name: "Branch name" }),
-			"feature/recover",
-		);
+		const name = await body.findByRole("textbox", { name: "Branch name" });
+		await expectFullyVisible(name);
+		await expectFocused(name);
+		await userEvent.keyboard("feature/recover");
+		await expect(name).toHaveValue("feature/recover");
 		await userEvent.click(
 			body.getByRole("button", { name: "Create and restore" }),
 		);

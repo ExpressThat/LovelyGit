@@ -1,4 +1,4 @@
-import type { RefObject } from "react";
+import { type RefObject, useRef } from "react";
 import {
 	LoaderCircle,
 	RefreshCw,
@@ -60,6 +60,13 @@ export function CommitIdentityDialog({
 	open: boolean;
 }) {
 	const reduce = useReducedMotion();
+	const title = useRef<HTMLHeadingElement>(null);
+	function reload() {
+		// Move focus before unmounting Reload so the popup does not reclaim
+		// it from the new Name input on the next frame.
+		title.current?.focus({ preventScroll: true });
+		void onReload();
+	}
 	const { initialFocus, name, email, ready, retry, nameInput, emailInput } =
 		useCommitIdentityDraft(identity, open, isSaving, error, onEdit);
 	async function save() {
@@ -89,7 +96,11 @@ export function CommitIdentityDialog({
 				className="flex max-h-[88dvh] min-w-0 flex-col gap-4 overflow-y-auto motion-reduce:animate-none sm:max-w-md"
 			>
 				<DialogHeader>
-					<DialogTitle className="flex items-center gap-2">
+					<DialogTitle
+						ref={title}
+						tabIndex={-1}
+						className="flex items-center gap-2"
+					>
 						<UserRound aria-hidden="true" className="size-5 text-primary" />
 						Commit identity
 					</DialogTitle>
@@ -104,7 +115,7 @@ export function CommitIdentityDialog({
 					<>
 						{problem}
 						<DialogFooter>
-							<Button type="button" ref={retry} onClick={() => void onReload()}>
+							<Button type="button" ref={retry} onClick={reload}>
 								<RefreshCw aria-hidden="true" /> Reload identity
 							</Button>
 						</DialogFooter>
@@ -120,9 +131,9 @@ export function CommitIdentityDialog({
 						}}
 					>
 						<motion.div
-							animate={{ opacity: 1, y: 0 }}
+							animate={{ y: 0 }}
 							className="grid min-w-0 gap-3"
-							initial={reduce ? false : { opacity: 0, y: 6 }}
+							initial={reduce ? false : { y: 6 }}
 							transition={{ duration: reduce ? 0 : 0.16 }}
 						>
 							<div className="grid min-w-0 gap-1.5">
@@ -132,7 +143,7 @@ export function CommitIdentityDialog({
 									</label>
 									<span
 										id="commit-name-source"
-										className="text-muted-foreground"
+										className="text-popover-foreground"
 									>
 										{sources[identity.nameSource]}
 									</span>
@@ -154,7 +165,7 @@ export function CommitIdentityDialog({
 									</label>
 									<span
 										id="commit-email-source"
-										className="text-muted-foreground"
+										className="text-popover-foreground"
 									>
 										{sources[identity.emailSource]}
 									</span>

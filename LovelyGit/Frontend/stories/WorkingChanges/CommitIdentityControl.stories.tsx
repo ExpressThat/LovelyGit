@@ -20,7 +20,7 @@ const meta = {
 		docs: {
 			description: {
 				component:
-					"Reads the author for repositoryId and opens the editor with Enter. The pencil stays disabled during loading, writes and when the parent sets disabled. Tab moves to Email and Enter saves. Escape keeps the prior identity and restores focus. An unreadable or uncertain result requires a reload. A tab switch discards the draft and ignores late replies.",
+					"Reads the author for repositoryId and opens the editor with Enter. The pencil stays disabled during loading, writes and when the parent sets disabled. Tab moves to Email and Enter saves. Escape keeps the prior identity and restores focus. After a failed read, Enter on Reload identity moves focus to the start of the recovered name. The source labels remain visible during save. A tab switch discards the draft and ignores late replies.",
 			},
 		},
 	},
@@ -112,6 +112,9 @@ export const Recovery: Story = {
 		await expectFullyVisible(name);
 		await expectFocused(name);
 		await expect(name).toHaveAccessibleDescription("Worktree");
+		await expect(name).toHaveValue("Quinn Ellis");
+		await expect(name).toHaveProperty("selectionStart", 0);
+		await expect(name).toHaveProperty("selectionEnd", 0);
 		await expect(
 			form.getByRole("textbox", { name: "Email" }),
 		).toHaveAccessibleDescription("Environment");
@@ -161,6 +164,14 @@ export const Saving: Story = {
 			),
 		);
 		await expect(save).toBeDisabled();
+		for (const field of ["Name", "Email"]) {
+			const input = form.getByRole("textbox", { name: field });
+			await expect(input).toBeDisabled();
+			await expect(input).toHaveAccessibleDescription("Repository");
+		}
+		for (const source of form.getAllByText("Repository")) {
+			await expectFullyVisible(source);
+		}
 		await userEvent.keyboard("{Escape}");
 		await expect(panel).toBeVisible();
 	},

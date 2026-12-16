@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 import { SparseCheckoutManagerContent } from "@/components/TopNavBar/components/SparseCheckoutManagerContent";
 import { Dialog } from "@/components/ui/dialog";
 import { showSparse } from "../../.storybook/sparseFixture";
@@ -70,17 +70,22 @@ export const Reconnect: Story = {
 		await userEvent.click(body.getByRole("button", { name: "Retry" }));
 		const editor = await body.findByRole("textbox", { name: "Directories" });
 		await expect(editor).toHaveValue("src");
-		editor.focus();
+		const apply = body.getByRole("button", { name: "Apply selection" });
+		await waitFor(() => expect(apply).toBeEnabled());
+		// Let the dialog restore focus after Retry unmounts before starting Tab navigation.
+		await new Promise(requestAnimationFrame);
+		await userEvent.click(editor);
+		await expectFocused(editor);
 		await userEvent.tab();
 		const mode = body.getByRole("switch", { name: "Cone mode" });
 		await expectFocused(mode);
+		await expect(mode).toBeChecked();
 		await userEvent.keyboard(" ");
 		await expect(mode).not.toBeChecked();
+		await expectFocused(mode);
 		await userEvent.clear(editor);
 		await userEvent.type(editor, "/*{Enter}!/vendor/");
-		await userEvent.click(
-			body.getByRole("button", { name: "Apply selection" }),
-		);
+		await userEvent.click(apply);
 		await expect(
 			await body.findByText("2 selections checked out"),
 		).toBeVisible();
