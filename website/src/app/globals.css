@@ -108,9 +108,33 @@ main { min-height: calc(100svh - 200px); }
 .line-link { gap: 7px; font-weight: 530; font-size: 15px; color: var(--blue); width: fit-content; }
 .line-link:hover { color: white; }
 footer { border-top: 1px solid var(--line); }
-.end { gap: 25px; color: var(--quiet); font-size: 14px; padding-block: 37px; }
+.end { flex-wrap: wrap; gap: 20px; color: var(--quiet); font-size: 14px; padding-block: 34px 24px; }
 .end .brand { color: white; font-size: 20px; }
-.end span { margin-right: auto; }
+.publisher { margin-right: auto; padding-left: 20px; border-left: 1px solid var(--line); }
+.publisher strong { color: var(--ink); font-size: 16px; font-weight: 600; letter-spacing: -.025em; }
+.end nav { display: flex; flex-wrap: wrap; gap: 12px 22px; }
+.credits {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.credit a { display: inline-flex; align-items: center; gap: 3px; }
+.credit a:hover, .credit a:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+.credit svg { transition: transform .18s; }
+.credit a:hover svg, .credit a:focus-visible svg { transform: translate(2px, -2px); }
+@media (max-width: 860px) {
+  .end nav { width: 100%; gap: 12px 18px; }
+}
+@media (max-width: 480px) {
+  .end { padding-block: 26px; gap: 17px; }
+  .publisher { width: 100%; padding: 0; border: 0; margin-top: -10px; }
+}
 dialog {
   color: var(--ink);
   background: var(--panel);
@@ -151,8 +175,6 @@ body:has(dialog[open]) { overflow: hidden; }
   .menu-toggle,.mast .mobile-github { display: flex; }
   .menu-toggle { order: 1; padding: 6px; }
   .button.compact { font-size: 13px; min-height: 35px; padding-inline: 11px; }
-  .end { flex-wrap: wrap; gap: 14px 20px; }
-  .end span { flex-basis: 45%; }
 }
 @media(max-width: 390px) {
   .brand { font-size: 18px; gap: 5px; }

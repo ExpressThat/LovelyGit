@@ -1,5 +1,6 @@
 import type { Viewport } from "next";
 import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
 import localFont from "next/font/local";
 import "@fontsource/instrument-serif/latin-400-italic.css";
 import "./globals.css";
@@ -25,10 +26,21 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <footer>
           <div className="shell end">
             <Brand />
-            <span>© ExpressThat</span>
-            <Link href="/docs">Documentation</Link>
-            <a href={repo + "/issues"}>Report an issue</a>
-            <a href={repo + "/blob/master/LICENSE"}>MIT License</a>
+            <p className="publisher">An <strong>ExpressThat</strong> product</p>
+            <nav aria-label="Footer">
+              <Link href="/docs">Documentation</Link>
+              <a href={repo + "/issues"}>Report an issue</a>
+              <a href={repo + "/blob/master/LICENSE"}>MIT License</a>
+            </nav>
+            <div className="credits">
+              <span>© ExpressThat</span>
+              <p className="credit">
+                Built by{" "}
+                <a href="https://www.rosssearle.com/">
+                  Ross Searle <ArrowUpRight size={14} aria-hidden="true"/>
+                </a>
+              </p>
+            </div>
           </div>
         </footer>
       </body>

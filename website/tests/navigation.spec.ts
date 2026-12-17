@@ -86,6 +86,28 @@ test("gallery uses unmodified screenshots and supports keyboard zoom", async ({p
 
 const latest = "https://github.com/ExpressThat/LovelyGit/releases/latest";
 
+test("the footer credit links to Ross Searle’s portfolio across the site", async ({page}) => {
+  for (const path of ["/", "/performance", "/download", "/docs/history"]) {
+    await page.goto(path);
+    const footer = page.getByRole("contentinfo");
+    const credit = footer.getByRole("link", { name: /Ross Searle/ });
+    await expect(credit).toHaveAttribute("href", "https://www.rosssearle.com/");
+    await expect(footer).toContainText("© ExpressThat");
+    await expect(footer.locator(".publisher")).toHaveText("An ExpressThat product");
+    await expect(footer.locator(".publisher strong")).toBeVisible();
+    await credit.focus();
+    await expect(credit).toBeFocused();
+    await expect(credit).toBeInViewport();
+  }
+  for (const width of [320, 768, 1280]) {
+    await page.setViewportSize({width, height: 740});
+    const result = await new AxeBuilder({page}).include("footer").analyze();
+    expect(result.violations.map(v => v.id)).toEqual([]);
+    expect(await page.locator("footer a").evaluateAll(links =>
+      links.every(link => link.getBoundingClientRect().right <= innerWidth))).toBe(true);
+  }
+});
+
 test("release notes and software metadata follow GitHub's latest release without JavaScript", async ({ browser }) => {
   const page = await browser.newPage({ javaScriptEnabled: false });
   try {
