@@ -1,0 +1,128 @@
+.benchmarks {
+  background: radial-gradient(ellipse 55% 420px at 76% 5%, #27225399, transparent),
+    radial-gradient(ellipse 42% 440px at 13% 3%, #0d355965, transparent);
+}
+.bench-intro {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr;
+  align-items: center;
+  gap: 7%;
+  padding-block: clamp(68px, 8vw, 110px);
+}
+.bench-intro h1 {
+  margin: 20px 0 24px;
+  font-size: clamp(58px, 6.5vw, 96px);
+  line-height: .99;
+  letter-spacing: -.065em;
+  font-weight: 550;
+  text-wrap: balance;
+}
+.bench-intro em {
+  color: #8bdcff;
+  font: italic 400 1.18em/1 "Instrument Serif",Georgia,serif;
+  letter-spacing: -.045em;
+  padding-right: .08em;
+}
+.benchmarks p { color: #b6bfd4; line-height: 1.7; max-width: 740px; }
+.bench-intro p, .bench-section > p { font-size: clamp(16px, 1.5vw, 19px); }
+.bench-intro .line-link { margin-top: 26px; }
+.comparison {
+  min-width: 0;
+  margin: 0;
+  padding: clamp(18px, 2.5vw, 38px);
+  border: 1px solid #90b4ff42;
+  border-radius: 23px;
+  background: linear-gradient(145deg, #142039, #0c1120 65%);
+  box-shadow: 0 18px 54px #03040980, inset 0 1px #ffffff0c;
+}
+.compare-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  position: relative;
+}
+.comparison label {
+  flex: 1;
+  text-align: center;
+  cursor: pointer;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 520;
+  padding: 9px 6px;
+  color: #c0cae0;
+  border: 1px solid transparent;
+}
+.comparison label:hover { background: #ffffff0d; color: white; }
+.comparison input:checked + label { color: #99e3ff; background: #1d3250; border-color: #90cfff40; }
+.comparison input:focus-visible + label { outline: 3px solid var(--blue); outline-offset: 2px; }
+.comparison figure {
+  display: none;
+  order: 1;
+  flex-basis: 100%;
+  margin-top: 14px;
+  padding-top: 25px;
+  border-top: 1px solid var(--line);
+}
+.comparison input:checked + label + figure { display: block; }
+.comparison figcaption { font-weight: 550; font-size: 19px; letter-spacing: -.025em; }
+.timing {
+  margin-top: 24px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 9px;
+  align-items: baseline;
+}
+.timing span { color: #cad5ed; }
+.timing b { font-size: 22px; letter-spacing: -.04em; font-weight: 550; }
+.timing > div { grid-column: 1 / -1; background: #293047; border-radius: 4px; }
+.timing i {
+  height: 13px;
+  display: block;
+  background: linear-gradient(105deg, #65acff, #87f2fa);
+  border-radius: 4px;
+  transform-origin: left;
+  animation: draw-bar .32s ease-out;
+}
+.timing + .timing i { background: linear-gradient(105deg, #888efa, #ceadff); }
+@keyframes draw-bar { from { transform: scaleX(0); } }
+.comparison p { font-size: 13px; margin-top: 25px; color: var(--quiet); }
+.bench-section { padding-block: clamp(60px, 7vw, 96px); border-top: 1px solid var(--line); }
+.bench-section .headline { margin: 18px 0 22px; }
+.bench-rows { margin: 42px 0 24px; }
+.bench-rows > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr 2fr;
+  gap: 5%;
+  border-top: 1px solid var(--line);
+  padding-block: 32px;
+}
+.bench-rows h3 { letter-spacing: -.035em; font-size: 23px; font-weight: 550; }
+.bench-rows span { color: var(--quiet); font-size: 14px; display: block; margin-top: 5px; }
+.bench-rows .line-link { margin-top: 14px; font-size: 14px; }
+.benchmarks dl, .benchmarks dd { margin: 0; }
+.bench-rows dl div { display: flex; flex-wrap: wrap; gap: 6px; justify-content: space-between; }
+.bench-rows dl div:first-child { color: #8edfff; margin-bottom: 9px; }
+.bench-rows dl div + div { color: #cdb9ff; }
+.bench-rows dd { font-weight: 570; font-variant-numeric: tabular-nums; }
+.bench-rows strong { font-weight: 540; font-size: 29px; letter-spacing: -.045em; color: #8edfff; }
+.bench-section p + p { margin-top: 18px; }
+.bench-links { display: flex; gap: 24px; flex-wrap: wrap; align-items: center; margin-top: 32px; }
+@media (max-width: 1160px) {
+  .comparison label { flex-basis: 29%; }
+}
+@media (max-width: 900px) {
+  .bench-intro { grid-template-columns: 1fr; gap: 34px; }
+  .bench-rows > div { grid-template-columns: 1fr 1fr; gap: 18px 6%; }
+  .bench-rows > div > :last-child { grid-column: 1 / -1; }
+}
+@media (max-width: 580px) {
+  .bench-intro h1 { font-size: clamp(48px, 12vw, 62px); }
+  .bench-rows > div { grid-template-columns: 1fr; }
+  .comparison label { padding-inline: 2px; }
+  .benchmarks { overflow-wrap: anywhere; }
+  .benchmarks .line-link { max-width: 100%; }
+}
+@media (forced-colors: active) {
+  .comparison input:checked + label { border-color: Highlight; text-decoration: underline; }
+  .timing i { background: CanvasText; forced-color-adjust: none; }
+}

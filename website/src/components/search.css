@@ -1,0 +1,57 @@
+.find, .find-input, .find-help, .matches a, .find-help label { display: flex; align-items: center; }
+.find {
+  font-size: 13px;
+  border-radius: 9px;
+  color: #bdc8de;
+  border: 1px solid var(--line);
+  gap: 9px;
+  min-height: 36px;
+  padding-inline: 11px;
+  background: #10141f;
+}
+.find:hover { color: white; border-color: #536180; }
+.find kbd { margin-left: 16px; color: #c4cce0; border:1px solid #384155; padding: 0 6px; border-radius: 5px; }
+.search-panel {
+  margin: 12vh auto auto;
+  width: min(625px, 94vw);
+  max-height: 80dvh;
+}
+.search-panel[open] { display: flex; flex-direction: column; }
+.find-input { flex: none; border-bottom: 1px solid var(--line); padding: 12px 18px; gap: 10px; }
+.find-input input { min-width: 0; flex: 1; font-size: 17px; padding: 8px 6px; }
+.find-input input::placeholder { color: var(--quiet); }
+.find-input input:focus-visible { outline: 2px solid var(--blue); border-radius: 5px; outline-offset: 0; }
+.find-input button { display: grid; place-items: center; width: 36px; height: 36px; }
+.matches { overflow-y: auto; overscroll-behavior: contain; padding: 10px 14px 15px; }
+.matches p { color: var(--quiet); font-size: 14px; margin: 5px 9px 10px; }
+.matches a { padding: 12px; justify-content: space-between; border-radius: 10px; gap: 12px; }
+.matches a strong { font-weight: 570; color: white; display: block; font-size: 16px; }
+.matches a span span { color: #b1bbd1; font-size: 14px; }
+.matches a:hover,.matches a:focus-visible,.search-panel:has(.find-input input:focus) a:first-of-type { background: #1a2941; }
+.matches a:focus-visible { outline-offset: -2px; }
+.find-help {
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--quiet);
+  border-top: 1px solid var(--line);
+  padding: 11px 20px;
+  gap: 12px;
+}
+.find-help label { cursor:pointer; gap: 8px; min-height: 26px; }
+.find-help input { margin: 0; width: 18px; height: 18px; }
+@media (max-width: 1140px) {
+  .mast { gap: 3%; }
+  .mast nav,.actions { gap: 18px; }
+  .find span, .find kbd { display: none; }
+  .find { padding: 8px; border-color: transparent; background: transparent; }
+}
+@media (max-width: 925px) { .mast .github { display:none; } }
+@media (max-width: 600px) {
+  .actions { gap: 7px; }
+  .mast { gap: 5px; }
+  .find-help span { display: none; }
+  .search-panel { margin-top: 5dvh; max-height: 88dvh; }
+  .find-input { padding: 9px; gap: 5px; }
+  .find-input input { font-size: 16px; }
+}
+@media(max-width: 350px) { .mast .brand img { width: 24px; } .mast .button.compact { padding: 0 8px; } }

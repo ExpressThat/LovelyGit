@@ -1,0 +1,13 @@
+node_modules/
+.next/
+.open-next/
+.wrangler/
+.env*
+.dev.vars*
+next-env.d.ts
+*.tsbuildinfo
+playwright-report/
+test-results/
+public/previews/
+/public/share-fonts/
+AGENTS.md

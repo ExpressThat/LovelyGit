@@ -1,0 +1,4 @@
+import { origin } from "@/lib/product";
+export default function robots() {
+  return { rules: { userAgent: "*", allow: "/" }, sitemap: origin + "/sitemap.xml" };
+}

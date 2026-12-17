@@ -1,0 +1,127 @@
+.manual {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr) 198px;
+  gap: clamp(28px, 4vw, 74px);
+  align-items: start;
+  width: min(1430px, 93%);
+  margin: auto;
+}
+.doc-side,.doc-right {
+  position: sticky;
+  top: var(--header);
+  max-height: calc(100dvh - var(--header));
+  padding: 38px 13px 42px 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #384257 transparent;
+}
+.doc-side { border-right: 1px solid var(--line); }
+.manual-label,.pager small,.small-docs summary { display: flex; align-items:center; gap: 8px; }
+.manual-label { font-size: 15px; font-weight: 620; }
+.manual-label svg { color: var(--blue); }
+.manual-label small { color: var(--quiet); font-weight: 420; }
+.chapters p,.toc p {
+  margin: 24px 0 8px 10px;
+  font-size: 14px;
+  font-weight: 620;
+}
+.chapters a,.toc a {
+  display: block;
+  padding: 7px 10px;
+  border-radius: 7px;
+  color: var(--quiet);
+  font-size: 14px;
+}
+.chapters a:hover, .toc a:hover { color: #fff; background: #ffffff0c; }
+.chapters a[aria-current] { color: #96d4ff; background: #16253e; }
+.chapters a:focus-visible,.toc a:focus-visible { outline-offset: -2px; }
+.toc p { margin-top: 0; }
+.toc a { border-left: 1px solid #333948; border-radius: 0; padding-left: 14px; }
+.toc a:hover { border-color: var(--blue); }
+.guide {
+  padding: 55px 0 80px;
+  color: #c4cbdb;
+  line-height: 1.78;
+  overflow-wrap: anywhere;
+  max-width: 816px;
+  width: 100%;
+  margin: auto;
+}
+.guide h1, .guide h2, .guide strong { color: var(--ink); }
+.guide h1 { font-size: clamp(36px, 4.3vw, 54px); margin: 13px 0 16px; }
+.guide .intro { font-size: 19px; color: #afbbd2; line-height: 1.62; }
+.guide section { margin-top: 41px; }
+.guide section:first-of-type { border-top: 1px solid var(--line); padding-top: 35px; }
+.guide h2 {
+  font-size: clamp(23px, 2vw, 29px);
+  line-height: 1.26;
+  font-weight: 590;
+  letter-spacing: -.035em;
+  margin-bottom: 16px;
+  text-wrap: balance;
+}
+.guide h2:target { color: var(--blue); }
+.guide section p { margin: 16px 0; }
+.guide section a { color: var(--blue); text-decoration: underline; text-underline-offset: 4px; }
+.guide section a:hover { color: white; }
+.guide strong { font-weight: 600; }
+.guide li { padding-left: .3em; margin-block: 10px; }
+.guide li::marker { color: var(--blue); font-weight: 600; }
+.guide ol,.guide ul { padding-left: 1.42em; }
+.guide code { font-size: .91em; background: #192031; color: #c0e2ff; border-radius: 5px; padding: .14em .3em; }
+.guide pre { background: #151c29; border-radius: 12px; padding: 18px; white-space: pre-wrap; }
+.guide pre code { background: none; padding: 0; }
+.shot { display: block; margin: 24px auto; }
+.shot figcaption { display: block; color: var(--quiet); font-size: 14px; margin: 10px 0; line-height: 1.5; }
+.image-link {
+  display:block;
+  width:100%;
+  border-radius:12px;
+  position:relative;
+  border:1px solid #333e55;
+  overflow:hidden;
+  cursor:zoom-in;
+}
+.image-link:hover { border-color: var(--blue); }
+.image-link img { width: 100%; height: auto; }
+.image-link > svg {
+  box-sizing: content-box;
+  padding: 8px;
+  background: #131b2af5;
+  border-radius: 7px;
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  border: 1px solid #ffffff3b;
+}
+.pager { display: flex; gap: 14px; margin-top: 52px; }
+.pager a {
+  border: 1px solid var(--line);
+  padding: 14px 17px;
+  border-radius: 12px;
+  background: var(--panel);
+  color: white;
+  flex: 1;
+}
+.pager a:hover { border-color: var(--blue); }
+.pager small { color: var(--blue); }
+.pager a:has(small svg:last-child:not(:first-child)) { text-align: right; }
+.small-docs, .inline-toc { display: none; }
+.guide summary { cursor: pointer; padding: 12px 0; color: var(--blue); }
+@media(max-width: 1120px) {
+  .manual { grid-template-columns: 215px minmax(0,1fr); }
+  .doc-right { display: none; }
+  .inline-toc { display: block; margin-top: 12px; }
+  .inline-toc p { display: none; }
+}
+@media(max-width: 800px) {
+  .manual { display:block; width: 90%; }
+  .doc-side,.inline-toc { display:none; }
+  .guide { padding: 10px 0 50px; }
+  .small-docs { display:block; border-bottom:1px solid var(--line); margin-bottom:32px; }
+  .small-docs summary svg:last-child { margin-left:auto; }
+  .small-docs .toc { margin-top: 16px; }
+  .small-docs .chapters { padding-bottom: 24px; }
+  .small-docs summary::-webkit-details-marker { display: none; }
+  .pager { flex-direction: column; }
+}
