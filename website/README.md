@@ -82,7 +82,9 @@ npx playwright install chromium --only-shell
 npm test
 ```
 
-Playwright starts Wrangler on port 8787. To use a running local Worker instead, set `SITE_URL` to its loopback URL. The tests check the sitemap and internal links, package URLs, guide images, keyboard focus, dialog dismissal, search and recovery, and responsive layouts. They run axe at both narrow and wide widths. Retain the original captures when investigating viewport-specific issues.
+Playwright starts Wrangler on port 8787. To use a running local Worker instead, set `SITE_URL` to its loopback URL. Keep the canonical domain first in Wrangler’s routes because local previews use it as the host. Playwright also starts the built Next.js server on port 8788 to exercise all five alias host headers without following redirects to the public site.
+
+The tests check the sitemap and internal links, package URLs, guide images, keyboard focus, dialog dismissal, search and recovery, and responsive layouts. They run axe at both narrow and wide widths. Retain the original captures when investigating viewport-specific issues.
 
 To audit the production output with an installed Chrome browser, start `npm run preview` and run `npm run audit:pages` in a second terminal. This command visits every sitemap URL using mobile and desktop Lighthouse settings. It prints a JSON record per run and exits unsuccessfully if any category falls below 100. For a single page use `node scripts/lighthouse.mjs /docs/history`.
 
@@ -100,13 +102,13 @@ For Cloudflare Workers Builds, use these settings.
 
 The [OpenNext config](./open-next.config.ts) calls `npm run build:next` internally. Keep this separate from the outer build to avoid recursion. A plain Next.js build leaves Wrangler without the compiled OpenNext config. Look for `OpenNext configuration, Worker and static assets verified.` in the build log before deployment starts.
 
-[wrangler.jsonc](./wrangler.jsonc) targets the Worker `lovelygit-website`. The canonical host is `lovelygit.com`. Both `lovelygit.net` and `lovelygit.org` and the three www aliases redirect permanently to the same path and query on the canonical host. The host redirects are defined in [next.config.ts](./next.config.ts). Review existing DNS records, Worker routes and the active Cloudflare account before deploying custom domains. The zones need to be available in that account.
+[wrangler.jsonc](./wrangler.jsonc) targets the Worker `lovelygit-website`. The canonical host is `www.lovelygit.com`. The bare `lovelygit.com` domain and both forms of `lovelygit.net` and `lovelygit.org` redirect permanently to the same path and query on the canonical host. The host redirects are defined in [next.config.ts](./next.config.ts). Check for conflicting Cloudflare redirects before deploying. A rule sending www back to the bare domain would cause a loop. Review existing DNS records, Worker routes and the active Cloudflare account before deploying custom domains. The zones need to be available in that account.
 
 Use `npx wrangler login` and `npx wrangler whoami` for local deployment. When ready, `npm run deploy` builds the Worker and deploys its configured routes. Keep credentials outside source control. Invocation logging is enabled under `observability.logs`. Review account retention and access to request logs before going live.
 
 Release notes and all six downloads use [GitHub’s latest release links](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases). Before publishing a release as Latest, confirm it includes the x64 and ARM64 packages for all three platforms. Keep the asset names in [product.ts](./src/lib/product.ts) stable. GitHub resolves these URLs when a visitor clicks, so a new version needs no website rebuild. A missing or renamed asset will break its download link.
 
-Update `docsVersion` when you verify the manual and screenshots against a new desktop release. Keep benchmark citations pinned to the revision measured. After deployment verify HTTPS, redirects, links and structured data on the public hosts and submit https://lovelygit.com/sitemap.xml to search engines.
+Update `docsVersion` when you verify the manual and screenshots against a new desktop release. Keep benchmark citations pinned to the revision measured. After deployment verify HTTPS, redirects, links and structured data on the public hosts and submit https://www.lovelygit.com/sitemap.xml to search engines.
 
 ## Credits
 

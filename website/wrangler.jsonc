@@ -22,10 +22,10 @@
     { "binding": "WORKER_SELF_REFERENCE", "service": "lovelygit-website" }
   ],
   "routes": [
+    { "pattern": "www.lovelygit.com", "custom_domain": true },
     { "pattern": "lovelygit.com", "custom_domain": true },
     { "pattern": "lovelygit.net", "custom_domain": true },
     { "pattern": "lovelygit.org", "custom_domain": true },
-    { "pattern": "www.lovelygit.com", "custom_domain": true },
     { "pattern": "www.lovelygit.net", "custom_domain": true },
     { "pattern": "www.lovelygit.org", "custom_domain": true }
   ]

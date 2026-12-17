@@ -5,6 +5,32 @@ import { origin } from "@/lib/product";
 
 const bots = ["facebookexternalhit/1.1", "Twitterbot/1.0", "LinkedInBot/1.0"];
 
+test("each alternate host redirects every published page directly to www", async ({request}) => {
+  const canonical = "https://www.lovelygit.com";
+  const aliases = ["lovelygit.com", "lovelygit.net", "www.lovelygit.net", "lovelygit.org", "www.lovelygit.org"];
+  const map = await request.get("/sitemap.xml", {maxRedirects:0});
+  expect(map.status()).toBe(200);
+  const sitemap = await map.text();
+  const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => new URL(m[1]));
+  expect(urls.length).toBeGreaterThan(30);
+  for (const url of urls) {
+    const path = url.pathname + "?utm_source=github&ref=release";
+    const get = (host: string) => request.get("http://127.0.0.1:8788" + path, {
+      headers: { Host: host }, maxRedirects: 0,
+    });
+    for (const alias of aliases) {
+      const response = await get(alias);
+      expect(response.status(), alias + path).toBe(308);
+      expect(new URL(response.headers().location).href).toBe(canonical + path);
+    }
+    expect(url.origin).toBe(canonical);
+    const page = await get("www.lovelygit.com");
+    expect(page.status()).toBe(200);
+    const href = (await page.text()).match(/rel="canonical" href="([^"]+)"/)?.[1];
+    expect(new URL(href!).href).toBe(url.href);
+  }
+});
+
 test("every sitemap page has crawler-visible metadata, icons and linked structured data", async ({request, page}) => {
   const robots = await (await request.get("/robots.txt")).text();
   expect(robots).toContain("Allow: /");

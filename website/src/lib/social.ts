@@ -1,5 +1,6 @@
 import { createElement as h, type CSSProperties, type ReactNode } from "react";
 import { ImageResponse } from "next/og";
+import { origin } from "./product";
 
 export type Card = {title: string; category: string; height: number; shot: string};
 type Font = {name: string; weight: 400 | 600; data: ArrayBuffer};
@@ -40,7 +41,7 @@ export async function renderCard(
     box({position:"absolute",left:66,top:135,width:478,height:height-267,flexDirection:"column",justifyContent:"center"},
       box({fontSize:19,color:"#8edfff",fontWeight:600,letterSpacing:2.7},category.toUpperCase()),
       box({fontSize:title.length>22?61:68,letterSpacing:-3.1,lineHeight:1.08,fontWeight:600,marginTop:18},title)),
-    box({position:"absolute",left:66,bottom:58,fontSize:24,color:"#bbcae8"},"lovelygit.com"),
+    box({position:"absolute",left:66,bottom:58,fontSize:24,color:"#bbcae8"},new URL(origin).hostname),
     box({position:"absolute",right:42,top:Math.round((height - shotHeight)/2)-9,
       padding:8,borderRadius:18,border:"1px solid #839ada", backgroundColor:"#222e50"},
       h("img",{src:uri(image),width:570,height:shotHeight,style:{borderRadius:10}})),

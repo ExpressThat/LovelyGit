@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { origin } from "./src/lib/product";
 import { widths, quality } from "./src/lib/screens";
 
 const config: NextConfig = {
@@ -17,8 +18,8 @@ const config: NextConfig = {
   async redirects() {
     return [{
       source: "/:path*",
-      has: [{ type: "host", value: "(?:www[.]lovelygit[.]com|(?:www[.])?lovelygit[.](?:net|org))" }],
-      destination: "https://lovelygit.com/:path*",
+      has: [{ type: "host", value: "(?:lovelygit[.]com|(?:www[.])?lovelygit[.](?:net|org))" }],
+      destination: origin + "/:path*",
       permanent: true,
     }];
   },
