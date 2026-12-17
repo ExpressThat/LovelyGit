@@ -16,8 +16,8 @@ npm run dev
 Next uses port 3000 by default. To select a port explicitly, run `npm run dev -- --hostname 127.0.0.1 --port 3217`.
 
 - `npm run check` checks TypeScript.
-- `npm run build` builds Next.js. `npm start` serves the Next build.
-- `npm run build:worker` builds Next.js and bundles the worker and assets. Use `npm run preview` to serve that bundle locally.
+- `npm run build` builds and verifies the OpenNext Worker, compiled configuration and assets. `npm run build:worker` is an alias. Use `npm run preview` to serve the bundle locally.
+- `npm run build:next` prepares the assets and builds Next.js alone for `npm start`.
 - `npx wrangler deploy --dry-run` checks the bundle and bindings without uploading it.
 
 The adapter recommends a Linux environment such as WSL when developing on Windows. Install dependencies separately for each operating system. Keep each platform’s native binaries with its own install.
@@ -36,7 +36,7 @@ Use CMG with the real desktop app. Follow the repository instructions for sessio
 
 Keep original captures in [public/screens](./public/screens). The home gallery controls belong outside the captures. Markdown images use `![A useful description of the screen](/screens/name.png)`. Put each image in its own paragraph. Add the actual dimensions in [Screen.tsx](./src/components/Screen.tsx) for images that differ from 1323 × 794.
 
-The predev and prebuild scripts produce responsive WebP and AVIF versions under `public/previews`. Re-run `node scripts/screens.mjs` if you change a screenshot while the development server is running.
+Development and production builds produce responsive WebP and AVIF versions under `public/previews`. Re-run `node scripts/screens.mjs` if you change a screenshot while the development server is running.
 
 The viewer requests a fitted image through the OpenNext image endpoint when opened. The Worker uses its Cloudflare Images binding for that request. Only local PNGs under `/screens/` are eligible. The original size control loads the untouched PNG directly. A failed transformation also falls back to the original. Review image transformation availability and usage in the target Cloudflare account before deployment.
 
@@ -77,7 +77,7 @@ After deployment, verify a public link from each page type in the Facebook Shari
 ## Verification
 
 ```sh
-npm run build:worker
+npm run build
 npx playwright install chromium --only-shell
 npm test
 ```
@@ -89,6 +89,16 @@ To audit the production output with an installed Chrome browser, start `npm run 
 Lighthouse scores vary with the machine, competing processes and network conditions. Also review the site with screen readers, high contrast, keyboard-only navigation, browser zoom and text enlargement before a public release. Automated tests cannot establish full accessibility.
 
 ## Publishing
+
+For Cloudflare Workers Builds, use these settings.
+
+| Setting | Value |
+| --- | --- |
+| Root directory | `website` |
+| Build command | `npm run build` |
+| Deploy command | `npx wrangler deploy` |
+
+The [OpenNext config](./open-next.config.ts) calls `npm run build:next` internally. Keep this separate from the outer build to avoid recursion. A plain Next.js build leaves Wrangler without the compiled OpenNext config. Look for `OpenNext configuration, Worker and static assets verified.` in the build log before deployment starts.
 
 [wrangler.jsonc](./wrangler.jsonc) targets the Worker `lovelygit-website`. The canonical host is `lovelygit.com`. Both `lovelygit.net` and `lovelygit.org` and the three www aliases redirect permanently to the same path and query on the canonical host. The host redirects are defined in [next.config.ts](./next.config.ts). Review existing DNS records, Worker routes and the active Cloudflare account before deploying custom domains. The zones need to be available in that account.
 
