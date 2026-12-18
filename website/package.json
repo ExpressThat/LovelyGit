@@ -18,7 +18,7 @@
     "preview": "opennextjs-cloudflare preview",
     "deploy": "npm run build && opennextjs-cloudflare deploy",
     "check": "tsc --noEmit",
-    "test": "playwright test"
+    "test": "node --test scripts/check-worker.test.mjs && playwright test"
   },
   "dependencies": {
     "@fontsource-variable/geist": "5.3.1",

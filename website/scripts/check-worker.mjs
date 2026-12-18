@@ -1,7 +1,21 @@
-import { cpSync, statSync } from "node:fs";
+import { constants, copyFileSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, join } from "node:path";
 
-// OpenNext copies public/ separately from Next's generated output.
-cpSync(".next/public", ".open-next/assets", { recursive: true, force: false, errorOnExist: true });
+// OpenNext already populated the asset directory. Node 24.22 rejects even
+// directory collisions with recursive cpSync and errorOnExist enabled.
+const generated = ".next/public";
+for (const name of readdirSync(generated, { recursive: true })) {
+  const source = join(generated, name);
+  if (!statSync(source).isFile()) continue;
+  const target = join(".open-next/assets", name);
+  mkdirSync(dirname(target), { recursive: true });
+  try {
+    copyFileSync(source, target, constants.COPYFILE_EXCL);
+  } catch (error) {
+    // A repeated check is safe only if the two files are identical.
+    if (error.code !== "EEXIST" || !readFileSync(source).equals(readFileSync(target))) throw error;
+  }
+}
 
 // Wrangler's OpenNext deploy step loads the compiled edge config before uploading.
 for (const path of [
