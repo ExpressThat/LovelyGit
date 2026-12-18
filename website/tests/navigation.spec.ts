@@ -58,6 +58,21 @@ test("keyboard search, dismissal, shortcuts and navigation", async ({ page }) =>
   await expect(page.locator("#clone-an-existing-project")).toBeInViewport();
 });
 
+test("a delayed close event cannot erase a new search after reopening", async ({page}) => {
+  await page.goto("/");
+  const launch = page.getByRole("button", {name:"Search LovelyGit"});
+  await launch.click();
+  const field = page.getByRole("textbox");
+  await field.fill("history");
+  await page.keyboard.press("Escape");
+  await launch.click();
+  await expect(field).toHaveValue("");
+  await field.fill("how do i clone");
+  await page.getByRole("dialog").dispatchEvent("close");
+  await expect(field).toHaveValue("how do i clone");
+  await expect(page.getByRole("dialog").getByRole("link").first()).toHaveAttribute("href","/docs#clone-an-existing-project");
+});
+
 test("search recovers after an index request fails", async ({page}) => {
   await page.route("**/search-index.json", route => route.abort(), {times:1});
   await page.goto("/");

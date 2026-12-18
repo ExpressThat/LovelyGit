@@ -64,7 +64,19 @@ The performance page uses the social card key `benchmarks`. The key `performance
 
 ## Search and link previews
 
-Each indexable page has a canonical URL, title, description, structured data, Open Graph metadata and a large X card. The sitemap lists the landing page, downloads and every guide. The internal search index has a noindex response header.
+### Machine-readable pages
+
+The Worker build publishes [llms.txt](https://www.lovelygit.com/llms.txt), [llms-full.txt](https://www.lovelygit.com/llms-full.txt) and one Markdown alternative per sitemap URL. The homepage uses `/index.md`, the guide index uses `/docs.md` and other pages append `.md` to their published paths. Use `npm run build` and `npm run preview` to check these files locally. The plain Next development server does not serve the generated Worker assets.
+
+[The build script](./scripts/agentmarkup.mjs) runs the public `processNextBuildOutput` API from `@agentmarkup/next` after prerendering. It reads the sitemap and existing JSON-LD to build the directory. Guides use their original Markdown with absolute local links and a quoted summary. The adapter converts marketing pages from HTML, validates existing structured data and generates both indexes and the canonical Link headers. A missing page or incomplete index fails the build.
+
+[StructuredData](./src/components/StructuredData.tsx) renders the discovery links alongside the existing schema graph. This keeps them available when OpenNext renders from React and when users navigate between pages. The existing robots route continues to allow crawlers and advertise the sitemap.
+
+The Worker build copies the generated files from `.next/public` to `.open-next/assets` after bundling. Cloudflare uses the generated `_headers` for static files and Next sets the equivalent Content-Signal on Worker responses. [Site policy](./src/lib/site.mjs) permits search, AI retrieval and training. Review any policy change against both response types with [the agent tests](./tests/agents.spec.ts).
+
+### Social cards
+
+Each indexable page has a canonical URL, title, description, structured data, Open Graph metadata and a large X card. The sitemap lists the landing page, downloads, performance results and every guide. The internal search index has a noindex response header.
 
 The [social image route](./src/app/social/%5Bfile%5D/route.ts) renders PNGs on demand. Open `/social/home.png` for the 1200 × 630 card or `/social/home-x.png` for the 1200 × 600 card. Replace `home` with `download` or a guide slug. The documentation landing page uses `start`. A matching screenshot filename takes priority over the first screenshot in the guide. Keep its Markdown alt text accurate.
 

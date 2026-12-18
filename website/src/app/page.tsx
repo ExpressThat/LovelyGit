@@ -29,7 +29,7 @@ const features = [
 export default function Home() {
   return (
     <div className="home">
-      <StructuredData items={[website, software]} />
+      <StructuredData path={home.path} items={[website, software]} />
       <section className="hero shell">
         <Orbit />
         <a href={latestRelease} className="release"><i/> LovelyGit <span/> Latest release notes <ChevronRight size={14}/></a>
@@ -40,8 +40,8 @@ export default function Home() {
           <Link className="button" href="/docs"><BookOpen size={18}/> Read the docs</Link>
         </div>
         <div className="platforms">
-          <BadgeIcon name="win" size={14}/>Windows
-          <BadgeIcon name="osx" size={16}/>macOS
+          <BadgeIcon name="win" size={14}/>Windows{" "}
+          <BadgeIcon name="osx" size={16}/>macOS{" "}
           <BadgeIcon name="linux" size={16}/>Linux
         </div>
       </section>

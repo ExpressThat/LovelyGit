@@ -17,7 +17,7 @@ const notes = {
 export default function DownloadPage() {
   return (
     <div className="downloads">
-      <StructuredData items={[
+      <StructuredData path={download.path} items={[
         breadcrumbs({ name: "Download", path: download.path }),
         {
           "@type": "WebPage", name: download.title, description: download.description,

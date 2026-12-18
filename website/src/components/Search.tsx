@@ -22,6 +22,8 @@ export function Search() {
   const results = useMemo(() => search?.(query) ?? [], [query, search]);
   async function open() {
     if (document.querySelector("dialog[open]") && !panel.current?.open) return;
+    // A queued close event can arrive after the dialog has reopened.
+    if (!panel.current?.open) setQuery("");
     panel.current?.showModal();
     field.current?.focus();
     if (search) return;
@@ -62,7 +64,6 @@ export function Search() {
         <SearchIcon size={17}/><span>Search</span>{slash && <kbd>/</kbd>}
       </button>
       <dialog className="search-panel" ref={panel} aria-label="Search LovelyGit"
-        onClose={() => setQuery("")}
         onClick={e => { if (e.target === panel.current) panel.current.close(); }}
         onKeyDown={e => {
           if (e.nativeEvent.isComposing) return;

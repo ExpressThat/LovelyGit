@@ -90,7 +90,7 @@ export function GuidePage({ slug }: { slug: string }) {
   if (i) trail.push({ name: page.title, path: page.href });
   return (
     <div className="manual">
-      <StructuredData items={[data, breadcrumbs(...trail)]}/>
+      <StructuredData path={page.href} items={[data, breadcrumbs(...trail)]}/>
       <div className="doc-side">
         <Link className="manual-label" href="/docs"><BookOpen size={17}/>Documentation <small>v{docsVersion}</small></Link>
         {nav}

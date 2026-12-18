@@ -41,7 +41,16 @@ export function breadcrumbs(...links: Trail[]) {
   };
 }
 
-export function StructuredData({ items }: { items: object[] }) {
+export function StructuredData({ path, items }: { path: string; items: object[] }) {
   const json = JSON.stringify({ "@context": "https://schema.org", "@graph": items });
-  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: json.replaceAll("<", "\\u003c") }}/>;
+  // OpenNext can render from the React tree instead of the post-processed HTML.
+  // React hoists these links to the head and updates them on client navigation.
+  return (
+    <>
+      <link rel="alternate" type="text/plain" href="/llms.txt" title="LLM-readable site summary"/>
+      <link rel="alternate" type="text/markdown" href={(path === "/" ? "/index" : path) + ".md"}
+        title="Markdown version of this page"/>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: json.replaceAll("<", "\\u003c") }}/>
+    </>
+  );
 }

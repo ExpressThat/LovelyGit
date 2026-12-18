@@ -12,7 +12,7 @@
     "audit:pages": "node scripts/lighthouse.mjs",
     "dev": "next dev",
     "build": "opennextjs-cloudflare build && node scripts/check-worker.mjs",
-    "build:next": "npm run assets && next build",
+    "build:next": "npm run assets && next build && node scripts/agentmarkup.mjs",
     "start": "next start",
     "build:worker": "npm run build",
     "preview": "opennextjs-cloudflare preview",
@@ -33,6 +33,7 @@
     "react-markdown": "10.1.0"
   },
   "devDependencies": {
+    "@agentmarkup/next": "0.8.0",
     "@axe-core/playwright": "4.14.1",
     "@fontsource/geist": "5.3.1",
     "@playwright/test": "1.60.0",

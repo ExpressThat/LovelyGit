@@ -12,7 +12,7 @@ export const metadata = pageMetadata(benchmarks);
 export default function PerformancePage() {
   return (
     <div className="benchmarks">
-      <StructuredData items={[
+      <StructuredData path={benchmarks.path} items={[
         breadcrumbs({name:"Performance", path:benchmarks.path}),
         {
           "@type": "WebPage", name: benchmarks.title, description: benchmarks.description,

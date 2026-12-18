@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { origin } from "./src/lib/product";
+import { origin, signalValue } from "./src/lib/site.mjs";
 import { widths, quality } from "./src/lib/screens";
 
 const config: NextConfig = {
@@ -9,6 +9,9 @@ const config: NextConfig = {
     },
   },
   poweredByHeader: false,
+  async headers() {
+    return [{source: "/:path*", headers: [{key: "Content-Signal", value: signalValue}]}];
+  },
   images: {
     localPatterns: [{ pathname: "/screens/*.png", search: "" }],
     deviceSizes: widths,
